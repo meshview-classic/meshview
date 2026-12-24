@@ -1,13 +1,13 @@
-# Running MeshView with Docker
+# Running Meshview Classic with Docker
 
-MeshView container images are built automatically and published to GitHub Container Registry.
+Meshview Classic container images are built automatically and published to GitHub Container Registry.
 
 ## Quick Start
 
 Pull and run the latest image:
 
 ```bash
-docker pull ghcr.io/pablorevilla-meshtastic/meshview:latest
+docker pull ghcr.io/meshview-classic/meshview:latest
 
 docker run -d \
   --name meshview \
@@ -15,7 +15,7 @@ docker run -d \
   -v ./config:/etc/meshview \
   -v ./data:/var/lib/meshview \
   -v ./logs:/var/log/meshview \
-  ghcr.io/pablorevilla-meshtastic/meshview:latest
+  ghcr.io/meshview-classic/meshview:latest
 ```
 
 Access the web interface at: http://localhost:8081
@@ -67,7 +67,7 @@ Create a directory structure and run:
 mkdir -p meshview/{config,data,logs,backups}
 
 # Copy sample config (first time only)
-docker run --rm ghcr.io/pablorevilla-meshtastic/meshview:latest \
+docker run --rm ghcr.io/meshview-classic/meshview:latest \
   cat /etc/meshview/config.ini > meshview/config/config.ini
 
 # Edit config.ini with your MQTT settings
@@ -81,7 +81,7 @@ docker run -d \
   -v $(pwd)/meshview/config:/etc/meshview \
   -v $(pwd)/meshview/data:/var/lib/meshview \
   -v $(pwd)/meshview/logs:/var/log/meshview \
-  ghcr.io/pablorevilla-meshtastic/meshview:latest
+  ghcr.io/meshview-classic/meshview:latest
 ```
 
 ## Docker Compose
@@ -93,7 +93,7 @@ version: '3.8'
 
 services:
   meshview:
-    image: ghcr.io/pablorevilla-meshtastic/meshview:latest
+    image: ghcr.io/meshview-classic/meshview:latest
     container_name: meshview
     restart: unless-stopped
     ports:
@@ -157,18 +157,27 @@ Then mount the backups directory:
 
 | Tag | Description |
 |-----|-------------|
-| `latest` | Latest build from the main branch |
-| `dev-v3` | Development branch |
-| `v1.2.3` | Specific version tags |
+| `latest` | Latest release |
+| `1.0.0` | A specific release |
+| `1.0`, `1` | Latest release of that version series |
+| `main` | Latest build from the main branch, may be unreleased |
 
 ## Updating
 
-Pull the latest image and restart:
+Back up your database first. Then pull the latest image and recreate the container.
+`docker restart` alone keeps running the old image.
 
 ```bash
-docker pull ghcr.io/pablorevilla-meshtastic/meshview:latest
-docker restart meshview
+docker pull ghcr.io/meshview-classic/meshview:latest
+docker stop meshview
+docker rm meshview
 ```
+
+Start it again with the same `docker run` command you used before. Your configuration and
+database are kept only if they are in mounted volumes.
+
+Coming from the original Meshview image? See the
+[upgrade steps](README.md#upgrading-to-meshview-classic-100).
 
 Or with docker-compose:
 
@@ -229,7 +238,7 @@ Then access at: http://localhost:8082
 If you want to build from source:
 
 ```bash
-git clone https://github.com/pablorevilla-meshtastic/meshview.git
+git clone https://github.com/meshview-classic/meshview.git
 cd meshview
 docker build -f Containerfile -t meshview:local .
 ```
@@ -243,5 +252,5 @@ docker build -f Containerfile -t meshview:local .
 
 ## Support
 
-- GitHub Issues: https://github.com/pablorevilla-meshtastic/meshview/issues
-- Documentation: https://github.com/pablorevilla-meshtastic/meshview
+- GitHub Issues: https://github.com/meshview-classic/meshview/issues
+- Documentation: https://github.com/meshview-classic/meshview

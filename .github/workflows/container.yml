@@ -4,6 +4,10 @@ on:
   push:
   workflow_dispatch:
 
+permissions:
+  contents: read
+  packages: write
+
 jobs:
   docker:
     runs-on: ubuntu-latest
@@ -19,13 +23,12 @@ jobs:
           images: |
             ghcr.io/${{ github.repository }}
           # generate Docker tags based on the following events/attributes
+          # a version tag such as v1.0.0 also publishes :latest; a branch push does not
           tags: |
             type=ref,event=branch
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
             type=semver,pattern={{major}}
-            # publish :latest from the default branch
-            type=raw,value=latest,enable={{is_default_branch}}
       - name: Login to GitHub Container Registry
         if: github.event_name != 'pull_request'
         uses: docker/login-action@v3

@@ -1,8 +1,75 @@
 
-# Meshview
+# Meshview Classic
 ![Start Page](screenshots/animated.gif)
 
 The project serves as a real-time monitoring and diagnostic tool for the Meshtastic mesh network. It provides detailed insights into network activity, including message traffic, node positions, and telemetry data.
+
+Meshview Classic keeps the Meshview 3.x interface and adds selected fixes from later versions.
+It is based on [Meshview](https://github.com/pablorevilla-meshtastic/meshview) 3.0.9.1 by
+[Pablo Revilla](https://github.com/pablorevilla-meshtastic) and its contributors.
+
+### Meshview Classic 1.0.0 — December 25, 2026
+
+**Back up your database before upgrading.** See [Upgrading to Meshview Classic 1.0.0](#upgrading-to-meshview-classic-100).
+
+#### Security and privacy
+- Escape text sent by mesh nodes in pages, chart tooltips, and the traceroute graph.
+- Protect CSV exports from cells that spreadsheets would run as formulas.
+- Stop logging decryption keys, and stop log messages from being forged through request values or MQTT topics.
+- Stop showing server paths, the MQTT broker, and the cleanup schedule in `/health` and `/api/config`.
+- Serve JavaScript libraries from Meshview instead of outside CDNs. Map tiles and the Swagger page (`api-chat.html`) still load from other sites.
+
+#### Reliability and speed
+- One malformed packet no longer breaks API endpoints or stops node updates.
+- Skip MQTT messages larger than a mesh node can send.
+- Limit how much traceroute data a single request can draw.
+- Return HTTP 400 instead of 500 for invalid numbers in API requests.
+- Try the next key when a wrong key only appears to decrypt a packet. Packets that no key can decrypt are still shown.
+- The live map and kiosk map recover if their first request fails.
+- Add a database index for packet lookups by node.
+- Cache total packet counts for five minutes. Change this with `stats_cache_seconds` under `[server]`.
+- Limit API searches of packet contents to the last 24 hours. The Net page is not affected.
+
+#### Other changes
+- Include the node's public key in its contact QR code.
+- Show the date in the neighbor chart tooltip.
+- Ignore positions within one degree of 0,0.
+- Store node altitude and return it from `/api/nodes`.
+- The documented `conversations` and `firehose_interval` options now work. Earlier sample files misspelled the second as `firehose_interal`; that spelling still works.
+- Update the Meshtastic protobufs.
+
+Thanks to [nullrouten0](https://github.com/nullrouten0), [Pablo Revilla](https://github.com/pablorevilla-meshtastic), Mike Benner, and [formiification](https://github.com/formiification), whose Meshview changes are included or adapted here.
+
+#### Upgrading to Meshview Classic 1.0.0
+
+You can upgrade from Meshview 3.0.9.1. Databases last used by Meshview 4.0.1 also work.
+Your existing `config.ini` keeps working.
+
+The upgrade changes the database, and Meshview 3.0.9.1 cannot open it afterwards. To go back,
+restore your backup.
+
+1. Stop Meshview.
+2. Back up the database. For SQLite, copy `packets.db` and any `packets.db-wal` and
+   `packets.db-shm` files next to it. For PostgreSQL, use `pg_dump`.
+3. Get the new version.
+   - **Docker:** change the image to `ghcr.io/meshview-classic/meshview:latest`, then recreate the
+     container with the same volumes.
+   - **Manual installation:** run these commands in your Meshview folder:
+
+     ```bash
+     git remote add classic https://github.com/meshview-classic/meshview.git
+     git fetch classic
+     git checkout -b classic-main classic/main
+     ./env/bin/pip install -r requirements.txt
+     ```
+4. Start Meshview. It updates the database on its own.
+
+If you have tools that read MQTT or cleanup settings from `/api/config`, or file paths from
+`/health`, note that these are no longer returned.
+
+## Earlier Meshview versions
+
+These versions were released by the original project.
 
 ### Version 3.0.9.1 — November 4, 2026 — Out-of-band map fix
 
@@ -223,7 +290,7 @@ Start your scripts or services. This process will update your database with the 
 
 ### Using Docker (Recommended)
 
-The easiest way to run MeshView is using Docker. Pre-built images are available from GitHub Container Registry.
+The easiest way to run Meshview Classic is using Docker. Pre-built images are available from GitHub Container Registry.
 
 See **[README-Docker.md](README-Docker.md)** for complete Docker installation and usage instructions.
 
@@ -234,7 +301,7 @@ Requires **`python3.13`** or above.
 Clone the repo from GitHub:
 
 ```bash
-git clone https://github.com/pablorevilla-meshtastic/meshview.git
+git clone https://github.com/meshview-classic/meshview.git
 cd meshview
 ```
 

@@ -1,10 +1,10 @@
-"""Version information for MeshView."""
+"""Version information for Meshview Classic."""
 
 import subprocess
 from pathlib import Path
 
-__version__ = "3.0.9.1"
-__release_date__ = "2026-11-04"
+__version__ = "1.0.0"
+__release_date__ = "2026-12-25"
 
 
 def get_git_revision():
