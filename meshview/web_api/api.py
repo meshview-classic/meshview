@@ -854,6 +854,7 @@ async def api_config(request):
             "net": get_bool(site, "net", True),
             "map": get_bool(site, "map", True),
             "top": get_bool(site, "top", True),
+            "meshview_world": get_bool(site, "meshview_world", False),
             "map_top_left_lat": get_float(site, "map_top_left_lat", 39.0),
             "map_top_left_lon": get_float(site, "map_top_left_lon", -123.0),
             "map_bottom_right_lat": get_float(site, "map_bottom_right_lat", 36.0),

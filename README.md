@@ -8,6 +8,10 @@ Meshview Classic keeps the Meshview 3.x interface and adds selected fixes from l
 It is based on [Meshview](https://github.com/pablorevilla-meshtastic/meshview) 3.0.9.1 by
 [Pablo Revilla](https://github.com/pablorevilla-meshtastic) and its contributors.
 
+### Unreleased
+
+- The MeshviewWorld menu link is now hidden by default. To show it, set `meshview_world = True` under `[site]` and restart the web server.
+
 ### Meshview Classic 1.0.0 — December 25, 2026
 
 **Back up your database before upgrading.** See [Upgrading to Meshview Classic 1.0.0](#upgrading-to-meshview-classic-100).
@@ -410,6 +414,9 @@ stats = True
 net = True
 map = True
 top = True
+
+# Show a menu link to https://meshview.world, a public map of many Meshview sites.
+meshview_world = False
 
 # Map boundaries (used for the map view).
 # Defaults will show the San Francisco Bay Area

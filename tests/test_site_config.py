@@ -30,6 +30,19 @@ async def test_conversations_controls_the_chat_link(monkeypatch, options, shown)
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
+    ("options", "shown"),
+    [
+        ({}, "false"),
+        ({"meshview_world": "True"}, "true"),
+        ({"meshview_world": "False"}, "false"),
+    ],
+)
+async def test_meshview_world_link_is_opt_in(monkeypatch, options, shown):
+    assert (await site_config(monkeypatch, **options))["meshview_world"] == shown
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
     ("options", "seconds"),
     [
         ({}, 3),

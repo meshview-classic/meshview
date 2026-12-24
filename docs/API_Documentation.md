@@ -288,6 +288,7 @@ Response Example
     "net": "true",
     "map": "true",
     "top": "true",
+    "meshview_world": "false",
     "map_top_left_lat": 39.0,
     "map_top_left_lon": -123.0,
     "map_bottom_right_lat": 36.0,
