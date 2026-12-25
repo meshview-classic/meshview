@@ -275,8 +275,8 @@ async def api_nodes(request):
 
         return web.json_response({"nodes": nodes_data})
 
-    except Exception as e:
-        logger.error(f"Error in /api/nodes: {e}")
+    except Exception:
+        logger.exception("Error in /api/nodes")
         return web.json_response({"error": "Failed to fetch nodes"}, status=500)
 
 

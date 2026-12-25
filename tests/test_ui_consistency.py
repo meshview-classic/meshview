@@ -16,15 +16,19 @@ LANGUAGES = {
 # Pages that use the shared pieces, such as "chat.html".
 CONVERTED = []
 
+MV_T = r"\bmv\.t\("
 KEY_PATTERNS = (
-    r"""data-translate-lang(?:-title|-placeholder)?=["']([\w ]+)["']""",
-    r"""\bmv\.t\(\s*["'`]([\w ]+)["'`]""",
-    r"""\{% block page_key %\}(\w+)\{% endblock %\}""",
+    r"""data-translate-lang(?:-title|-placeholder)?=(["'])(.*?)\1""",
+    MV_T + r"""\s*(["'`])(.*?)\1\s*[,)]""",
+    r"""\{%()\s*block page_key\s*%\}([^{]+)\{%""",
 )
 
 
 def used_keys(source):
-    return {key for pattern in KEY_PATTERNS for key in re.findall(pattern, source)}
+    """Every key in the source. A key built at run time, such as "${name}", is never found."""
+    literal_calls = re.findall(KEY_PATTERNS[1], source)
+    assert len(re.findall(MV_T, source)) == len(literal_calls), "mv.t() needs a literal key"
+    return {key for pattern in KEY_PATTERNS for _, key in re.findall(pattern, source)}
 
 
 @pytest.mark.parametrize("lang", LANGUAGES)
@@ -63,6 +67,7 @@ def test_base_texts_exist(lang):
     base = (TEMPLATES / "base.html").read_text(encoding="utf-8")
     menu = re.findall(r"""\bkey: ["'](\w+)["']""", script)
     assert len(menu) == 8
-    keys = used_keys(script) | used_keys(base) | set(menu) | {"channel", "all_channels"}
+    keys = used_keys(script) | used_keys(base) | set(menu)
+    keys |= {"footer", "channel", "all_channels"}
     missing = sorted(key for key in keys if not LANGUAGES[lang]["base"].get(key))
     assert missing == []

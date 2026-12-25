@@ -47,7 +47,8 @@
     /* ---------- Config and texts ---------- */
 
     mv.config = { site: {} };
-    let texts = {};
+    let baseTexts = {}; // the menu and footer use only these, as a page may reuse a key such as "map"
+    let texts = {}; // base, with the page's section on top
 
     const configLoaded = mv.fetchJson("/api/config").then(
         config => (mv.config = config),
@@ -69,6 +70,8 @@
         }
     }
 
+    const baseText = (key, fallback) => baseTexts[key] || fallback;
+
     // The page's section, then base, then the English fallback.
     mv.t = (key, fallback) => texts[key] || fallback;
 
@@ -81,7 +84,7 @@
         };
         for (const [attribute, set] of Object.entries(setters)) {
             for (const el of root.querySelectorAll(`[${attribute}]`)) {
-                const text = mv.t(el.getAttribute(attribute));
+                const text = texts[el.getAttribute(attribute)];
                 if (text) set(el, text);
             }
         }
@@ -106,10 +109,10 @@
         document.getElementById("site-version").textContent =
             `Meshview Classic ${site.version || ""}`;
         const footer = document.getElementById("footer");
-        footer.innerHTML = mv.t("footer", footer.innerHTML);
+        footer.innerHTML = baseText("footer", footer.innerHTML);
 
         const entries = MENU.filter(({ key }) => site[key] === "true").map(({ key, url, name }) => {
-            const text = escapeHtml(mv.t(key, name));
+            const text = escapeHtml(baseText(key, name));
             return key === pageKey
                 ? `<span class="here" aria-current="page">${text}</span>`
                 : `<a href="${url}">${text}</a>`;
@@ -119,12 +122,20 @@
                 '<a href="https://meshview.world" target="_blank" rel="noopener noreferrer">MeshviewWorld</a>'
             );
         }
-        document.getElementById("site-menu").innerHTML = entries.join("&nbsp;-&nbsp;");
+        const menu = document.getElementById("site-menu");
+        menu.innerHTML = entries.join("&nbsp;-&nbsp;");
+
+        // On phones the row scrolls sideways. Start with the current entry in the middle.
+        const here = menu.querySelector(".here")?.getBoundingClientRect();
+        if (here) {
+            const row = menu.getBoundingClientRect();
+            menu.scrollLeft += here.left + here.width / 2 - (row.left + row.width / 2);
+        }
 
         // A title that the page has already set wins over the menu name.
         const menuEntry = MENU.find(({ key }) => key === pageKey);
         if (title !== null) mv.setTitle(title);
-        else if (menuEntry) mv.setTitle(mv.t(pageKey, menuEntry.name));
+        else if (menuEntry) mv.setTitle(baseText(pageKey, menuEntry.name));
         else document.title = `Meshview - ${site.title || ""}`;
     }
 
@@ -182,11 +193,15 @@
 
     let openPop = null;
     let opener = null;
+    let lastClicked = null;
     let pressedOutside = false;
 
     mv.openPopup = function (el, title) {
         if (openPop && openPop !== el) mv.closePopup(openPop);
-        if (!openPop) opener = document.activeElement;
+        if (!openPop) {
+            const focused = document.activeElement;
+            opener = focused && focused !== document.body ? focused : lastClicked;
+        }
         openPop = el;
 
         let head = el.querySelector(".mv-pop-head");
@@ -214,6 +229,13 @@
         opener?.focus();
         el.dispatchEvent(new CustomEvent("mv:close"));
     };
+
+    // Safari does not focus a button on click. Runs before the button's own click handler.
+    document.addEventListener(
+        "click",
+        event => (lastClicked = event.target.closest("button, a, [role=button]")),
+        true
+    );
 
     // Selecting text and letting go outside the card must not close it, so the press counts too.
     document.addEventListener("mousedown", event => {
@@ -288,6 +310,7 @@
         try {
             await configLoaded;
             const [base, page] = await Promise.all([loadSection("base"), loadSection(langSection)]);
+            baseTexts = base;
             texts = { ...base, ...page };
             await pageParsed;
             renderFrame();
