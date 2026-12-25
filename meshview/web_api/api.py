@@ -142,28 +142,6 @@ def _get_backup_health() -> dict:
     return backup_health
 
 
-def _haversine_km(lat1, lon1, lat2, lon2):
-    r = 6371.0
-    phi1 = math.radians(lat1)
-    phi2 = math.radians(lat2)
-    dphi = math.radians(lat2 - lat1)
-    dlambda = math.radians(lon2 - lon1)
-    a = math.sin(dphi / 2.0) ** 2 + math.cos(phi1) * math.cos(phi2) * math.sin(dlambda / 2.0) ** 2
-    return 2 * r * math.asin(math.sqrt(a))
-
-
-def _bearing_deg(lat1, lon1, lat2, lon2):
-    phi1 = math.radians(lat1)
-    phi2 = math.radians(lat2)
-    dlambda = math.radians(lon2 - lon1)
-    y = math.sin(dlambda) * math.cos(phi2)
-    x = math.cos(phi1) * math.sin(phi2) - math.sin(phi1) * math.cos(phi2) * math.cos(dlambda)
-    bearing = math.degrees(math.atan2(y, x))
-    return (bearing + 360.0) % 360.0
-
-
-OBSERVED_MAX_DISTANCE_KM = 50.0
-
 # Bounds for /api/coverage query parameters. The ITM loop runs once per (distance step x
 # bearing), so the request size must be capped or a single call can hold the CPU for minutes.
 COVERAGE_LIMITS = {
@@ -746,15 +724,10 @@ async def api_edges(request):
             return web.json_response({"error": "node_id must be integer"}, status=400)
 
     edges = {}
-    traceroute_count = 0
-    edges_added_tr = 0
-    edges_added_neighbor = 0
 
     # --- Traceroute edges ---
     if filter_type in (None, "traceroute"):
         async for tr in store.get_traceroutes(since):
-            traceroute_count += 1
-
             try:
                 route = decode_payload.decode_payload(PortNum.TRACEROUTE_APP, tr.route)
             except Exception:
@@ -773,7 +746,6 @@ async def api_edges(request):
             for a, b in traceroute.edges(path):
                 if (a, b) not in edges:
                     edges[(a, b)] = "traceroute"
-                    edges_added_tr += 1
 
     # --- Neighbor edges ---
     if filter_type in (None, "neighbor"):
@@ -790,7 +762,6 @@ async def api_edges(request):
                 edge = (node.node_id, packet.from_node_id)
                 if edge not in edges:
                     edges[edge] = "neighbor"
-                    edges_added_neighbor += 1
 
     # Convert to list
     edges_list = [

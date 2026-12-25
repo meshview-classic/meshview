@@ -224,25 +224,3 @@ async def set_migration_in_progress(engine: AsyncEngine, in_progress: bool) -> N
             """),
             {"in_progress": in_progress},
         )
-
-
-async def is_migration_in_progress(engine: AsyncEngine) -> bool:
-    """
-    Check if a migration is currently in progress.
-
-    Args:
-        engine: Async SQLAlchemy engine
-
-    Returns:
-        True if migration is in progress, False otherwise
-    """
-    try:
-        async with engine.connect() as conn:
-            result = await conn.execute(
-                text("SELECT in_progress FROM migration_status WHERE id = 1")
-            )
-            row = result.fetchone()
-            return bool(row[0]) if row else False
-    except Exception:
-        # If table doesn't exist or query fails, assume no migration in progress
-        return False

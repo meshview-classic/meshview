@@ -46,7 +46,7 @@ RUN rm -rf /app/.git* && \
   rm -rf /app/Dockerfile && \
   rm -rf /app/container && \
   rm -rf /app/docker && \
-  rm -rf /app/docs && \
+  find /app/docs -type f ! -name COVERAGE.md -delete && \
   rm -rf /app/pyproject.toml && \
   rm -rf /app/requirements.txt && \
   rm -rf /app/screenshots

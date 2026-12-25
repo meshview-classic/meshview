@@ -56,8 +56,4 @@ def get_version_info():
 
 
 # Cache git info at import time for performance
-_git_revision = get_git_revision()
 _git_revision_short = get_git_revision_short()
-
-# Full version string for display
-__version_string__ = f"{__version__} ~ {__release_date__}"

@@ -18,6 +18,8 @@ It is based on [Meshview](https://github.com/pablorevilla-meshtastic/meshview) 3
 - The web server can no longer change a SQLite database, only read it. This was always intended but never took effect.
 - Pages and API responses no longer name the Python and aiohttp versions, or include raw error text.
 - Building the Docker image locally no longer copies your `config.ini` and `.env` into it.
+- Remove the outdated Swagger page (`/api-chat`), the last page that loaded scripts from another site, and other unused files and code.
+- The coverage help link on the node page works in the Docker image.
 
 ### Meshview Classic 1.0.0 — December 25, 2026
 

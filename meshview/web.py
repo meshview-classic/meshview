@@ -1,7 +1,6 @@
 """Main web server routes and page rendering for Meshview."""
 
 import asyncio
-import datetime
 import logging
 import os
 import pathlib
@@ -19,9 +18,6 @@ from markupsafe import Markup
 from meshtastic.protobuf.mesh_pb2 import Routing
 from meshtastic.protobuf.portnums_pb2 import PortNum
 from meshview import config, database, decode_payload, migrations, models, store, traceroute
-from meshview.__version__ import (
-    __version_string__,
-)
 from meshview.deps import check_optional_deps
 from meshview.web_api import api
 
@@ -33,7 +29,6 @@ logging.basicConfig(
 
 logger = logging.getLogger(__name__)
 SEQ_REGEX = re.compile(r"seq \d+")
-SOFTWARE_RELEASE = __version_string__  # Keep for backward compatibility
 CONFIG = config.CONFIG
 
 env = Environment(loader=PackageLoader("meshview"), autoescape=select_autoescape())
@@ -44,9 +39,6 @@ check_optional_deps()
 
 BASE_DIR = os.path.dirname(__file__)
 LANG_DIR = os.path.join(BASE_DIR, "lang")
-
-with open(os.path.join(os.path.dirname(__file__), '1x1.png'), 'rb') as png:
-    empty_png = png.read()
 
 
 @dataclass
@@ -134,58 +126,6 @@ class Packet:
         )
 
 
-async def build_trace(node_id):
-    """Build a recent GPS trace list for a node using position packets."""
-    trace = []
-    for raw_p in await store.get_packets_from(
-        node_id, PortNum.POSITION_APP, since=datetime.timedelta(hours=24)
-    ):
-        p = Packet.from_model(raw_p)
-        if not p.raw_payload or not p.raw_payload.latitude_i or not p.raw_payload.longitude_i:
-            continue
-        trace.append((p.raw_payload.latitude_i * 1e-7, p.raw_payload.longitude_i * 1e-7))
-
-    if not trace:
-        for raw_p in await store.get_packets_from(node_id, PortNum.POSITION_APP):
-            p = Packet.from_model(raw_p)
-            if not p.raw_payload or not p.raw_payload.latitude_i or not p.raw_payload.longitude_i:
-                continue
-            trace.append((p.raw_payload.latitude_i * 1e-7, p.raw_payload.longitude_i * 1e-7))
-            break
-
-    return trace
-
-
-async def build_neighbors(node_id):
-    """Return neighbor node metadata for the given node ID."""
-    packets = await store.get_packets_from(node_id, PortNum.NEIGHBORINFO_APP, limit=1)
-    packet = packets.first()
-
-    if not packet:
-        return []
-
-    _, payload = decode_payload.decode(packet)
-    neighbors = {}
-
-    # Gather node information asynchronously
-    tasks = {n.node_id: store.get_node(n.node_id) for n in payload.neighbors}
-    results = await asyncio.gather(*tasks.values(), return_exceptions=True)
-
-    for neighbor, node in zip(payload.neighbors, results, strict=False):
-        if isinstance(node, Exception):
-            continue
-        if node and node.last_lat and node.last_long:
-            neighbors[neighbor.node_id] = {
-                'node_id': neighbor.node_id,
-                'snr': neighbor.snr,  # Fix dictionary keying issue
-                'short_name': node.short_name,
-                'long_name': node.long_name,
-                'location': (node.last_lat * 1e-7, node.last_long * 1e-7),
-            }
-
-    return list(neighbors.values())  # Return a list of dictionaries
-
-
 def node_id_to_hex(node_id):
     """Format a node_id in Meshtastic hex notation."""
     if node_id is None or isinstance(node_id, Undefined):
@@ -217,16 +157,6 @@ def dot_label_text(value):
     text = DOT_LABEL_CONTROL_CHARS.sub(" ", str(value))[:DOT_LABEL_MAX_CHARS]
     return text.replace("\\", "\\\\")
 
-
-def format_timestamp(timestamp):
-    """Normalize timestamps to ISO 8601 strings."""
-    if isinstance(timestamp, int):
-        timestamp = datetime.datetime.fromtimestamp(timestamp, datetime.UTC)
-    return timestamp.isoformat(timespec="milliseconds")
-
-
-env.filters["node_id_to_hex"] = node_id_to_hex
-env.filters["format_timestamp"] = format_timestamp
 
 # Initialize API module with dependencies
 api.init_api_module(Packet, SEQ_REGEX, LANG_DIR)

@@ -2,7 +2,6 @@ import logging
 from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import Text, and_, cast, func, or_, select
-from sqlalchemy.orm import lazyload
 
 from meshtastic.protobuf.portnums_pb2 import PortNum
 from meshview import database, models
@@ -21,17 +20,6 @@ async def get_node(node_id):
     async with database.async_session() as session:
         result = await session.execute(select(Node).where(Node.node_id == node_id))
         return result.scalar_one_or_none()
-
-
-async def get_fuzzy_nodes(query):
-    async with database.async_session() as session:
-        q = select(Node).where(
-            Node.id.ilike(query + "%")
-            | Node.long_name.ilike(query + "%")
-            | Node.short_name.ilike(query + "%")
-        )
-        result = await session.execute(q)
-        return result.scalars()
 
 
 async def get_packets(
@@ -105,22 +93,6 @@ async def get_packets(
         return result.scalars().all()
 
 
-async def get_packets_from(node_id=None, portnum=None, since=None, limit=500):
-    async with database.async_session() as session:
-        q = select(Packet)
-
-        if node_id:
-            q = q.where(Packet.from_node_id == node_id)
-        if portnum:
-            q = q.where(Packet.portnum == portnum)
-        if since:
-            now_us = int(datetime.now().timestamp() * 1_000_000)
-            start_us = now_us - int(since.total_seconds() * 1_000_000)
-            q = q.where(Packet.import_time_us > start_us)
-        result = await session.execute(q.limit(limit).order_by(Packet.import_time_us.desc()))
-        return result.scalars()
-
-
 async def get_nodeinfo_payloads(node_id):
     """Return the payloads of every stored NODEINFO_APP packet from a node, newest first."""
     async with database.async_session() as session:
@@ -147,17 +119,6 @@ async def get_packets_seen(packet_id):
             .order_by(PacketSeen.import_time_us.desc())
         )
         return result.scalars()
-
-
-async def has_packets(node_id, portnum):
-    async with database.async_session() as session:
-        return bool(
-            (
-                await session.execute(
-                    select(Packet.id).where(Packet.from_node_id == node_id).limit(1)
-                )
-            ).scalar()
-        )
 
 
 # Every TRACEROUTE message stores a row under its packet id, so anyone who can publish can add
@@ -191,124 +152,6 @@ async def get_traceroutes(since):
         stream = await session.stream_scalars(stmt)
         async for tr in stream:
             yield tr
-
-
-async def get_mqtt_neighbors(since):
-    now_us = int(datetime.now().timestamp() * 1_000_000)
-    start_us = now_us - int(since.total_seconds() * 1_000_000)
-    async with database.async_session() as session:
-        result = await session.execute(
-            select(PacketSeen, Packet)
-            .join(Packet)
-            .where(
-                (PacketSeen.hop_limit == PacketSeen.hop_start)
-                & (PacketSeen.hop_start != 0)
-                & (PacketSeen.import_time_us > start_us)
-            )
-            .options(
-                lazyload(Packet.from_node),
-                lazyload(Packet.to_node),
-            )
-        )
-        return result
-
-
-async def get_total_node_count(channel: str = None) -> int:
-    try:
-        async with database.async_session() as session:
-            now_us = int(datetime.now(timezone.utc).timestamp() * 1_000_000)  # noqa: UP017
-            cutoff_us = now_us - 86400 * 1_000_000
-            q = select(func.count(Node.id)).where(Node.last_seen_us > cutoff_us)
-
-            if channel:
-                q = q.where(Node.channel == channel)
-
-            result = await session.execute(q)
-            return result.scalar()
-    except Exception as e:
-        print(f"An error occurred: {e}")
-        return 0
-
-
-async def get_top_traffic_nodes():
-    try:
-        async with database.async_session() as session:
-            now_us = int(datetime.now(timezone.utc).timestamp() * 1_000_000)  # noqa: UP017
-            cutoff_us = now_us - 86400 * 1_000_000
-            total_packets_sent = func.count(func.distinct(Packet.id)).label("total_packets_sent")
-            total_times_seen = func.count(PacketSeen.packet_id).label("total_times_seen")
-
-            stmt = (
-                select(
-                    Node.node_id,
-                    Node.long_name,
-                    Node.short_name,
-                    Node.channel,
-                    total_packets_sent,
-                    total_times_seen,
-                )
-                .select_from(Node)
-                .outerjoin(
-                    Packet,
-                    (Packet.from_node_id == Node.node_id) & (Packet.import_time_us >= cutoff_us),
-                )
-                .outerjoin(PacketSeen, PacketSeen.packet_id == Packet.id)
-                .group_by(Node.node_id, Node.long_name, Node.short_name, Node.channel)
-                .having(total_packets_sent > 0)
-                .order_by(total_times_seen.desc())
-            )
-
-            rows = (await session.execute(stmt)).all()
-
-            nodes = [
-                {
-                    'node_id': row[0],
-                    'long_name': row[1],
-                    'short_name': row[2],
-                    'channel': row[3],
-                    'total_packets_sent': row[4],
-                    'total_times_seen': row[5],
-                }
-                for row in rows
-            ]
-            return nodes
-
-    except Exception as e:
-        print(f"Error retrieving top traffic nodes: {str(e)}")
-        return []
-
-
-async def get_node_traffic(node_id: int):
-    try:
-        async with database.async_session() as session:
-            now_us = int(datetime.now(timezone.utc).timestamp() * 1_000_000)  # noqa: UP017
-            cutoff_us = now_us - 86400 * 1_000_000
-            packet_count = func.count().label("packet_count")
-
-            stmt = (
-                select(Node.long_name, Packet.portnum, packet_count)
-                .select_from(Packet)
-                .join(Node, Packet.from_node_id == Node.node_id)
-                .where(Node.node_id == node_id)
-                .where(Packet.import_time_us >= cutoff_us)
-                .group_by(Node.long_name, Packet.portnum)
-                .order_by(packet_count.desc())
-            )
-
-            result = await session.execute(stmt)
-            return [
-                {
-                    "long_name": row.long_name,
-                    "portnum": row.portnum,
-                    "packet_count": row.packet_count,
-                }
-                for row in result.all()
-            ]
-
-    except Exception as e:
-        # Log the error or handle it as needed
-        print(f"Error fetching node traffic: {str(e)}")
-        return []
 
 
 async def get_nodes(node_id=None, role=None, channel=None, hw_model=None, days_active=None):
