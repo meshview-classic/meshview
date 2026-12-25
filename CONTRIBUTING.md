@@ -1,4 +1,4 @@
-# Contributing to Meshview
+# Contributing to Meshview Classic
 
 First off, thanks for taking the time to contribute! ❤️  
 All types of contributions are encouraged and valued. See the [Table of Contents](#table-of-contents) for ways to help and details about how this project handles contributions. Please read the relevant section before getting started — it will make things smoother for both you and the maintainers.  
@@ -17,13 +17,12 @@ The Meshview community looks forward to your contributions. 🎉
 
 - [Code of Conduct](#code-of-conduct)  
 - [I Have a Question](#i-have-a-question)  
+- [What Fits Meshview Classic](#what-fits-meshview-classic)  
 - [I Want to Contribute](#i-want-to-contribute)  
   - [Reporting Bugs](#reporting-bugs)  
   - [Suggesting Enhancements](#suggesting-enhancements)  
   - [Your First Code Contribution](#your-first-code-contribution)  
   - [Improving the Documentation](#improving-the-documentation)  
-- [Styleguides](#styleguides)  
-  - [Commit Messages](#commit-messages)  
 - [Join the Project Team](#join-the-project-team)  
 
 ---
@@ -47,16 +46,28 @@ Unacceptable behavior includes harassment, insults, hate speech, personal attack
 > Before asking, please read the [documentation](docs/README.md) if available.  
 
 1. Search the [issues list](../../issues) to see if your question has already been asked.  
-2. If not, open a [new issue](../../issues/new) with the **question** label.  
+2. If not, open a [new issue](../../issues/new).  
 3. Provide as much context as possible (OS, Python version, database type, etc.).  
 
 ---
 
-## I Want to Contribute!
+## What Fits Meshview Classic
+
+Meshview Classic keeps the Meshview 3.x interface and adds selected fixes from later versions.
+
+- **Welcome:** bug fixes, security fixes, speed, documentation, translations, and small improvements
+  that fit the current pages.
+- **Not planned:** the redesigned interface from Meshview 4.x.
+- **Not sure, or planning something big?** Open an [issue](../../issues) first, so you don't spend
+  time on something that can't be merged.
+
+---
+
+## I Want to Contribute
 
 ### Legal Notice
 By contributing to Meshview, you agree that:
-- You authored the content yourself.  
+- You authored the content yourself, or it is under a compatible license and you credit its author.  
 - You have the necessary rights to the content.  
 - Your contribution can be provided under the project’s license.  
 
@@ -65,14 +76,15 @@ By contributing to Meshview, you agree that:
 ### Reporting Bugs
 
 Before submitting a bug report:
-- Make sure you’re using the latest Meshview version.  
-- Verify the issue is not due to a misconfigured environment (SQLite/MySQL, Python version, etc.).  
-- Search existing [bug reports](../../issues?q=label%3Abug).  
+- Make sure you’re using the [latest release](../../releases/latest). `/version` on your site shows yours.  
+- Verify the issue is not due to a misconfigured environment (SQLite/PostgreSQL, Python version, etc.).  
+- Search the existing [issues](../../issues).  
 - Collect relevant information:  
   - Steps to reproduce  
   - Error messages / stack traces  
+  - What `/version` returns, and whether you use Docker  
   - OS, Python version, and database backend  
-  - Any logs (`meshview-db.service`, `mqtt_reader.py`, etc.)  
+  - Any logs. Remove passwords and keys first  
 
 How to report:  
 - Open a [new issue](../../issues/new).  
@@ -100,12 +112,37 @@ When submitting:
 
 We love first-time contributors! 🚀
 
-If you’d like to start coding:  
-1. Fork the repository and clone it locally.  
-2. Set up the development environment:  
-3. Run the app locally
-4. Create a new branch from `develop`, make your changes, commit, and push.  
-5. Open a pull request against the `develop` branch.  
+You need Python 3.13 or newer, [uv](https://docs.astral.sh/uv/) and Graphviz.
+
+1. Fork the repository, then clone your fork.  
+2. Set up the development environment. This also creates a `config.ini` for you to edit:
+
+   ```bash
+   ./setup-dev.sh
+   ```
+
+3. Run Meshview, then open http://localhost:8081:
+
+   ```bash
+   ./env/bin/python mvrun.py
+   ```
+
+4. Create a branch from `main` and make your changes. Add a test when you fix a bug or add a feature.  
+5. Run the same checks that GitHub runs:
+
+   ```bash
+   ./env/bin/pre-commit run --all-files
+   ./env/bin/python -m pytest
+   ```
+
+6. Push the branch to your fork and open a pull request against `main`. Say what changes and why, and
+   add a screenshot if a page looks different.  
+
+Good to know:
+- Without Graphviz, the traceroute graph tests are skipped on your machine. GitHub always runs them.  
+- Database changes need an Alembic migration. See [Database Changes With Alembic](docs/Database-Changes-With-Alembic.md).  
+- If you change the API, update the [API documentation](docs/API_Documentation.md) too.  
+- Bringing over a fix from the original Meshview? Link the original commit and credit its author.  
 
 ---
 
@@ -114,7 +151,7 @@ If you’d like to start coding:
 Docs are just as important as code. You can help by:  
 - Fixing typos or broken links.  
 - Clarifying confusing instructions.  
-- Adding examples (e.g., setting up Nginx as a reverse proxy, SQLite vs. MySQL setup).  
+- Adding examples (e.g., setting up Nginx as a reverse proxy, SQLite vs. PostgreSQL setup).  
 - Writing or updating tutorials.  
 
 ---

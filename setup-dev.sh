@@ -20,11 +20,14 @@ fi
 # Create virtual environment if it doesn't exist
 if [ ! -d "env" ]; then
     echo "Creating Python virtual environment with uv..."
-    uv venv env
+    uv venv --seed --python '>=3.13' env  # --seed adds pip
     echo "✓ Virtual environment created"
 else
     echo "✓ Virtual environment already exists"
 fi
+
+# uv only looks for .venv on its own
+export VIRTUAL_ENV="$PWD/env"
 
 # Install requirements
 echo ""
@@ -35,7 +38,7 @@ echo "✓ Requirements installed"
 # Install development tools
 echo ""
 echo "Installing development tools..."
-uv pip install pre-commit pytest pytest-asyncio
+uv pip install pre-commit -r pyproject.toml --extra dev
 echo "✓ Development tools installed"
 
 # Install pre-commit hooks
@@ -80,5 +83,5 @@ echo "Pre-commit hooks are now active:"
 echo "  - Ruff will auto-format and fix issues before each commit"
 echo "  - If files are changed, you'll need to git add and commit again"
 echo ""
-echo "Run tests with: ./env/bin/pytest tests/"
+echo "Run tests with: ./env/bin/python -m pytest"
 echo ""

@@ -8,6 +8,11 @@ Meshview Classic keeps the Meshview 3.x interface and adds selected fixes from l
 It is based on [Meshview](https://github.com/pablorevilla-meshtastic/meshview) 3.0.9.1 by
 [Pablo Revilla](https://github.com/pablorevilla-meshtastic) and its contributors.
 
+### Unreleased
+
+- The development setup script (`setup-dev.sh`) works from a fresh clone again.
+- Update the [contributor guide](CONTRIBUTING.md) for Meshview Classic.
+
 ### Meshview Classic 1.0.1 — December 25, 2026
 
 This release has security updates, so it is recommended for everyone. See
