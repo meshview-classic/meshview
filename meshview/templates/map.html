@@ -183,7 +183,7 @@
         integrity="sha384-mFKkGiGvT5vo1fEyGCD3hshDdKmW3wzXW/x+fWriYJArD0R3gawT6lMvLboM22c0"
         crossorigin="anonymous"></script>
 <script>
-var map = L.map('map');
+var map = L.map('map', { zoomControl: false }); // startMap() adds it, translated
 var baseLayers = {
     "OpenStreetMap": L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
         maxZoom: 19,
@@ -425,6 +425,7 @@ async function startMap(){
 
     // First: the layer control makes Leaflet store the map's size.
     fitMapHeight();
+    L.control.zoom().addTo(map);
     L.control.layers(baseLayers, {
         [mv.t("layer_nodes", "Nodes")]: nodeLayer,
         [mv.t("layer_reach", "Packets Reach")]: packetSeenLayer,

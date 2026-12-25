@@ -13,21 +13,8 @@ LANGUAGES = {
     for lang in ("en", "es", "ru")
 }
 
-# Pages that use the shared pieces, such as "chat.html".
-CONVERTED = [
-    "chat.html",
-    "firehose.html",
-    "map.html",
-    "net.html",
-    "nodegraph.html",
-    "node.html",
-    "nodelist.html",
-    "packet.html",
-    "reliability.html",
-    "stats.html",
-    "top.html",
-    "traceroute.html",
-]
+# Every page built from a template. They all extend base.html.
+PAGES = sorted(path.name for path in TEMPLATES.glob("*.html") if path.name != "base.html")
 
 MV_T = r"\bmv\.t\("
 KEY_PATTERNS = (
@@ -45,7 +32,7 @@ def used_keys(source):
 
 
 @pytest.mark.parametrize("lang", LANGUAGES)
-@pytest.mark.parametrize("page", CONVERTED)
+@pytest.mark.parametrize("page", PAGES)
 def test_translation_keys_exist(page, lang):
     source = (TEMPLATES / page).read_text(encoding="utf-8")
     section = re.search(r"\{% block lang_section %\}(\w+)\{% endblock %\}", source).group(1)
@@ -54,7 +41,7 @@ def test_translation_keys_exist(page, lang):
     assert missing == []
 
 
-@pytest.mark.parametrize("page", CONVERTED)
+@pytest.mark.parametrize("page", PAGES)
 def test_no_page_copies(page):
     source = (TEMPLATES / page).read_text(encoding="utf-8")
     # One line may keep "N/A", because the Nodes CSV does.

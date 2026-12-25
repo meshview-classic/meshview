@@ -483,6 +483,11 @@
             renderFrame();
             showErrorLine();
             if (langSection) mv.translate();
+            // For every map made after mv.ready.
+            L.Control.Zoom.mergeOptions({
+                zoomInTitle: mv.t("zoom_in", "Zoom in"),
+                zoomOutTitle: mv.t("zoom_out", "Zoom out"),
+            });
         } catch (error) {
             console.error("Failed to set up the page:", error);
         } finally {

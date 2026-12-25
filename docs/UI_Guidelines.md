@@ -1,0 +1,142 @@
+# UI Guidelines
+
+Rules for the pages with a menu, so that the same kind of element looks and behaves the same
+everywhere. `/api`, `/heatmap` and `/kiosk` stand alone and do not follow them.
+
+The shared pieces are in three files. Use them instead of making a copy in your page, and look in them
+for the details.
+
+- `meshview/templates/base.html`: header, menu, title row and error line
+- `meshview/static/site.css`: the `mv-` classes and `port-tag`
+- `meshview/static/ui.js`: the `mv.` functions
+
+The site is dark only. Pages load nothing from other sites except map tiles.
+
+## A new page
+
+```html
+{% extends "base.html" %}
+
+{% block page_key %}nodes{% endblock %}
+{% block page_icon %}📡{% endblock %}
+{% block lang_section %}nodelist{% endblock %}
+
+{% block page_tools %}
+<button type="button" class="btn btn-sm btn-success" data-translate-lang="export_csv">Export CSV</button>
+{% endblock %}
+
+{% block body %}
+...
+{% endblock %}
+```
+
+Write `page_key` and `lang_section` on one line, because the tests read them that way. `head` and `css`
+are for the page's own scripts and styles. In your script, wait for `await mv.ready` before you use
+`mv.config` or show translated texts.
+
+## Title
+
+- A menu page sets `page_key`, its key in the `MENU` list of `ui.js`. That marks the menu entry and
+  gives the title.
+- Other pages leave `page_key` out, set `page_icon`, and call `mv.setTitle("Packet 123")`.
+- The main controls go in `page_tools`, to the right of the title.
+- `base.html` wraps the title and body in `container`. For the full width, set `page_class` to
+  `container-fluid`. Do not add another container.
+
+## Buttons
+
+Always small: `btn btn-sm` and one of these.
+
+| Class | Meaning | Examples |
+|---|---|---|
+| `btn-primary` | run it | Search, Apply, Load |
+| `btn-success` | take something with you | Export CSV, Share This View, Copy URL |
+| `btn-danger` | clear or reset | Clear Filters |
+| `btn-warning` | favorites | Show Favorites |
+| `btn-outline-secondary text-light` | everything else | Expand, Pause, Next |
+
+A short message about a button goes beside it with `mv.note(button, text)`, never in an `alert()`.
+`mv.copyText(text, button)` copies. On sites without HTTPS, where browsers block that, it shows the text
+to copy by hand.
+
+## Filters
+
+Put them in a `mv-tools` row, with `form-select form-select-sm` or `form-control form-control-sm`.
+A channel filter starts on "All Channels", and `mv.loadChannels(select)` adds the rest. If it stands
+alone, give it a "Channel" label.
+
+## Tables and lists
+
+- Tables: `<div class="mv-wrap"><table class="mv-table">`. The wrapper scrolls sideways on phones, so
+  the page does not.
+- Packets in a table: `mv.packetIdHtml(packet)`, `mv.portHtml(packet)` and `mv.nodeLinkHtml(id, name)`.
+  The comment above them shows the rows, including the one with the payload. Load `portmaps.js`.
+- Messages: a `mv-messages` list, with `mv.messageRow(packet, icon)` and `mv.addMessage(list, row)`.
+- Boxes: `mv-card`.
+- A missing value is "—". Unknown categories, such as a port, are "Unknown". For a node without a name,
+  use `mv.nodeName(longName, id)`.
+- Links within Meshview open in the same tab.
+
+## Times
+
+All take microseconds, as the API sends them, and use the visitor's language and time zone.
+
+| Function | Shows | Use for |
+|---|---|---|
+| `mv.timeHtml(us)` | month, day and time, with the full time as tooltip | lists |
+| `mv.formatFullTime(us)` | full date, time and zone | details of one thing |
+| `mv.timeAgo(us)` | "8 hr ago" | when a node was last seen |
+
+`mv.formatTime(us)` is `mv.timeHtml(us)` as plain text.
+
+## Loading and errors
+
+- Load with `mv.fetchJson(url)`. It throws on network errors and error statuses.
+- When the page's main content fails, call `mv.loadError("nodes", true)`, and the same with `false` once
+  it works again. The name is yours; the line below the menu shows while any name has failed.
+- Failed extras, such as node names, only go to the console.
+- Never show a failure as "not found", as zero or as an empty list.
+- A list that loaded but is empty says so in a `mv-empty` line, such as "No packets found."
+
+## Pop-ups
+
+```html
+<div class="mv-pop" id="details-pop" hidden>
+    <div class="mv-card">...</div>
+</div>
+```
+
+`mv.openPopup(element, title)` adds the title and ✕. The pop-up closes with ✕, Esc or a click outside,
+or with `mv.closePopup(element)`. Clean up on its `mv:close` event. To enlarge an ECharts chart, use
+`mv.expandChart(chart, title)`.
+
+## Charts and maps
+
+- `mv.dateLabels(count, rotate)` as the chart's `media` keeps the dates below it readable on phones.
+- Traceroute links are orange and neighbor links `#049acd`.
+- Create a map after `mv.ready`, so that its zoom buttons are translated.
+- Leaflet must know when its box changes size. If something other than the window changes it, call
+  `map.invalidateSize()`.
+
+## Translations
+
+- Every text a visitor sees is in `en.json`, `es.json` and `ru.json` in `meshview/lang/`, in the section
+  your page names in `lang_section`. Texts that several pages use are in `base`.
+- In HTML, use `data-translate-lang="key"`, or `data-translate-lang-title` and
+  `data-translate-lang-placeholder` for those attributes. The translation replaces everything inside
+  the element, so keep icons outside of it.
+- In scripts, use `mv.t("key", "English text")`. Write the key out, because the tests look for it.
+  For HTML you add later, call `mv.translate(element)`; it translates what is inside the element.
+- Port, role, hardware and channel names stay as they are.
+
+## Text from the mesh
+
+Anyone can send names and messages containing HTML. Set them with `textContent`, or pass them through
+`escapeHtml()` before `innerHTML`. `mv.setTitle`, `mv.note` and the pop-up title take plain text, and
+the `mv.` functions that return HTML escape what they are given.
+
+## Phones
+
+A phone is up to 768 px wide. No page may scroll sideways as a whole at 390 px.
+
+`tests/test_ui_consistency.py` checks every template for missing translations and copies of shared pieces.

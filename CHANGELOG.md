@@ -2,9 +2,40 @@
 
 ## Unreleased
 
+All pages with a menu now share one look and behave the same way. The pages, their addresses and the
+menu are the same as before, and so is `config.ini`.
+
+### What looks different
+- Mesh Graphs is dark, like the other pages. It starts with a new "All Channels" choice that shows every channel at once. You can drag nodes, and a search moves the view to the node it finds.
+- Every page has its title in the same place, and the menu marks the page you are on. "Live Feed" is now called "See Everything", like its menu entry.
+- Button colors have a meaning: blue runs something, green exports or shares, red clears, yellow is for favorites, and everything else is grey.
+- Tables, filters and links look the same on every page. Missing values show as "—" instead of "N/A" or an empty cell.
+- Times follow your browser's language and time zone everywhere. Lists show the date too; point at a time to see it in full.
+- On Live Map and Mesh Graphs, traceroute links are orange and neighbor links are blue.
+- Expanded charts, QR codes and the packet list in Reliability open in the same kind of pop-up. Close it with ✕, Esc or a click outside.
+- Links to traceroutes open in the same tab.
+
+### Phones
+- Pages no longer scroll sideways. Wide tables scroll on their own, and the menu is one row that you can swipe.
+- The charts on the node page start closed. Tap one to open it.
+- Export CSV on the Nodes page includes the nodes. On phones the file had none.
+- The search box in Reliability has a normal height, and the boxes in Mesh Graphs no longer cover each other.
+
+### Fixes
+- When data cannot be loaded, the page says so. Before, it looked empty, showed zeros or kept loading. Chat, See Everything, Weekly Net and Live Map recover on their own.
+- An unknown packet, traceroute or node gets a clear message, and empty lists say that they are empty.
+- The legend on Live Map is on the map again, with a background.
+- Reliability starts with an empty search instead of a node from another mesh. Packets whose reports could not be loaded no longer count as missed.
+- Weekly Net shows new check-ins without a reload, and nodes without a name no longer appear as "undefined".
+- Copy and share buttons show the link to copy by hand when the browser blocks copying, as it does on sites without HTTPS.
+- Mesh Graphs, Reliability and Traceroute are translated into Spanish and Russian, and missing texts on other pages are filled in. No native speaker has checked the new texts yet, so corrections are welcome.
+- `/api/nodes` returns HTTP 500 when the database fails, instead of an empty list. If you have tools that read it, check that they handle this.
+
+### Other changes
 - Meshview no longer keeps running without storing packets when one of its two processes dies. `mvrun.py` stops both, so Docker's restart policy can start them again.
 - The web server waits for a database upgrade that takes more than a minute, instead of giving up.
 - The development setup script (`setup-dev.sh`) works from a fresh clone again.
+- Add [guidelines](docs/UI_Guidelines.md) for the look of new pages.
 - Update the [contributor guide](CONTRIBUTING.md) for Meshview Classic.
 - Rewrite the README, move the release history to this changelog, and fix the Docker guide: its quick start did not work with empty folders.
 

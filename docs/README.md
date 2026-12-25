@@ -11,6 +11,7 @@ These documents are intended for developers, contributors, and advanced users wh
 - [API_Documentation.md](API_Documentation.md) - REST API endpoints and usage
 - [Database-Changes-With-Alembic.md](Database-Changes-With-Alembic.md) - How to change the database schema
 - [Database-Cleanup.md](Database-Cleanup.md) - Deleting old data from your own scripts
+- [UI_Guidelines.md](UI_Guidelines.md) - How pages look and behave, and the shared pieces to build them with
 - [COVERAGE.md](COVERAGE.md) - How the coverage prediction on the node page works
 
 For initial setup and basic usage instructions, please see the main [README.md](../README.md) in the root directory.
