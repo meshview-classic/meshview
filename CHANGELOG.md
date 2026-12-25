@@ -28,7 +28,11 @@ menu are the same as before, and so is `config.ini`.
 - Reliability starts with an empty search instead of a node from another mesh. Packets whose reports could not be loaded no longer count as missed.
 - Weekly Net shows new check-ins without a reload, and nodes without a name no longer appear as "undefined".
 - See Everything also shows the names of nodes that joined after you opened the page.
-- Predicted Coverage on the node page says when there is nothing to draw, and is hidden when the page has no map.
+- Temperatures below zero are in the Environment chart on the node page and in its CSV file.
+- The CSV file of the "Packets per Day" chart holds the counts. Before, it had only a header.
+- A node with a known location has a map on its page, also when none of its position packets are stored. Predicted Coverage works there too, and says when there is nothing to draw.
+- Weekly Net finds all check-ins on a busy mesh. Before, it only searched the newest 1,000 text messages.
+- `/node/` or `/api/packets` with an invalid node number no longer lists everyone's packets.
 - The map on a packet's page no longer zooms in all the way when only the sender's position is known.
 - Copy and share buttons show the link to copy by hand when the browser blocks copying, as it does on sites without HTTPS.
 - Mesh Graphs, Reliability and Traceroute are translated into Spanish and Russian, and missing texts on other pages are filled in. No native speaker has checked the new texts yet, so corrections are welcome. Browsers and screen readers are now told which language a page is in.

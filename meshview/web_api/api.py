@@ -353,40 +353,22 @@ async def api_packets(request):
                 logger.warning("Invalid portnum: %r", portnum_str)
 
         # --- Parse node filters ---
-        from_node_id = None
-        to_node_id = None
-        node_id = None  # legacy: match either from/to
-
-        if from_node_id_str:
-            try:
-                from_node_id = parse_db_int(from_node_id_str, 0)
-            except ValueError:
-                logger.warning("Invalid from_node_id: %r", from_node_id_str)
-
-        if to_node_id_str:
-            try:
-                to_node_id = parse_db_int(to_node_id_str, 0)
-            except ValueError:
-                logger.warning("Invalid to_node_id: %r", to_node_id_str)
-
-        if node_id_str:
-            try:
-                node_id = parse_db_int(node_id_str, 0)
-            except ValueError:
-                logger.warning("Invalid node_id: %r", node_id_str)
+        # An impossible id has no packets. Ignoring it would return everyone's.
+        try:
+            from_node_id = parse_db_int(from_node_id_str, 0) if from_node_id_str else None
+            to_node_id = parse_db_int(to_node_id_str, 0) if to_node_id_str else None
+            node_id = parse_db_int(node_id_str, 0) if node_id_str else None
+        except ValueError:
+            return web.json_response({"packets": []})
 
         # --- Fetch packets using explicit filters ---
-        contains_for_query = contains
-        if portnum == PortNum.TEXT_MESSAGE_APP and contains:
-            contains_for_query = None
-
         packets = await store.get_packets(
             from_node_id=from_node_id,
             to_node_id=to_node_id,
             node_id=node_id,
             portnum=portnum,
             after=since,
-            contains=contains_for_query,
+            contains=contains,
             limit=limit,
         )
 

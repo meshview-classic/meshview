@@ -405,7 +405,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         return Array.from(blocks, ([, block]) => block.match(/node_id:\s*(\d+)/)?.[1]).filter(Boolean);
     }
 
-    // Without a track there is no map.
+    // Without a track or a position of its own the node has no map.
     async function loadMap(node) {
         let track = [];
         try {
@@ -413,12 +413,14 @@ document.addEventListener("DOMContentLoaded", async () => {
         } catch (error) {
             console.error("Failed to load the node's track:", error);
         }
+        const ownPosition = node && positionOf(node);
+        if (!track.length && ownPosition) track = [ownPosition];
         if (!track.length) {
             byId("map").hidden = true;
             return;
         }
         // The coverage is drawn on the map, around where the node says it is.
-        byId("coverage").hidden = byId("coverage-help").hidden = !(node && positionOf(node));
+        byId("coverage").hidden = byId("coverage-help").hidden = !ownPosition;
         const popupHtml = node && mapPopupHtml(node);
         const latest = track.at(-1);
         L.polyline(track, { color: "#052152", weight: 2 }).addTo(map);
@@ -575,10 +577,14 @@ document.addEventListener("DOMContentLoaded", async () => {
                 minute: "2-digit",
             })
         );
-        const read = pattern => packets.map(({ payload }) => parseFloat(payload.match(pattern)?.[1]));
+        // Values can be negative, and tiny ones look like 4.7e-05.
+        const read = name => {
+            const pattern = new RegExp(`${name}:\\s*(-?[\\d.]+(?:e[-+]?\\d+)?)`);
+            return packets.map(({ payload }) => parseFloat(payload.match(pattern)?.[1]));
+        };
 
-        const battery = read(/battery_level:\s*([\d.]+)/);
-        const voltage = read(/voltage:\s*([\d.]+)/);
+        const battery = read("battery_level");
+        const voltage = read("voltage");
         drawTelemetry(
             "battery_voltage",
             times,
@@ -591,8 +597,8 @@ document.addEventListener("DOMContentLoaded", async () => {
             [battery, voltage]
         );
 
-        const air = read(/air_util_tx:\s*([\d.]+)/);
-        const channel = read(/channel_utilization:\s*([\d.]+)/);
+        const air = read("air_util_tx");
+        const channel = read("channel_utilization");
         drawTelemetry(
             "air_channel",
             times,
@@ -605,9 +611,9 @@ document.addEventListener("DOMContentLoaded", async () => {
             [air, channel]
         );
 
-        const temperature = read(/temperature:\s*([\d.]+)/);
-        const humidity = read(/relative_humidity:\s*([\d.]+)/);
-        const pressure = read(/barometric_pressure:\s*([\d.]+)/);
+        const temperature = read("temperature");
+        const humidity = read("relative_humidity");
+        const pressure = read("barometric_pressure");
         drawTelemetry(
             "environment",
             times,
@@ -729,6 +735,12 @@ document.addEventListener("DOMContentLoaded", async () => {
         );
     }
 
+    // The visitor's own day, such as 2026-12-25.
+    const isoDate = day =>
+        [day.getFullYear(), day.getMonth() + 1, day.getDate()]
+            .map(part => String(part).padStart(2, "0"))
+            .join("-");
+
     async function loadPacketsPerDay() {
         const packets = await fetchPackets({
             node_id: nodeId,
@@ -741,6 +753,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             return day;
         });
         const keys = days.map(day => day.toDateString());
+        const portName = port => window.PORT_LABEL_MAP[port] || `Unknown (${port})`;
         const counts = {}; // port -> packets on each day
         for (const { portnum, import_time_us: time } of packets) {
             const day = keys.indexOf(new Date(time / 1000).toDateString());
@@ -763,7 +776,7 @@ document.addEventListener("DOMContentLoaded", async () => {
                 yAxis: { type: "value", axisLabel: light },
                 // Object keys that are numbers come in ascending order.
                 series: Object.entries(counts).map(([port, data]) => ({
-                    name: window.PORT_LABEL_MAP[port] || `Unknown (${port})`,
+                    name: portName(port),
                     type: "bar",
                     stack: "total",
                     barMaxWidth: 42,
@@ -771,7 +784,10 @@ document.addEventListener("DOMContentLoaded", async () => {
                     data,
                 })),
             },
-            [["Time"]] // this file has never held more than its header
+            [
+                ["Time", ...Object.keys(counts).map(portName)],
+                ...days.map((day, i) => [isoDate(day), ...Object.values(counts).map(data => data[i])]),
+            ]
         );
     }
 

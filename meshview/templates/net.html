@@ -33,6 +33,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const empty = document.getElementById("net-empty");
     const total = document.getElementById("total-count");
     const listed = new Map(); // node id -> its row
+    let packets = []; // all reports of the six days
 
     function showList() {
         total.hidden = false;
@@ -50,7 +51,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     // One row per device, for its earliest report.
-    function addPackets(packets) {
+    function addPackets() {
         const oldestFirst = [...packets].sort((a, b) => a.import_time_us - b.import_time_us);
         for (const packet of oldestFirst) {
             if (listed.has(packet.from_node_id)) continue;
@@ -62,12 +63,14 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     async function load(tag) {
         const since = (Date.now() - 6 * 24 * 60 * 60 * 1000) * 1000;
+        const latest = Math.max(since, ...packets.map(packet => packet.import_time_us));
         const url =
-            `/api/packets?portnum=1&contains=${encodeURIComponent(tag)}&since=${since}&limit=1000`;
+            `/api/packets?portnum=1&contains=${encodeURIComponent(tag)}&since=${latest}&limit=1000`;
         try {
-            const { packets } = await mv.fetchJson(url);
+            packets.push(...(await mv.fetchJson(url)).packets);
+            packets = packets.filter(packet => packet.import_time_us > since);
             removeExpired(since);
-            addPackets(packets);
+            addPackets();
             mv.loadError("net", false);
             showList();
         } catch (error) {

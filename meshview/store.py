@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta, timezone
+from itertools import islice
 
 from sqlalchemy import Text, and_, cast, func, or_, select
 
@@ -11,6 +12,9 @@ BROADCAST_NODE_ID = 0xFFFFFFFF
 # A payload search cannot use an index: it reads every packet in its time range. Look back
 # only this far, so that text matching nothing does not read the whole table.
 CONTAINS_WINDOW = timedelta(hours=24)
+
+# Text messages are few enough to search further back, but not without end.
+MAX_SEARCHED_TEXTS = 20_000
 
 
 async def get_node(node_id):
@@ -57,8 +61,27 @@ async def get_packets(
         if after is not None:
             conditions.append(models.Packet.import_time_us > after)
 
+        # Text messages are compared here: SQL would stop at the first zero byte of the packet.
+        # The packet around the text can match too, so the caller checks the decoded text.
+        if contains and portnum == PortNum.TEXT_MESSAGE_APP:
+            # Direct messages stay out, as below.
+            conditions.append(models.Packet.to_node_id == BROADCAST_NODE_ID)
+            texts = await session.execute(
+                select(models.Packet.id, models.Packet.payload)
+                .where(*conditions)
+                .order_by(models.Packet.import_time_us.desc())
+                .limit(MAX_SEARCHED_TEXTS)
+            )
+            wanted = contains.lower()
+            found = (
+                packet_id
+                for packet_id, payload in texts
+                if payload and wanted in payload.decode("utf-8", errors="replace").lower()
+            )
+            conditions = [models.Packet.id.in_(list(islice(found, limit)))]
+
         # Case-insensitive substring search on payload (BLOB → TEXT)
-        if contains:
+        elif contains:
             window_start = datetime.now(timezone.utc) - CONTAINS_WINDOW  # noqa: UP017
             conditions.append(
                 models.Packet.import_time_us > int(window_start.timestamp() * 1_000_000)
