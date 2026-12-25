@@ -21,6 +21,7 @@ CONVERTED = [
     "node.html",
     "nodelist.html",
     "packet.html",
+    "reliability.html",
     "stats.html",
     "top.html",
     "traceroute.html",

@@ -344,7 +344,43 @@
       "reported_reverse": "Reported reverse",
       "reported_route": "Reported route",
       "legend": "Traceroute edge legend"
+    },
+    "reliability": {
+      "title": "Reliability",
+      "explanation": "Review how often each gateway hears packets from a selected node. The report uses the latest selected packet sample and calculates reliability as heard packets divided by packets reviewed. The range table groups gateways by reliability bands, while the gateway list shows each gateway's heard count and percentage for the same sample. Reliability is calculated only from Text, Position, Node Info, and Telemetry packets; other packet types are shown in packet details but skipped from the calculation.",
+      "search": "Search",
+      "search_placeholder": "Search node name or enter node ID",
+      "invalid_node": "Enter a valid node ID or select a node.",
+      "unnamed": "Unnamed",
+      "packet_type": "Packet type",
+      "all": "All",
+      "packets_to_review": "Packets to review",
+      "load": "Load",
+      "back_to_node": "Back to Node",
+      "start": "Search for a node to see its reliability",
+      "loading": "Loading statistics...",
+      "no_packets": "No packets found.",
+      "bands": "Reliability Bands",
+      "gateway_count": "Gateway Count",
+      "selected_node": "Selected Node",
+      "latest_packets": "Latest Packets",
+      "unique_gateways": "Unique Gateways",
+      "left_out": "Packets left out because their reports did not load:",
+      "gateway": "Gateway",
+      "heard": "Heard",
+      "avg_hops": "Avg Hops",
+      "avg_hops_short": "Avg. hops",
+      "reliability": "Reliability",
+      "no_gateways": "No gateways heard these packets.",
+      "no_more_gateways": "No additional gateways.",
+      "packets_heard": "packets heard",
+      "packet": "Packet",
+      "time": "Time",
+      "type": "Type",
+      "hops": "Hops",
+      "status": "Status",
+      "status_heard": "Heard",
+      "status_missed": "Missed",
+      "status_unknown": "Unknown"
     }
-
-
-  }
+}
