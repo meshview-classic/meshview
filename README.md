@@ -10,6 +10,8 @@ It is based on [Meshview](https://github.com/pablorevilla-meshtastic/meshview) 3
 
 ### Unreleased
 
+- Meshview no longer keeps running without storing packets when one of its two processes dies. `mvrun.py` stops both, so Docker's restart policy can start them again.
+- The web server waits for a database upgrade that takes more than a minute, instead of giving up.
 - The development setup script (`setup-dev.sh`) works from a fresh clone again.
 - Update the [contributor guide](CONTRIBUTING.md) for Meshview Classic.
 
@@ -574,7 +576,8 @@ Open in your browser: http://localhost:8081/
 
 ## Running Meshview with `mvrun.py`
 
-- `mvrun.py` starts both `startdb.py` and `main.py` in separate threads and merges the output.
+- `mvrun.py` starts both `startdb.py` and `main.py` and merges the output. If either one stops, it stops the
+  other too and exits with code 1, so that Docker or systemd can restart both.
 - It accepts several command-line arguments for flexible deployment.
 
 ```bash

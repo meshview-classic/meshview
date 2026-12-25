@@ -4,7 +4,7 @@ import os
 import signal
 import subprocess
 import sys
-import threading
+import time
 
 logging.basicConfig(
     level=logging.INFO,
@@ -14,125 +14,105 @@ logging.basicConfig(
 
 logger = logging.getLogger(__name__)
 
-# Global list to track running processes
-running_processes = []
-pid_files = []
+STOP_TIMEOUT = 5  # seconds a process gets to stop before it is killed
+
+stop_requested = False
+
+
+def request_stop(sig, frame):
+    """Handle Ctrl-C and SIGTERM: the main loop does the stopping."""
+    global stop_requested
+    stop_requested = True
+
+
+def start(python_executable, script_name, pid_file, *args):
+    """Start a script and write its PID to a file. Its output goes directly to the console."""
+    process = subprocess.Popen([python_executable, '-u', script_name, *args])
+    logger.info(f"Started {script_name} with PID {process.pid}")
+    try:
+        with open(pid_file, 'w') as f:
+            f.write(str(process.pid))
+    except OSError as e:
+        logger.error(f"Error writing PID file {pid_file}: {e}")
+    return process
+
+
+def stop_all(processes):
+    """Stop every process that still runs, together so that they share the time they get."""
+    for process in processes:
+        if process.poll() is None:
+            logger.info(f"Terminating process PID {process.pid}")
+            process.terminate()
+
+    deadline = time.monotonic() + STOP_TIMEOUT
+    for process in processes:
+        try:
+            process.wait(timeout=max(0, deadline - time.monotonic()))
+        except subprocess.TimeoutExpired:
+            logger.warning(f"Process PID {process.pid} did not terminate, forcing kill")
+            process.kill()
+            process.wait()
 
 
 def cleanup_pid_file(pid_file):
     """Remove a PID file if it exists"""
-    if os.path.exists(pid_file):
-        try:
-            os.remove(pid_file)
-            logger.info(f"Removed PID file {pid_file}")
-        except Exception as e:
-            logger.error(f"Error removing PID file {pid_file}: {e}")
-
-
-def signal_handler(sig, frame):
-    """Handle Ctrl-C gracefully"""
-    logger.info("Received interrupt signal (Ctrl-C), shutting down gracefully...")
-
-    # Terminate all running processes
-    for process in running_processes:
-        if process and process.poll() is None:  # Process is still running
-            try:
-                logger.info(f"Terminating process PID {process.pid}")
-                process.terminate()
-                # Give it a moment to terminate gracefully
-                try:
-                    process.wait(timeout=5)
-                    logger.info(f"Process PID {process.pid} terminated successfully")
-                except subprocess.TimeoutExpired:
-                    logger.warning(f"Process PID {process.pid} did not terminate, forcing kill")
-                    process.kill()
-                    process.wait()
-            except Exception as e:
-                logger.error(f"Error terminating process PID {process.pid}: {e}")
-
-    # Clean up PID files
-    for pid_file in pid_files:
-        cleanup_pid_file(pid_file)
-
-    logger.info("Shutdown complete")
-    sys.exit(0)
-
-
-# Run python in subprocess
-def run_script(python_executable, script_name, pid_file, *args):
-    process = None
     try:
-        # Combine the script name and arguments
-        command = [python_executable, '-u', script_name] + list(args)
+        os.remove(pid_file)
+    except FileNotFoundError:
+        pass
+    except OSError as e:
+        logger.error(f"Error removing PID file {pid_file}: {e}")
 
-        # Run the subprocess (output goes directly to console for real-time viewing)
-        process = subprocess.Popen(command)
 
-        # Track the process globally
-        running_processes.append(process)
+def run(scripts, python_executable, config):
+    """Run the scripts until one exits or a stop is requested. Returns the exit code.
 
-        # Write PID to file
-        with open(pid_file, 'w') as f:
-            f.write(str(process.pid))
-        logger.info(f"Started {script_name} with PID {process.pid}, written to {pid_file}")
+    The web server alone looks healthy but shows no new packets, so when either process dies
+    the other is stopped too. Docker or systemd can then restart both.
+    """
+    processes = {}
+    try:
+        for script_name, pid_file in scripts.items():
+            processes[script_name] = start(
+                python_executable, script_name, pid_file, '--config', config
+            )
 
-        # Wait for the process to complete
-        process.wait()
+        while not stop_requested:
+            for script_name, process in processes.items():
+                if process.poll() is not None:
+                    logger.error(
+                        f"{script_name} exited with code {process.returncode}, stopping Meshview"
+                    )
+                    return 1
+            time.sleep(0.5)
 
-    except Exception as e:
-        logger.error(f"Error running {script_name}: {e}")
+        logger.info("Stop requested, shutting down gracefully...")
+        return 0
     finally:
-        # Clean up PID file when process exits
-        cleanup_pid_file(pid_file)
+        stop_all(processes.values())
+        for pid_file in scripts.values():
+            cleanup_pid_file(pid_file)
+        logger.info("Shutdown complete")
 
 
-# Parse runtime argument (--config) and start subprocess threads
 def main():
-    # Register signal handler for Ctrl-C
-    signal.signal(signal.SIGINT, signal_handler)
-    signal.signal(signal.SIGTERM, signal_handler)
+    signal.signal(signal.SIGINT, request_stop)
+    signal.signal(signal.SIGTERM, request_stop)
 
     parser = argparse.ArgumentParser(
-        description="Helper script to run the database and web frontend in separate threads."
+        description="Run the database process and the web server together."
     )
-
-    # Add --config runtime argument
     parser.add_argument('--config', help="Path to the configuration file.", default='config.ini')
     parser.add_argument('--pid_dir', help="PID files path.", default='.')
     parser.add_argument('--py_exec', help="Path to the Python executable.", default=sys.executable)
     args = parser.parse_args()
 
-    # PID file paths
-    db_pid_file = os.path.join(args.pid_dir, 'meshview-db.pid')
-    web_pid_file = os.path.join(args.pid_dir, 'meshview-web.pid')
-
-    # Track PID files globally for cleanup
-    pid_files.append(db_pid_file)
-    pid_files.append(web_pid_file)
-
-    # Database Thread
-    dbthrd = threading.Thread(
-        target=run_script, args=(args.py_exec, 'startdb.py', db_pid_file, '--config', args.config)
-    )
-
-    # Web server thread
-    webthrd = threading.Thread(
-        target=run_script, args=(args.py_exec, 'main.py', web_pid_file, '--config', args.config)
-    )
-
-    # Start Meshview subprocess threads
     logger.info(f"Starting Meshview with config: {args.config}")
-    logger.info("Starting database thread...")
-    dbthrd.start()
-    logger.info("Starting web server thread...")
-    webthrd.start()
-
-    try:
-        dbthrd.join()
-        webthrd.join()
-    except KeyboardInterrupt:
-        # This shouldn't be reached due to signal handler, but just in case
-        signal_handler(signal.SIGINT, None)
+    scripts = {
+        'startdb.py': os.path.join(args.pid_dir, 'meshview-db.pid'),
+        'main.py': os.path.join(args.pid_dir, 'meshview-web.pid'),
+    }
+    sys.exit(run(scripts, args.py_exec, args.config))
 
 
 if __name__ == '__main__':

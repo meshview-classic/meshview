@@ -459,13 +459,7 @@ async def run_server():
     database_url = CONFIG["database"]["connection_string"]
 
     # Wait for migrations to complete (writer app responsibility)
-    migration_ready = await migrations.wait_for_migrations(
-        database.engine, database_url, max_retries=30, retry_delay=2
-    )
-
-    if not migration_ready:
-        logger.error("Database schema is not up to date. Cannot start web server.")
-        raise RuntimeError("Database schema version mismatch - migrations not complete")
+    await migrations.wait_for_migrations(database.engine, database_url)
 
     logger.info("Database schema verified - starting web server")
 

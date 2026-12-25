@@ -8,6 +8,7 @@ This module provides utilities for:
 """
 
 import asyncio
+import itertools
 import logging
 from pathlib import Path
 
@@ -129,47 +130,41 @@ def run_migrations(database_url: str) -> None:
 
 
 async def wait_for_migrations(
-    engine: AsyncEngine, database_url: str, max_retries: int = 30, retry_delay: int = 2
-) -> bool:
+    engine: AsyncEngine, database_url: str, retry_delay: float = 2
+) -> None:
     """
-    Wait for database migrations to complete.
+    Wait for database migrations to complete, however long they take.
 
     This should be called by the reader app to wait until
     the database schema is up to date before proceeding.
 
+    There is no time limit: upgrading a large database can take many minutes, and mvrun.py stops
+    the writer app, and with it the upgrade, when the reader app exits. If the upgrade fails,
+    the writer app exits, and mvrun.py stops the reader app.
+
     Args:
         engine: Async SQLAlchemy engine
         database_url: Database connection string
-        max_retries: Maximum number of retry attempts
-        retry_delay: Seconds to wait between retries
-
-    Returns:
-        True if database is up to date, False if max retries exceeded
+        retry_delay: Seconds to wait between checks
     """
-    for attempt in range(max_retries):
+    for attempt in itertools.count():
+        log_now = attempt % 15 == 0  # every 30 seconds, not on every check
         try:
             if await is_database_up_to_date(engine, database_url):
                 logger.info("Database schema is up to date")
-                return True
+                return
 
-            current = await get_current_revision(engine)
-            head = await get_head_revision(database_url)
-
-            logger.info(
-                f"Database schema not up to date (current: {current}, head: {head}). "
-                f"Waiting... (attempt {attempt + 1}/{max_retries})"
-            )
-
-            await asyncio.sleep(retry_delay)
-
+            if log_now:
+                current = await get_current_revision(engine)
+                head = await get_head_revision(database_url)
+                logger.info(
+                    f"Database schema not up to date (current: {current}, head: {head}). Waiting..."
+                )
         except Exception as e:
-            logger.warning(
-                f"Error checking database version (attempt {attempt + 1}/{max_retries}): {e}"
-            )
-            await asyncio.sleep(retry_delay)
+            if log_now:
+                logger.warning(f"Error checking database version, will retry: {e}")
 
-    logger.error(f"Database schema not up to date after {max_retries} attempts")
-    return False
+        await asyncio.sleep(retry_delay)
 
 
 async def create_migration_status_table(engine: AsyncEngine) -> None:
