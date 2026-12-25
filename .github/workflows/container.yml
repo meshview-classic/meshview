@@ -48,6 +48,8 @@ jobs:
         with:
           context: .
           file: ./Containerfile
+          build-args: |
+            GIT_REVISION=${{ github.sha }}
           push: ${{ github.event_name != 'pull_request' }}
           labels: ${{ steps.meta.outputs.labels }}
           tags: ${{ steps.meta.outputs.tags }}

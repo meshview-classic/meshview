@@ -475,14 +475,16 @@ Response Example
 ## 11. Version API
 
 ### GET `/version`
-Returns version metadata.
+Returns version metadata. `version` starts with `classic` to identify Meshview Classic;
+`/health` and `/api/config` return the number alone. The revision is `unknown` when it cannot
+be determined.
 
 Response Example
 ```json
 {
-  "version": "3.0.3",
-  "release_date": "2026-1-15",
-  "git_revision": "abc1234",
-  "git_revision_short": "abc1234"
+  "version": "classic 1.0.0",
+  "release_date": "2026-12-25",
+  "git_revision": "6bf80672fe30df6ffca74331c23815d920bd1d1b",
+  "git_revision_short": "6bf8067"
 }
 ```

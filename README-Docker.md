@@ -243,6 +243,12 @@ cd meshview
 docker build -f Containerfile -t meshview:local .
 ```
 
+To have `/version` and `/health` report the git revision instead of `unknown`, pass it to the build:
+
+```bash
+docker build -f Containerfile --build-arg GIT_REVISION="$(git rev-parse HEAD)" -t meshview:local .
+```
+
 ## Security Notes
 
 - The container runs as a non-root user (`app`, UID 10001)

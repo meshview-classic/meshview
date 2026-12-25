@@ -67,6 +67,10 @@ RUN apt-get update && \
   mv /app/sample.config.ini /etc/meshview/config.ini && \
   chown -R ${APP_USER}:${APP_USER} /var/lib/meshview /var/log/meshview
 
+# Commit the image is built from, shown by /version and /health (optional)
+ARG GIT_REVISION=""
+ENV MESHVIEW_GIT_REVISION=${GIT_REVISION}
+
 # Drop privileges
 USER ${APP_USER}
 

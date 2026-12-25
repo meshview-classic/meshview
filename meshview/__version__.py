@@ -1,5 +1,6 @@
 """Version information for Meshview Classic."""
 
+import os
 import subprocess
 from pathlib import Path
 
@@ -9,6 +10,9 @@ __release_date__ = "2026-12-25"
 
 def get_git_revision():
     """Get the current git revision hash."""
+    # Docker images have no git: the build stores the commit in this variable.
+    if revision := os.environ.get("MESHVIEW_GIT_REVISION"):
+        return revision
     try:
         repo_dir = Path(__file__).parent.parent
         result = subprocess.run(
@@ -25,6 +29,8 @@ def get_git_revision():
 
 def get_git_revision_short():
     """Get the short git revision hash."""
+    if revision := os.environ.get("MESHVIEW_GIT_REVISION"):
+        return revision[:7]
     try:
         repo_dir = Path(__file__).parent.parent
         result = subprocess.run(
@@ -42,7 +48,7 @@ def get_git_revision_short():
 def get_version_info():
     """Get complete version information."""
     return {
-        "version": __version__,
+        "version": f"classic {__version__}",
         "release_date": __release_date__,
         "git_revision": get_git_revision(),
         "git_revision_short": get_git_revision_short(),
