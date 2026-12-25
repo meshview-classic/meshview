@@ -8,18 +8,43 @@ Meshview Classic keeps the Meshview 3.x interface and adds selected fixes from l
 It is based on [Meshview](https://github.com/pablorevilla-meshtastic/meshview) 3.0.9.1 by
 [Pablo Revilla](https://github.com/pablorevilla-meshtastic) and its contributors.
 
-### Unreleased
+### Meshview Classic 1.0.1 — December 25, 2026
 
-- The MeshviewWorld menu link is now hidden by default. To show it, set `meshview_world = True` under `[site]` and restart the web server.
-- `/version` now returns `classic 1.0.0` instead of `1.0.0`, to identify the site as Meshview Classic.
-- The Docker image now reports its git revision in `/version` and `/health` instead of `unknown`.
+This release has security updates, so it is recommended for everyone. See
+[Upgrading to Meshview Classic 1.0.1](#upgrading-to-meshview-classic-101).
+
+#### Security and privacy
 - Update all Python packages to their latest versions. This includes security fixes for the web server (aiohttp).
-- Stop installing Python packages Meshview does not use, which makes the Docker image smaller.
 - The web server can no longer change a SQLite database, only read it. This was always intended but never took effect.
+- Remove the outdated Swagger page (`/api-chat`). Pages no longer load any scripts or styles from other sites, only map tiles.
 - Pages and API responses no longer name the Python and aiohttp versions, or include raw error text.
 - Building the Docker image locally no longer copies your `config.ini` and `.env` into it.
-- Remove the outdated Swagger page (`/api-chat`), the last page that loaded scripts from another site, and other unused files and code.
-- The coverage help link on the node page works in the Docker image.
+
+#### Docker
+- The image is much smaller, because it no longer installs packages Meshview does not use.
+- `/version` and `/health` report the image's git revision instead of `unknown`.
+- The coverage help link on the node page works.
+
+#### Other changes
+- The MeshviewWorld menu link is hidden by default. To show it, set `meshview_world = True` under `[site]` and restart the web server.
+- `/version` returns `classic 1.0.1` instead of just the number, to identify the site as Meshview Classic. `/health` still returns the number alone.
+- Remove unused code and files.
+
+#### Upgrading to Meshview Classic 1.0.1
+
+From 1.0.0, the database and `config.ini` do not change, so you can also go back to 1.0.0. A backup
+is still a good idea.
+
+- **Docker:** pull the new image and recreate the container. See [Updating](README-Docker.md#updating).
+- **Manual installation:** Python 3.13 or newer is required. Run these commands in your Meshview folder, then restart Meshview:
+
+  ```bash
+  git pull
+  ./env/bin/pip install -r requirements.txt
+  ```
+
+From Meshview 3.0.9.1, follow [Upgrading to Meshview Classic 1.0.0](#upgrading-to-meshview-classic-100).
+Those steps install the latest release.
 
 ### Meshview Classic 1.0.0 — December 25, 2026
 

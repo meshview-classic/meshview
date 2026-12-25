@@ -182,7 +182,7 @@ meshview/
 
 ## Version Information
 
-- **Current Version**: Meshview Classic 1.0.0 (December 2026), based on Meshview 3.0.9.1
+- **Current Version**: Meshview Classic 1.0.1 (December 2026), based on Meshview 3.0.9.1
 - **Python Requirement**: 3.13+
 - **Key Features**: Alembic migrations, automated backups, Docker support, traceroute return paths
 
