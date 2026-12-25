@@ -10,7 +10,7 @@ menu are the same as before, and so is `config.ini`.
 - Every page has its title in the same place, and the menu marks the page you are on. "Live Feed" is now called "See Everything", like its menu entry.
 - Button colors have a meaning: blue runs something, green exports or shares, red clears, yellow is for favorites, and everything else is grey.
 - Tables, filters and links look the same on every page. Missing values show as "—" instead of "N/A" or an empty cell.
-- Times follow your browser's language and time zone everywhere. Lists show the date too; point at a time to see it in full.
+- Times follow your browser's language and time zone. Only the dates on the Stats charts still come from the server, normally in UTC. Lists of packets and messages show the date too; point at a time to see it in full.
 - On Live Map and Mesh Graphs, traceroute links are orange and neighbor links are blue.
 - Expanded charts, QR codes and the packet list in Reliability open in the same kind of pop-up. Close it with ✕, Esc or a click outside.
 - Links to traceroutes open in the same tab.
@@ -22,7 +22,7 @@ menu are the same as before, and so is `config.ini`.
 - The search box in Reliability has a normal height, and the boxes in Mesh Graphs no longer cover each other.
 
 ### Fixes
-- When data cannot be loaded, the page says so. Before, it looked empty, showed zeros or kept loading. Chat, See Everything, Weekly Net and Live Map recover on their own.
+- When data cannot be loaded, the page says so. Before, it looked empty, showed zeros or kept loading. Pages that refresh by themselves also recover by themselves.
 - An unknown packet, traceroute or node gets a clear message, and empty lists say that they are empty.
 - The legend on Live Map is on the map again, with a background.
 - Reliability starts with an empty search instead of a node from another mesh. Packets whose reports could not be loaded no longer count as missed.

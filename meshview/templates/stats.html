@@ -246,8 +246,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     const axes = labels => ({
-        // containLabel keeps the numbers whole on narrow screens.
-        grid: { left: "5%", right: "6%", bottom: 10, containLabel: true },
+        // containLabel keeps the numbers whole on narrow screens. The first slanted date needs the 48 px.
+        grid: { left: 48, right: "6%", bottom: 10, containLabel: true },
         xAxis: {
             type: "category",
             data: labels,
