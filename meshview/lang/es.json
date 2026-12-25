@@ -191,8 +191,7 @@
   },
 
   "nodegraph": {
-    "channel_label": "Canal:",
-    "search_placeholder": "Buscar nodo...",
+    "search_node_placeholder": "Buscar nodo...",
     "search_button": "Buscar",
     "long_name_label": "Nombre completo:",
     "short_name_label": "Nombre corto:",
@@ -202,7 +201,8 @@
     "neighbor": "Vecino",
     "other": "Otro",
     "unknown": "Desconocido",
-    "node_not_found": "¡Nodo no encontrado en el canal actual!"
+    "node_not_found": "¡Nodo no encontrado en el canal actual!",
+    "no_links": "No se encontraron enlaces."
   },
 
   "firehose": {

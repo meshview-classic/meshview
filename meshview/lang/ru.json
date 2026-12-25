@@ -184,14 +184,18 @@
         "no_nodes_found": "Ноды не найдены"
     },
     "nodegraph": {
-        "channel_label": "Канал:",
         "search_node_placeholder": "Поиск ноды...",
         "search_button": "Поиск",
         "long_name_label": "Полное имя:",
         "short_name_label": "Короткое имя:",
         "role_label": "Роль:",
         "hw_model_label": "Модель оборудования:",
-        "node_not_found": "Узел не найден в текущем канале!"
+        "node_not_found": "Узел не найден в текущем канале!",
+        "traceroute": "Трассировка",
+        "neighbor": "Сосед",
+        "other": "Другое",
+        "unknown": "Неизвестно",
+        "no_links": "Связи не найдены."
     },
     "firehose": {
         "no_packets": "Пакеты не найдены.",

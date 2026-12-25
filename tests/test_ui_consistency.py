@@ -19,6 +19,7 @@ CONVERTED = [
     "firehose.html",
     "map.html",
     "net.html",
+    "nodegraph.html",
     "node.html",
     "nodelist.html",
     "packet.html",

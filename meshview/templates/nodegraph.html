@@ -1,80 +1,62 @@
 {% extends "base.html" %}
 
+{% block page_key %}graphs{% endblock %}
+{% block page_icon %}🕸️{% endblock %}
+{% block page_class %}container-fluid{% endblock %}
+{% block lang_section %}nodegraph{% endblock %}
+
+{% block page_tools %}
+<label class="small" for="channel-select" data-translate-lang="channel">Channel</label>
+<select class="form-select form-select-sm" id="channel-select" onchange="filterByChannel()">
+    <option value="" data-translate-lang="all_channels">All Channels</option>
+</select>
+<form class="mv-tools" onsubmit="searchNode(event)">
+    <input type="text" class="form-control form-control-sm" id="node-search" data-translate-lang-placeholder="search_node_placeholder" placeholder="Search node...">
+    <button type="submit" class="btn btn-sm btn-primary" data-translate-lang="search_button">Search</button>
+</form>
+{% endblock %}
+
 {% block head %}
 <script src="/static/vendor/echarts-5.5.0/dist/echarts.min.js"></script>
 {% endblock %}
 
 {% block css %}
 <style>
+#graph-area {
+    position: relative;
+}
+
 #mynetwork {
-    width: 100%;
-    height: 100vh;
-    border: 1px solid #ddd;
-    background-color: #f8f9fa;
+    height: 50vh; /* until fitGraphHeight() knows the space left */
+    border: 1px solid #2a2f36;
+    background: linear-gradient(135deg, #0f1216 0%, #171b22 100%);
     border-radius: 10px;
-    box-shadow: 0 4px 8px rgba(0,0,0,0.1);
 }
 
-/* Search UI */
-.search-container {
-    position: absolute;
-    bottom: 100px;
-    left: 10px;
-    z-index: 10;
-    display: flex;
-    flex-direction: column;
-    gap: 5px;
-}
-.search-container input,
-.search-container select,
-.search-container button {
-    padding: 8px;
-    border-radius: 8px;
-    border: 1px solid #ccc;
-}
-.search-container button {
-    background-color: #007bff;
-    color: white;
-    cursor: pointer;
-}
-.search-container button:hover {
-    background-color: #0056b3;
-}
-
-/* Node info box */
+/* On the graph, in its bottom corners. The legend wraps before it reaches the info box. */
+#legend,
 #node-info {
     position: absolute;
-    bottom: 10px;
-    right: 10px;
-    background-color: rgba(255,255,255,0.95);
-    padding: 12px;
-    border-radius: 8px;
-    border: 1px solid #ccc;
-    box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+    bottom: 12px;
     font-size: 14px;
-    color: #333;
+}
+
+#legend {
+    left: 12px;
+    max-width: calc(100% - 296px);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 12px;
+}
+
+#node-info {
+    right: 12px;
     width: 260px;
     max-height: 250px;
     overflow-y: auto;
+    overflow-wrap: anywhere;
 }
 
-/* Legend */
-#legend {
-    position: absolute;
-    bottom: 10px;
-    left: 10px;
-    background: rgba(255,255,255,0.9);
-    padding: 10px;
-    border-radius: 5px;
-    border: 1px solid #ccc;
-    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
-    font-size: 14px;
-    display: flex;
-    color: #333;
-}
-.legend-category {
-    margin-right: 10px;
-}
 .legend-box {
     display: inline-block;
     width: 12px;
@@ -83,61 +65,62 @@
     border-radius: 3px;
 }
 .circle { border-radius: 6px; }
+
+/* Below the graph. */
+@media (max-width: 768px) {
+    #legend,
+    #node-info {
+        position: static;
+        width: auto;
+        max-width: none;
+        margin-top: 8px;
+    }
+}
 </style>
 {% endblock %}
 
 {% block body %}
-<div id="mynetwork"></div>
+<p class="mv-empty" id="graph-empty" data-translate-lang="no_links" hidden>No links found.</p>
 
-<!-- SEARCH + FILTER -->
-<div class="search-container">
-    <label style="color:#333;">Channel:</label>
-    <select id="channel-select" onchange="filterByChannel()"></select>
+<div id="graph-area">
+    <div id="mynetwork"></div>
 
-    <input type="text" id="node-search" placeholder="Search node...">
-    <button onclick="searchNode()">Search</button>
-</div>
+    <div class="mv-card" id="node-info" hidden>
+        <b data-translate-lang="long_name_label">Long Name:</b> <a id="node-long-name"></a><br>
+        <b data-translate-lang="short_name_label">Short Name:</b> <span id="node-short-name"></span><br>
+        <b data-translate-lang="role_label">Role:</b> <span id="node-role"></span><br>
+        <b data-translate-lang="hw_model_label">Hardware Model:</b> <span id="node-hw-model"></span>
+    </div>
 
-<!-- INFO BOX -->
-<div id="node-info">
-    <b>Long Name:</b> <span id="node-long-name"></span><br>
-    <b>Short Name:</b> <span id="node-short-name"></span><br>
-    <b>Role:</b> <span id="node-role"></span><br>
-    <b>Hardware Model:</b> <span id="node-hw-model"></span>
-</div>
-
-<!-- LEGEND -->
-<div id="legend">
-    <div class="legend-category">
-        <div><span class="legend-box" style="background-color: #ff5733"></span>Traceroute</div>
-        <div><span class="legend-box" style="background-color: #049acd"></span>Neighbor</div>
-    </div>
-    <div class="legend-category">
-        <div><span class="legend-box circle" style="background-color: #ff5733"></span><code>ROUTER</code></div>
-        <div><span class="legend-box circle" style="background-color: #b65224"></span><code>ROUTER_LATE</code></div>
-    </div>
-    <div class="legend-category">
-        <div><span class="legend-box circle" style="background-color: #007bff"></span><code>CLIENT</code></div>
-        <div><span class="legend-box circle" style="background-color: #00c3ff"></span><code>CLIENT_MUTE</code></div>
-    </div>
-    <div class="legend-category">
-        <div><span class="legend-box circle" style="background-color: #049acd"></span><code>CLIENT_BASE</code></div>
-        <div><span class="legend-box circle" style="background-color: #ffbf00"></span>Other</div>
-    </div>
-    <div class="legend-category">
-        <div><span class="legend-box circle" style="background-color: #6c757d"></span>Unknown</div>
+    <div class="mv-card" id="legend">
+        <div>
+            <div><span class="legend-box" style="background-color: orange"></span><span data-translate-lang="traceroute">Traceroute</span></div>
+            <div><span class="legend-box" style="background-color: #049acd"></span><span data-translate-lang="neighbor">Neighbor</span></div>
+        </div>
+        <div>
+            <div><span class="legend-box circle" style="background-color: #ff5733"></span><code>ROUTER</code></div>
+            <div><span class="legend-box circle" style="background-color: #b65224"></span><code>ROUTER_LATE</code></div>
+        </div>
+        <div>
+            <div><span class="legend-box circle" style="background-color: #007bff"></span><code>CLIENT</code></div>
+            <div><span class="legend-box circle" style="background-color: #00c3ff"></span><code>CLIENT_MUTE</code></div>
+        </div>
+        <div>
+            <div><span class="legend-box circle" style="background-color: #049acd"></span><code>CLIENT_BASE</code></div>
+            <div><span class="legend-box circle" style="background-color: #ffbf00"></span><span data-translate-lang="other">Other</span></div>
+        </div>
+        <div>
+            <div><span class="legend-box circle" style="background-color: #6c757d"></span><span data-translate-lang="unknown">Unknown</span></div>
+        </div>
     </div>
 </div>
 
 <script>
-// Initialize ECharts
-const chart = echarts.init(document.getElementById("mynetwork"));
-
 // -----------------------------------
 // COLOR + ROLE HELPERS
 // -----------------------------------
 const colors = {
-    edge: { traceroute:"#ff5733", neighbor:"#049acd" },
+    edge: { traceroute: "orange", neighbor: "#049acd" },
     role: {
         ROUTER:"#ff5733",
         ROUTER_LATE:"#b65224",
@@ -150,7 +133,10 @@ const colors = {
     selection:"#ff8c00"
 };
 
-function getRoleColor(role) { return colors.role[role] || colors.role.other; }
+function getRoleColor(role) {
+    if (!role) return colors.role.unknown;
+    return colors.role[role] || colors.role.other;
+}
 function getSymbolSize(role) {
     switch(role){
         case "ROUTER":
@@ -161,161 +147,181 @@ function getSymbolSize(role) {
         default: return 15;
     }
 }
-function getLabel(role, shortName, longName) {
-    if (role === "ROUTER" || role === "ROUTER_LATE") return longName;
-    return shortName || "";
+function getLabel(node) {
+    if (node.role === "ROUTER" || node.role === "ROUTER_LATE") {
+        return mv.nodeName(node.long_name, node.node_id);
+    }
+    return node.short_name || "";
 }
 
 // -----------------------------------
 // STATE
 // -----------------------------------
+let chart = null; // stays null when there is no graph
 let nodes = [];
 let edges = [];
 let filteredNodes = [];
 let filteredEdges = [];
 let lastSelectedNode = null;
-let selectedChannel = null;
 
 // -----------------------------------
 // LOAD NODES + EDGES FROM API
 // -----------------------------------
-async function loadData() {
+async function loadGraph() {
+    await mv.ready;
 
-    // 1. Load nodes
-    const n = await fetch("/api/nodes").then(r => r.json());
-    nodes = n.nodes.map(x => ({
-        name: String(x.node_id),
-        node_id: x.node_id,
-        long_name: x.long_name,
-        short_name: x.short_name,
-        hw_model: x.hw_model,
-        role: x.role,
-        channel: x.channel,
-        labelValue: getLabel(x.role, x.short_name, x.long_name),
-        symbolSize: getSymbolSize(x.role),
-        itemStyle: {
-            color: getRoleColor(x.role),
-            opacity: 1
-        },
-        label: {
-            show: true,
-            position: "right",
-            color: "#333",
-            fontSize: 12,
-            formatter: p => p.data.labelValue
-        }
-    }));
+    let nodeList, edgeList;
+    try {
+        [{ nodes: nodeList }, { edges: edgeList }] = await Promise.all([
+            mv.fetchJson("/api/nodes"),
+            mv.fetchJson("/api/edges"),
+        ]);
+    } catch (error) {
+        console.error("Failed to load the graph:", error);
+        document.getElementById("graph-area").hidden = true;
+        mv.loadError("graph", true);
+        return;
+    }
 
-    const allNodeIDs = new Set(nodes.map(n => n.name));
+    // Only links between known nodes, and only nodes that have one.
+    const known = new Set(nodeList.map(n => String(n.node_id)));
+    edges = edgeList
+        .map(e => ({
+            source: String(e.from),
+            target: String(e.to),
+            lineStyle: { width: 2, color: colors.edge[e.type] }
+        }))
+        .filter(e => known.has(e.source) && known.has(e.target));
+    const linked = new Set(edges.flatMap(e => [e.source, e.target]));
 
-    // 2. Load edges
-    const e = await fetch("/api/edges").then(r => r.json());
-
-    // Only keep edges that reference valid nodes
-    edges = e.edges
-        .filter(ed =>
-            allNodeIDs.has(String(ed.from)) &&
-            allNodeIDs.has(String(ed.to))
-        )
-        .map(ed => ({
-            source: String(ed.from),
-            target: String(ed.to),
-            edgeType: ed.type,
-            originalColor: colors.edge[ed.type] || "#ccc",
-            lineStyle: {
-                width: 2,
-                color: colors.edge[ed.type] || "#ccc",
-                opacity: 1
+    nodes = nodeList
+        .filter(n => linked.has(String(n.node_id)))
+        .map(n => ({
+            name: String(n.node_id),
+            node_id: n.node_id,
+            long_name: n.long_name,
+            short_name: n.short_name,
+            hw_model: n.hw_model,
+            role: n.role,
+            channel: n.channel,
+            labelValue: getLabel(n),
+            symbolSize: getSymbolSize(n.role),
+            itemStyle: { color: getRoleColor(n.role) },
+            label: {
+                show: true,
+                position: "right",
+                color: "#e7eef7",
+                fontSize: 12,
+                formatter: p => p.data.labelValue
             }
         }));
 
-    // 3. Determine which nodes are actually used in edges
-    const usedNodeIDs = new Set();
-    edges.forEach(e => {
-        usedNodeIDs.add(e.source);
-        usedNodeIDs.add(e.target);
-    });
+    if (!nodes.length) {
+        document.getElementById("graph-area").hidden = true;
+        document.getElementById("graph-empty").hidden = false;
+        return;
+    }
 
-    // 4. Remove unused (no-edge) nodes
-    nodes = nodes.filter(n => usedNodeIDs.has(n.name));
+    // Names come from the mesh, so they are set as text.
+    const select = document.getElementById("channel-select");
+    for (const channel of [...new Set(nodes.map(n => n.channel).filter(Boolean))].sort()) {
+        select.add(new Option(channel, channel));
+    }
 
-    // 5. Double safety: remove any edges referencing removed nodes
-    edges = edges.filter(e =>
-        usedNodeIDs.has(e.source) && usedNodeIDs.has(e.target)
-    );
-
-    // 6. Now ready to build dropdown & render
-    populateChannelDropdown();
+    createChart();
+    filterByChannel();
 }
 
+function createChart() {
+    const box = document.getElementById("mynetwork");
+    fitGraphHeight();
+    chart = echarts.init(box);
+
+    // The header, the title row and the error line move the graph's top.
+    new ResizeObserver(() => requestAnimationFrame(fitGraphHeight)).observe(document.body);
+    window.addEventListener("resize", fitGraphHeight);
+    new ResizeObserver(() => chart.resize()).observe(box);
+
+    // A click on a node selects it. One on a link or on the empty area clears the selection.
+    chart.on("click", params => {
+        selectNode(params.dataType === "node" ? params.data.name : null);
+    });
+    chart.getZr().on("click", event => {
+        if (!event.target) selectNode(null);
+    });
+}
+
+// The space left in the window, at least half of it.
+function fitGraphHeight() {
+    const box = document.getElementById("mynetwork");
+    const screen = document.documentElement.clientHeight;
+    const top = box.getBoundingClientRect().top + window.scrollY;
+    box.style.height = `${Math.round(Math.max(screen / 2, screen - top - 12))}px`;
+}
 
 // -----------------------------------
 // CHANNEL FILTER
 // -----------------------------------
-function populateChannelDropdown() {
-    const sel = document.getElementById("channel-select");
-    const chans = [...new Set(nodes.map(n => n.channel))].sort();
-
-    chans.forEach(ch => {
-        const opt = document.createElement("option");
-        opt.value = ch;
-        opt.text = ch;
-        sel.appendChild(opt);
-    });
-
-    selectedChannel = chans[0];
-    sel.value = selectedChannel;
-
-    filterByChannel();
-}
-
 function filterByChannel() {
-    selectedChannel = document.getElementById("channel-select").value;
+    if (!chart) return;
+    const channel = document.getElementById("channel-select").value; // "" is all of them
 
-    filteredNodes = nodes.filter(n => n.channel === selectedChannel);
+    filteredNodes = channel ? nodes.filter(n => n.channel === channel) : nodes;
 
     const allowed = new Set(filteredNodes.map(n => n.name));
     filteredEdges = edges.filter(e => allowed.has(e.source) && allowed.has(e.target));
 
-    lastSelectedNode = null;
+    selectNode(null);
+}
+
+// -----------------------------------
+// SELECTION
+// -----------------------------------
+function selectNode(id) {
+    lastSelectedNode = id;
     updateChart();
+
+    const n = filteredNodes.find(n => n.name === id);
+    document.getElementById("node-info").hidden = !n;
+    if (!n) return;
+
+    const link = document.getElementById("node-long-name");
+    link.textContent = mv.nodeName(n.long_name, n.node_id);
+    link.href = `/node/${n.node_id}`;
+    document.getElementById("node-short-name").textContent = n.short_name || "—";
+    document.getElementById("node-role").textContent = n.role || "—";
+    document.getElementById("node-hw-model").textContent = n.hw_model || "—";
 }
 
 // -----------------------------------
 // FORCE GRAPH UPDATE
 // -----------------------------------
 function updateChart() {
-    const updatedNodes = filteredNodes.map(n => {
-        let opacity = 1;
-        let borderColor = "transparent";
+    // The selected node and its neighbors.
+    const near = new Set([lastSelectedNode]);
+    for (const e of filteredEdges) {
+        if (e.source === lastSelectedNode) near.add(e.target);
+        if (e.target === lastSelectedNode) near.add(e.source);
+    }
 
-        if (lastSelectedNode) {
-            const connected = filteredEdges.some(
-                e => (e.source === n.name && e.target === lastSelectedNode) ||
-                     (e.target === n.name && e.source === lastSelectedNode)
-            );
-            if (n.name === lastSelectedNode) {
-                borderColor = colors.selection;
-            } else if (!connected) {
-                opacity = 0.3;
-            }
-        }
+    const updatedNodes = filteredNodes.map(n => {
+        const opacity = !lastSelectedNode || near.has(n.name) ? 1 : 0.3;
+        const borderColor = n.name === lastSelectedNode ? colors.selection : "transparent";
 
         return {
             ...n,
-            itemStyle: { ...n.itemStyle, opacity, borderColor, borderWidth: 6 }
+            itemStyle: { ...n.itemStyle, opacity, borderColor, borderWidth: 6 },
+            label: { ...n.label, opacity }
         };
     });
 
     const updatedEdges = filteredEdges.map(e => {
-        const connected =
-            lastSelectedNode &&
-            (e.source === lastSelectedNode || e.target === lastSelectedNode);
-
-        return {
-            ...e,
-            lineStyle: { ...e.lineStyle, opacity: connected ? 1 : 0.1 }
-        };
+        let opacity = 0.4;
+        if (lastSelectedNode) {
+            const connected = e.source === lastSelectedNode || e.target === lastSelectedNode;
+            opacity = connected ? 1 : 0.1;
+        }
+        return { ...e, lineStyle: { ...e.lineStyle, opacity } };
     });
 
     chart.setOption({
@@ -324,6 +330,7 @@ function updateChart() {
             type: "graph",
             layout: "force",
             roam: true,
+            draggable: true,
             data: updatedNodes,
             links: updatedEdges,
             force: { repulsion: 200, edgeLength: [80, 120] }
@@ -332,54 +339,25 @@ function updateChart() {
 }
 
 // -----------------------------------
-// CLICK EVENTS
-// -----------------------------------
-chart.on("click", function(params){
-    if (params.dataType === "node") {
-        updateSelectedNode(params.data.name);
-    } else {
-        lastSelectedNode = null;
-        updateChart();
-        document.getElementById("node-long-name").innerText = "";
-        document.getElementById("node-short-name").innerText = "";
-        document.getElementById("node-role").innerText = "";
-        document.getElementById("node-hw-model").innerText = "";
-    }
-});
-
-function updateSelectedNode(id) {
-    lastSelectedNode = id;
-    updateChart();
-
-    const n = filteredNodes.find(n => n.name === id);
-    if (!n) return;
-
-    document.getElementById("node-long-name").innerText = n.long_name;
-    document.getElementById("node-short-name").innerText = n.short_name;
-    document.getElementById("node-role").innerText = n.role;
-    document.getElementById("node-hw-model").innerText = n.hw_model;
-}
-
-// -----------------------------------
 // SEARCH
 // -----------------------------------
-function searchNode() {
+function searchNode(event) {
+    event.preventDefault();
+    event.target.querySelector(".mv-note")?.remove(); // about the previous search
     const q = document.getElementById("node-search").value.toLowerCase().trim();
-    if (!q) return;
+    if (!q || !chart) return;
 
     const found = filteredNodes.find(n =>
-        n.name.toLowerCase().includes(q) ||
+        n.name.includes(q) ||
         (n.long_name || "").toLowerCase().includes(q) ||
         (n.short_name || "").toLowerCase().includes(q)
     );
 
-    if (found) updateSelectedNode(found.name);
-    else alert("Node not found in current channel!");
+    if (found) selectNode(found.name);
+    else mv.note(event.submitter || event.target.querySelector("button"),
+        mv.t("node_not_found", "Node not found in current channel!"));
 }
 
-// -----------------------------------
-loadData();
-window.addEventListener("resize", () => chart.resize());
+loadGraph();
 </script>
-
 {% endblock %}

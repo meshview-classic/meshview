@@ -195,14 +195,18 @@
 
     "nodegraph":
     {
-      "channel_label": "Channel:",
       "search_node_placeholder": "Search node...",
       "search_button": "Search",
       "long_name_label": "Long Name:",
       "short_name_label": "Short Name:",
       "role_label": "Role:",
       "hw_model_label": "Hardware Model:",
-      "node_not_found": "Node not found in current channel!"
+      "node_not_found": "Node not found in current channel!",
+      "traceroute": "Traceroute",
+      "neighbor": "Neighbor",
+      "other": "Other",
+      "unknown": "Unknown",
+      "no_links": "No links found."
     },
     "firehose":
       {
