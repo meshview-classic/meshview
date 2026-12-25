@@ -83,7 +83,7 @@
         "clear_filters": "Clear Filters",
 
         "showing_nodes": "Showing",
-        "nodes_suffix": "nodes",
+        "nodes_suffix": " nodes",
 
         "loading_nodes": "Loading nodes...",
         "no_nodes_found": "No nodes found",

@@ -83,7 +83,7 @@
     "export_csv": "Exportar CSV",
     "clear_filters": "Limpiar filtros",
     "showing_nodes": "Mostrando",
-    "nodes_suffix": "nodos",
+    "nodes_suffix": " nodos",
     "loading_nodes": "Cargando nodos...",
     "no_nodes_found": "No se encontraron nodos",
     "short_name": "Corto",

@@ -38,7 +38,7 @@
 {% block page_tools %}
 <button type="button" id="favorites-btn" class="btn btn-sm btn-warning"
         data-translate-lang="show_favorites">⭐ Show Favorites</button>
-<button type="button" id="export-btn" class="btn btn-sm btn-success"
+<button type="button" id="export-btn" class="btn btn-sm btn-success" disabled
         data-translate-lang="export_csv">Export CSV</button>
 <button type="button" id="clear-btn" class="btn btn-sm btn-danger"
         data-translate-lang="clear_filters">Clear Filters</button>
@@ -66,8 +66,7 @@
 <div class="mv-tools column-gap-1 small mb-2">
     <strong>
         <span data-translate-lang="showing_nodes">Showing</span>
-        <span id="node-count">—</span>
-        <span data-translate-lang="nodes_suffix">nodes</span>
+        <span id="node-count">—</span><span data-translate-lang="nodes_suffix"> nodes</span>
     </strong>
     <label for="days-active-filter" data-translate-lang="active_in_last">active in the last</label>
     <span class="d-inline-flex align-items-center gap-1">
@@ -122,6 +121,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const status = document.getElementById("node-status");
     const searchBox = document.getElementById("search-box");
     const daysFilter = document.getElementById("days-active-filter");
+    const exportButton = document.getElementById("export-btn");
     const favoritesButton = document.getElementById("favorites-btn");
     const headers = document.querySelectorAll("#node-list th[data-sort]");
     // node field -> its drop-down
@@ -182,6 +182,7 @@ document.addEventListener("DOMContentLoaded", async () => {
                     .join(" ")
                     .toLowerCase(),
             }));
+            exportButton.disabled = !allNodes.length;
             mv.loadError("nodes", false);
             fillFilters();
             render();
@@ -190,6 +191,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             console.error("Failed to load the nodes:", error);
             allNodes = null;
             shownNodes = [];
+            exportButton.disabled = true;
             tbody.replaceChildren();
             cards.replaceChildren();
             empty.hidden = true;
@@ -209,15 +211,19 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
     }
 
-    function compareNodes(a, b) {
-        let A = a[sortColumn];
-        let B = b[sortColumn];
-        if (sortColumn === "is_mqtt_gateway") {
-            A = A ? 1 : 0;
-            B = B ? 1 : 0;
+    // Missing text sorts as "", a missing number below every number.
+    function sortValue(node) {
+        const value = node[sortColumn];
+        if (sortColumn === "is_mqtt_gateway") return value ? 1 : 0;
+        if (["last_lat", "last_long", "last_seen_us"].includes(sortColumn)) {
+            return value || -Infinity;
         }
-        if (typeof A === "string") A = A.toLowerCase();
-        if (typeof B === "string") B = B.toLowerCase();
+        return (value || "").toLowerCase();
+    }
+
+    function compareNodes(a, b) {
+        const A = sortValue(a);
+        const B = sortValue(b);
         if (A < B) return sortAsc ? -1 : 1;
         if (A > B) return sortAsc ? 1 : -1;
         return 0;
@@ -340,7 +346,6 @@ document.addEventListener("DOMContentLoaded", async () => {
         ].map(value => value || CSV.missing);
 
     function exportCsv() {
-        if (!allNodes) return;
         const titles = document.querySelectorAll("#node-list th > [data-translate-lang]");
         const rows = [[...titles].map(el => el.textContent), ...shownNodes.map(nodeCsvRow)];
         // A Blob, not a data: URL: encodeURI() leaves "#" alone, which cut the file short at
@@ -362,7 +367,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
     daysFilter.addEventListener("change", loadNodes);
     phone.addEventListener("change", render);
-    document.getElementById("export-btn").addEventListener("click", exportCsv);
+    exportButton.addEventListener("click", exportCsv);
     favoritesButton.addEventListener("click", () => {
         showOnlyFavorites(!onlyFavorites);
         update();
