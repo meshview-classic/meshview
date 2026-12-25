@@ -17,6 +17,8 @@
     .reach-search input { flex: 1 1 200px; min-width: 0; }
 
     #reach-report > * { margin-top: 12px; }
+    /* The old report while the next one loads. */
+    #reach-report[inert] { opacity: 0.45; }
 
     .reach-bands th { width: 50%; }
     .reach-bar {
@@ -293,10 +295,13 @@
             addMarker(
                 nodeLatLng(nodesById.get(row.nodeId)),
                 mapIcon(`${Math.round(row.percent)}%`, bucket.color),
-                `<b>${nodeLink(row.nodeId, nodesById)}</b><br>
-                 ${mv.t("reliability", "Reliability")}: ${row.percent.toFixed(1)}% ·
-                 ${mv.t("avg_hops_short", "Avg. hops")} ${formatAverageHops(row.avgHopCount)}<br>
-                 ${mv.t("heard", "Heard")}: ${heardButton(row)}`
+                // Leaflet's pop-up is white, so Bootstrap's light colours apply in it.
+                `<div data-bs-theme="light">
+                     <b>${nodeLink(row.nodeId, nodesById)}</b><br>
+                     ${mv.t("reliability", "Reliability")}: ${row.percent.toFixed(1)}% ·
+                     ${mv.t("avg_hops_short", "Avg. hops")} ${formatAverageHops(row.avgHopCount)}<br>
+                     ${mv.t("heard", "Heard")}: ${heardButton(row)}
+                 </div>`
             );
         }
         if (bounds.length) map.fitBounds(bounds, { padding: [24, 24], maxZoom: 12 });
@@ -429,7 +434,6 @@
             ? rowsHtml(gatewayRows.slice(split))
             : note(mv.t("no_more_gateways", "No additional gateways."));
 
-        byId("reach-report").hidden = false;
         renderMap(nodeId, gatewayRows, nodesById);
     }
 
@@ -450,11 +454,13 @@
         const link = byId("reach-node-link");
         link.href = `/node/${nodeId}`;
         link.hidden = false;
-        byId("reach-report").hidden = true;
+        // The old report keeps its place, dimmed and dead, until the answer is here.
+        const report = byId("reach-report");
+        report.inert = true;
 
         await mv.ready;
         if (number !== latest) return;
-        showStatus(mv.t("loading", "Loading statistics..."));
+        showStatus(report.hidden ? mv.t("loading", "Loading statistics...") : "");
 
         let results = null; // stays null when the report cannot be made
         try {
@@ -481,6 +487,8 @@
         }
         if (number !== latest) return;
 
+        report.inert = false;
+        report.hidden = !results?.length;
         mv.loadError("report", !results);
         showStatus(results?.length === 0 ? mv.t("no_packets", "No packets found.") : "");
         if (results?.length) render(nodeId, results);
@@ -488,13 +496,20 @@
 
     /* ---------- Search ---------- */
 
+    // The number of a node, or null: they are 32 bits, and 0 stands for none.
+    function nodeIdFrom(value) {
+        const id = Number(value);
+        return Number.isInteger(id) && id >= 1 && id <= 0xffffffff ? id : null;
+    }
+
     const searchLabel = node => `${nodeName(node) || mv.t("unnamed", "Unnamed")} (${node.node_id})`;
 
     // The id in "Name (id)", a bare id, or the id of the node with that name.
     function parseSearch(value) {
         const text = value.trim();
+        if (!text) return null; // a nameless node has an empty name too
         const id = text.match(/\((\d+)\)\s*$/)?.[1] ?? text.match(/^\d+$/)?.[0];
-        if (id) return Number(id);
+        if (id) return nodeIdFrom(id);
         const lower = text.toLowerCase();
         const node = reachNodes.find(n =>
             (n.long_name || "").toLowerCase() === lower ||
@@ -532,8 +547,7 @@
         );
     })();
 
-    const addressId = Number(new URLSearchParams(window.location.search).get("node_id"));
-    const startId = Number.isSafeInteger(addressId) && addressId > 0 ? addressId : null;
+    const startId = nodeIdFrom(new URLSearchParams(window.location.search).get("node_id"));
 
     mv.ready.then(() => mv.setTitle(mv.t("title", "Reliability")));
     if (startId) {
