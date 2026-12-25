@@ -12,6 +12,17 @@
       "node id": "Node id",
       "go to node": "Go to Node",
       "all": "All",
+      "all_channels": "All Channels",
+      "channel": "Channel",
+      "close": "Close",
+      "copied": "Copied!",
+      "copy_by_hand": "Copy this text:",
+      "load_error": "Couldn't load data. Try reloading the page.",
+      "time_just_now": "just now",
+      "time_min_ago": "min ago",
+      "time_hr_ago": "hr ago",
+      "time_day_ago": "day ago",
+      "time_days_ago": "days ago",
       "portnum_options": {
         "0": "Unknown",
         "1": "Text Message",
@@ -86,13 +97,7 @@
         "last_seen": "Last Seen",
         "favorite": "Favorite",
         "yes": "Yes",
-        "no": "No",
-
-        "time_just_now": "just now",
-        "time_min_ago": "min ago",
-        "time_hr_ago": "hr ago",
-        "time_day_ago": "day ago",
-        "time_days_ago": "days ago"
+        "no": "No"
     },
 
     "net": {

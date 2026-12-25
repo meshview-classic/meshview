@@ -1,3 +1,15 @@
+{#- Blocks a page can fill:
+    page_key      its menu key, such as "nodes": marks the menu entry and gives the title
+    page_icon     the emoji before the title
+    page_tools    controls to the right of the title
+    page_class    class around the title row and the body, "container" by default
+    lang_section  its section of the language files
+    The title row and the page_class wrapper only exist if one of the first three is filled. -#}
+{%- set page_key | trim %}{% block page_key %}{% endblock %}{% endset -%}
+{%- set page_icon | trim %}{% block page_icon %}{% endblock %}{% endset -%}
+{%- set page_tools | trim %}{% block page_tools %}{% endblock %}{% endset -%}
+{%- set lang_section | trim %}{% block lang_section %}{% endblock %}{% endset -%}
+{%- set has_title = page_key or page_icon or page_tools -%}
 <!doctype html>
 <html lang="en" data-bs-theme="dark">
 <head>
@@ -10,39 +22,12 @@
     <link href="/static/vendor/bootstrap-5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" crossorigin="anonymous">
     <link rel="stylesheet" href="/static/vendor/leaflet-1.9.4/dist/leaflet.css" crossorigin=""/>
     <script src="/static/vendor/leaflet-1.9.4/dist/leaflet.js" crossorigin=""></script>
+    <link rel="stylesheet" href="/static/site.css">
     <script src="/static/html-escape.js"></script>
     <script src="/static/csv.js"></script>
+    <script src="/static/ui.js" data-page="{{ page_key }}" data-lang-section="{{ lang_section }}"></script>
 
     {% block head %}{% endblock %}
-
-    <style>
-        body {
-            opacity: 0;
-            transition: opacity 0.3s ease-in-out;
-        }
-        body.ready {
-            opacity: 1;
-        }
-
-        .htmx-indicator {
-            opacity: 0;
-            transition: opacity 500ms ease-in;
-        }
-        .htmx-request .htmx-indicator {
-            opacity: 1;
-        }
-
-        #search_form {
-            z-index: 4000;
-        }
-
-        #details_map {
-            width: 100%;
-            height: 500px;
-        }
-
-    </style>
-
     {% block css %}{% endblock %}
 </head>
 
@@ -50,159 +35,26 @@
 <br>
 <div style="text-align:center" id="site-header"></div>
 <div style="text-align:center" id="site-message"></div>
-<div style="text-align:center" id="site-menu"></div>
+<nav class="mv-menu" id="site-menu"></nav>
 
 <br>
 
+<div class="mv-error" id="mv-error" role="alert" hidden></div>
+
+{% if has_title %}
+<main class="{% block page_class %}container{% endblock %}">
+<div class="mv-title">
+    <h1>{% if page_icon %}<span aria-hidden="true">{{ page_icon }}</span> {% endif %}<span id="mv-heading"></span></h1>
+    {% if page_tools %}<div class="mv-tools">{{ page_tools }}</div>{% endif %}
+</div>
+{% endif %}
 {% block body %}{% endblock %}
+{% if has_title %}</main>{% endif %}
 
 <br>
-<div style="text-align:center" id="footer" data-translate="footer"></div>
+<div style="text-align:center" id="footer">Visit <strong><a href="https://github.com/meshview-classic/meshview">Meshview Classic</a></strong> on GitHub</div>
 <div style="text-align:center"><small id="site-version">Meshview Classic</small></div>
 <br>
-
-<script>
-// --- Shared Promises ---
-if (!window._siteConfigPromise) {
-    window._siteConfigPromise = (async () => {
-        try {
-            const res = await fetch("/api/config");
-            const cfg = await res.json();
-            window._siteConfig = cfg;
-            console.log("Loaded config:", cfg);
-            return cfg;
-        } catch (err) {
-            console.error("Failed to load /api/config:", err);
-            return {};
-        }
-    })();
-}
-
-// --- Load language AFTER config ---
-if (!window._langPromise) {
-    window._langPromise = (async () => {
-        try {
-            const cfg = await window._siteConfigPromise;
-            const site = cfg.site || {};
-            const userLang = site.language || "en";
-            const section = "base";
-
-            const url = `/api/lang?lang=${userLang}&section=${section}`;
-            const res = await fetch(url);
-            const lang = await res.json();
-
-            window._lang = lang;
-            console.log(`Loaded language (${userLang}):`, lang);
-
-            return lang;
-        } catch (err) {
-            console.error("Failed to load language:", err);
-            return {};
-        }
-    })();
-}
-
-// --- Translation Helper ---
-function applyTranslations(dict) {
-    document.querySelectorAll("[data-translate]").forEach(el => {
-        const key = el.dataset.translate;
-        const value = dict[key];
-        if (!value) return;
-
-        if (el.placeholder) {
-            el.placeholder = value;
-        } else if (el.tagName === "INPUT" && el.value) {
-            el.value = value;
-        } else if (key === "footer") {
-            el.innerHTML = value;
-        } else {
-            el.textContent = value;
-        }
-    });
-}
-
-// --- Fill portnum select dynamically ---
-function fillPortnumSelect(dict, selectedValue) {
-    const sel = document.getElementById("portnum_select");
-    if (!sel) return;
-
-    const portOptions = dict.portnum_options || {};
-    sel.innerHTML = "";
-
-    const allOption = document.createElement("option");
-    allOption.value = "";
-    allOption.textContent = dict.all || "All";
-    if (!selectedValue) allOption.selected = true;
-    sel.appendChild(allOption);
-
-    for (const [val, label] of Object.entries(portOptions)) {
-        const opt = document.createElement("option");
-        opt.value = val;
-        opt.textContent = label;
-        if (parseInt(val) === parseInt(selectedValue)) {
-            opt.selected = true;
-        }
-        sel.appendChild(opt);
-    }
-}
-
-// --- Main Init ---
-async function initializePage() {
-    try {
-        const [cfg, lang] = await Promise.all([
-            window._siteConfigPromise,
-            window._langPromise
-        ]);
-
-        const dict = lang || {};
-        const site = cfg.site || {};
-
-        // Title
-        document.title = "Meshview - " + (site.title || "");
-
-        // Header & Message
-        document.getElementById("site-header").innerHTML =
-            `<strong>${site.title || ""} ${site.domain ? "(" + site.domain + ")" : ""}</strong>`;
-
-        document.getElementById("site-message").textContent = site.message || "";
-
-        // Menu
-        const menu = document.getElementById("site-menu");
-        if (menu) {
-            const items = [];
-            const keys = ["nodes", "chat", "everything", "graphs", "net", "map", "stats", "top"];
-            const urls = ["/nodelist", "/chat", "/firehose", "/nodegraph", "/net", "/map", "/stats", "/top"];
-
-            for (let i = 0; i < keys.length; i++) {
-                const key = keys[i];
-                if (site[key] === "true") {
-                    items.push(`<a href="${urls[i]}">${dict[key] || key}</a>`);
-                }
-            }
-            if (site.meshview_world === "true") {
-                items.push('<a href="https://meshview.world" target="_blank" rel="noopener noreferrer">MeshviewWorld</a>');
-            }
-
-            menu.innerHTML = items.join("&nbsp;-&nbsp;");
-        }
-
-        // Version
-        document.getElementById("site-version").textContent =
-            "Meshview Classic " + (site.version || "");
-
-        // Apply translations
-        applyTranslations(dict);
-        fillPortnumSelect(dict, "{{ portnum or '' }}");
-
-        document.body.classList.add("ready");
-    } catch (err) {
-        console.error("Failed to initialize page:", err);
-        document.body.classList.add("ready");
-    }
-}
-
-document.addEventListener("DOMContentLoaded", initializePage);
-</script>
 
 </body>
 </html>

@@ -1,0 +1,206 @@
+/* Shared look of every page with a menu. Loaded after Bootstrap and before each page's own styles.
+   Rules may only touch mv- classes, port-tag and what base.html renders. */
+
+/* Hidden until the config and texts are loaded (ui.js adds "ready"). */
+body {
+    opacity: 0;
+    transition: opacity 0.3s ease-in-out;
+}
+body.ready {
+    opacity: 1;
+}
+
+/* ---------- Menu, title row and error line ---------- */
+.mv-menu {
+    text-align: center;
+}
+.mv-menu .here {
+    color: #fff;
+    font-weight: 700;
+}
+
+.mv-title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 16px;
+    margin-bottom: 12px;
+}
+.mv-title h1 {
+    font-size: 1.5rem;
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+/* A row of controls: in the title row, or for filters above a list. */
+.mv-tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+.mv-tools .form-select,
+.mv-tools .form-control {
+    width: auto;
+    max-width: 100%;
+}
+
+.mv-error {
+    margin: 0 12px 16px;
+    padding: 8px 12px;
+    border: 1px solid var(--bs-danger-border-subtle);
+    border-radius: 6px;
+    background: var(--bs-danger-bg-subtle);
+    color: var(--bs-danger-text-emphasis);
+    text-align: center;
+}
+
+.mv-empty {
+    margin: 0;
+    padding: 12px;
+    color: #adb5bd;
+}
+
+/* ---------- Tables ---------- */
+.mv-wrap {
+    overflow-x: auto;
+}
+.mv-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.9rem;
+}
+.mv-table th,
+.mv-table td {
+    padding: 8px 10px;
+    border: 1px solid #333;
+    text-align: left;
+    white-space: nowrap;
+}
+.mv-table th {
+    background: #1f1f1f;
+    color: #fff;
+}
+.mv-table tbody tr {
+    background: #222;
+}
+.mv-table tbody tr:nth-child(even of :not(.payload-row)) {
+    background: #181818;
+}
+.mv-table tbody tr:not(.payload-row):hover {
+    background: #2a2a2a;
+}
+
+/* A payload row follows its packet's row and shows while that one has the class "expanded". */
+.mv-table tbody .payload-row {
+    display: none;
+    background: #1b1e22;
+}
+.mv-table tbody .expanded + .payload-row {
+    display: table-row;
+}
+.mv-table .payload-cell {
+    padding: 8px 12px;
+    color: #b0bec5;
+    font-family: monospace;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+.mv-table .toggle-btn {
+    margin-right: 6px;
+    color: #aaa;
+    cursor: pointer;
+}
+.mv-table .toggle-btn:hover {
+    color: #fff;
+}
+
+/* ---------- Messages: each row holds time, channel, name and message, in this order ---------- */
+.mv-messages > * {
+    display: grid;
+    grid-template-columns: 2fr 2fr 3fr 5fr;
+    gap: 2px 20px;
+    padding: 4px 10px;
+    border-bottom: 1px solid #333;
+    border-radius: 6px;
+    background: #222;
+    overflow-wrap: anywhere;
+}
+.mv-messages > :nth-child(even) {
+    background: #181818;
+}
+.mv-messages > :hover {
+    background: #2a2a2a;
+}
+.mv-messages > * > :nth-child(1) {
+    color: #ccc;
+}
+.mv-messages > * > :nth-child(2) {
+    color: #bbb;
+    font-style: italic;
+}
+
+/* ---------- Cards, pop-ups and small pieces ---------- */
+.mv-card {
+    padding: 12px;
+    border: 1px solid #333;
+    border-radius: 6px;
+    background: #181818;
+}
+
+.mv-pop {
+    position: fixed;
+    inset: 0;
+    z-index: 5000; /* above Leaflet's controls */
+    display: flex;
+    padding: 12px;
+    overflow: auto;
+    background: rgba(0, 0, 0, 0.7);
+}
+.mv-pop > .mv-card {
+    width: 100%;
+    max-width: 520px;
+    margin: auto;
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6);
+}
+.mv-pop-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 10px;
+    overflow-wrap: anywhere;
+}
+
+.mv-note {
+    margin-left: 8px;
+    font-size: 0.875rem;
+}
+.mv-tools .mv-note {
+    margin-left: 0;
+}
+
+.port-tag {
+    padding: 1px 6px;
+    border-radius: 6px;
+    color: #fff;
+    font-size: 0.75rem;
+}
+
+/* ---------- Phones ---------- */
+@media (max-width: 768px) {
+    .mv-menu {
+        padding: 0 12px 6px;
+        overflow-x: auto;
+        white-space: nowrap;
+    }
+    .mv-messages > * {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 2px 12px;
+    }
+    .mv-messages > * > :nth-child(4) {
+        width: 100%;
+    }
+}

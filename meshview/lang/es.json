@@ -12,6 +12,17 @@
     "node_id": "ID de Nodo",
     "go_to_node": "Ir al nodo",
     "all": "Todos",
+    "all_channels": "Todos los canales",
+    "channel": "Canal",
+    "close": "Cerrar",
+    "copied": "¡Copiado!",
+    "copy_by_hand": "Copia este texto:",
+    "load_error": "No se pudieron cargar los datos. Intenta recargar la página.",
+    "time_just_now": "justo ahora",
+    "time_min_ago": "min atrás",
+    "time_hr_ago": "h atrás",
+    "time_day_ago": "día atrás",
+    "time_days_ago": "días atrás",
     "portnum_options": {
       "0": "Desconocido",
       "1": "Mensaje de Texto",
@@ -84,12 +95,7 @@
     "last_seen": "Última vez visto",
     "favorite": "Favorito",
     "yes": "Sí",
-    "no": "No",
-    "time_just_now": "justo ahora",
-    "time_min_ago": "min atrás",
-    "time_hr_ago": "h atrás",
-    "time_day_ago": "día atrás",
-    "time_days_ago": "días atrás"
+    "no": "No"
   },
 
   "net": {
