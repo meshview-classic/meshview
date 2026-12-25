@@ -300,6 +300,36 @@
         }
     };
 
+    /* ---------- Messages: rows of a .mv-messages list, on Chat and Weekly Net ---------- */
+
+    mv.nodeName = (longName, nodeId) =>
+        (longName || "").trim() || `${mv.t("node_fallback", "Node")} ${nodeId}`;
+
+    // A packet from /api/packets as a row. Its link to the packet shows the icon.
+    mv.messageRow = function (packet, icon) {
+        const row = document.createElement("div");
+        row.dataset.packetId = packet.id;
+        row.dataset.time = packet.import_time_us || 0;
+        const details = mv.t("view_packet_details", "View packet details");
+        row.innerHTML = `
+            <span>${mv.timeHtml(packet.import_time_us)}</span>
+            <span><a href="/packet/${packet.id}" title="${escapeHtml(details)}">${escapeHtml(icon)}</a>
+                ${escapeHtml(packet.channel || "—")}</span>
+            <span><a href="/node/${packet.from_node_id}">${escapeHtml(
+                mv.nodeName(packet.long_name, packet.from_node_id)
+            )}</a></span>
+            <span>${escapeHtml(packet.payload).replace(/\n/g, "<br>")}</span>`;
+        return row;
+    };
+
+    // Newest on top, in whatever order the answers arrive.
+    mv.addMessage = function (list, row) {
+        const older = [...list.children].find(
+            other => Number(other.dataset.time) < Number(row.dataset.time)
+        );
+        list.insertBefore(row, older || null);
+    };
+
     /* ---------- Start ---------- */
 
     const pageParsed = new Promise(resolve =>

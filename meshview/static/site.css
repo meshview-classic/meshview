@@ -140,6 +140,9 @@ body.ready {
     color: #bbb;
     font-style: italic;
 }
+.mv-messages > * > :nth-child(2) a {
+    font-style: normal;
+}
 
 /* ---------- Cards, pop-ups and small pieces ---------- */
 .mv-card {

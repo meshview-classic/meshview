@@ -17,6 +17,8 @@
       "close": "Close",
       "copied": "Copied!",
       "copy_by_hand": "Copy this text:",
+      "node_fallback": "Node",
+      "view_packet_details": "View packet details",
       "load_error": "Couldn't load data. Try reloading the page.",
       "time_just_now": "just now",
       "time_min_ago": "min ago",
@@ -60,11 +62,8 @@
       }
       },
    "chat": {
-     "chat_title": "Chats:",
         "replying_to": "Replying to:",
-        "view_packet_details": "View packet details",
-        "channel": "Channel",
-        "all_channels": "All Channels"
+        "no_messages": "No messages found."
    },
     "nodelist": {
         "search_placeholder": "Search by name or ID...",
@@ -101,9 +100,10 @@
     },
 
     "net": {
-      "net_title": "Weekly Net:",
     "total_messages": "Number of messages:",
-    "view_packet_details": "More details"
+    "view_packet_details": "More details",
+    "no_messages": "No messages found.",
+    "earliest_only": "Only the earliest report from each device is listed."
     },
 
   "map": {

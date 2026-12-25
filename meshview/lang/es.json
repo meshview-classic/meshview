@@ -17,6 +17,8 @@
     "close": "Cerrar",
     "copied": "¡Copiado!",
     "copy_by_hand": "Copia este texto:",
+    "node_fallback": "Nodo",
+    "view_packet_details": "Ver detalles del paquete",
     "load_error": "No se pudieron cargar los datos. Intenta recargar la página.",
     "time_just_now": "justo ahora",
     "time_min_ago": "min atrás",
@@ -61,11 +63,8 @@
   },
 
   "chat": {
-    "chat_title": "Conversaciones:",
     "replying_to": "Respondiendo a:",
-    "view_packet_details": "Ver detalles del paquete",
-    "channel": "Canal",
-    "all_channels": "Todos los canales"
+    "no_messages": "No se encontraron mensajes."
   },
 
   "nodelist": {
@@ -99,9 +98,10 @@
   },
 
   "net": {
-    "net_title": "Red Semanal:",
     "total_messages": "Número de mensajes:",
-    "view_packet_details": "Más Detalles"
+    "view_packet_details": "Más Detalles",
+    "no_messages": "No se encontraron mensajes.",
+    "earliest_only": "Solo se muestra el primer reporte de cada dispositivo."
   },
 
   "map": {
