@@ -1,7 +1,6 @@
+from sqlalchemy import event
 from sqlalchemy.engine.url import make_url
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
-
-from meshview import models
 
 engine = None
 async_session = None
@@ -9,27 +8,20 @@ async_session = None
 
 def init_database(database_connection_string):
     global engine, async_session
-    kwargs = {"echo": False}
     url = make_url(database_connection_string)
-    connect_args = {}
+    engine = create_async_engine(url, echo=False)
 
+    # The web server only reads. Unlike mode=ro, this also works before the file exists.
     if url.drivername.startswith("sqlite"):
-        query = dict(url.query)
-        query.setdefault("mode", "ro")
-        url = url.set(query=query)
-        connect_args["uri"] = True
 
-    if connect_args:
-        kwargs["connect_args"] = connect_args
+        @event.listens_for(engine.sync_engine, "connect")
+        def _set_query_only(dbapi_conn, _):
+            cursor = dbapi_conn.cursor()
+            cursor.execute("PRAGMA query_only=ON;")
+            cursor.close()
 
-    engine = create_async_engine(url, **kwargs)
     async_session = async_sessionmaker(
         bind=engine,
         class_=AsyncSession,
         expire_on_commit=False,
     )
-
-
-async def create_tables():
-    async with engine.begin() as conn:
-        await conn.run_sync(models.Base.metadata.create_all)

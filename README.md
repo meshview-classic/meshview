@@ -15,6 +15,7 @@ It is based on [Meshview](https://github.com/pablorevilla-meshtastic/meshview) 3
 - The Docker image now reports its git revision in `/version` and `/health` instead of `unknown`.
 - Update all Python packages to their latest versions. This includes security fixes for the web server (aiohttp).
 - Stop installing Python packages Meshview does not use, which makes the Docker image smaller.
+- The web server can no longer change a SQLite database, only read it. This was always intended but never took effect.
 
 ### Meshview Classic 1.0.0 — December 25, 2026
 
