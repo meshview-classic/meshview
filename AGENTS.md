@@ -18,9 +18,9 @@ Meshview is a real-time monitoring and diagnostic tool for Meshtastic mesh netwo
 ### Core Components
 
 1. **MQTT Reader** (`meshview/mqtt_reader.py`) - Subscribes to MQTT topics and receives mesh packets
-2. **Database Manager** (`meshview/database.py`, `startdb.py`) - Handles database initialization and migrations
+2. **Database Process** (`startdb.py`, `meshview/mqtt_database.py`, `meshview/migrations.py`) - The only process that writes: runs migrations, stores packets, and does the daily cleanup, backup and snapshot
 3. **MQTT Store** (`meshview/mqtt_store.py`) - Processes and stores packets in the database
-4. **Web Server** (`meshview/web.py`, `main.py`) - Serves the web interface and API endpoints
+4. **Web Server** (`meshview/web.py`, `main.py`) - Serves the web interface and API endpoints. Reads the database through `meshview/database.py`, which refuses writes on SQLite
 5. **API Layer** (`meshview/web_api/api.py`) - REST API endpoints for data access
 6. **Models** (`meshview/models.py`) - SQLAlchemy database models
 7. **Decode Payload** (`meshview/decode_payload.py`) - Protobuf message decoding
@@ -65,13 +65,19 @@ meshview/
 
 ### Setup
 
-1. Use Python 3.13+ virtual environment
+1. Run `./setup-dev.sh` (needs `uv`). It creates a Python 3.13+ virtual environment in `env/` and a `config.ini`
 
 ### Running
 
 - **Database**: `./env/bin/python startdb.py`
 - **Web Server**: `./env/bin/python main.py`
-- **Both**: `./env/bin/python mvrun.py`
+- **Both**: `./env/bin/python mvrun.py` (if one process dies, it stops the other and exits with code 1)
+
+### Testing
+
+- **Tests**: `./env/bin/python -m pytest` (the traceroute graph tests are skipped without Graphviz)
+- **Ruff**: `./env/bin/pre-commit run --all-files`
+- GitHub runs both on every push, and builds the Docker image only if they pass
 
 
 ## Code Style
@@ -91,7 +97,9 @@ meshview/
 
 ### Database
 - `meshview/models.py` - SQLAlchemy models (Packet, Node, Traceroute, etc.)
-- `meshview/database.py` - Database initialization and session management
+- `meshview/database.py` - Database connection of the web server (read-only on SQLite)
+- `meshview/mqtt_database.py` - Database connection of the database process (read and write)
+- `meshview/migrations.py` - Runs migrations, and lets the web server wait for them
 - `alembic/versions/` - Migration scripts
 
 ### Core Logic
@@ -148,10 +156,11 @@ meshview/
 - **node** - Mesh node information
 - **traceroute** - Network path information
 - **packet_seen** - Packet observation records
+- **daily_snapshot** - Daily node, packet and gateway counts
 
 ### Real-time Updates
-- Web pages use Server-Sent Events (SSE) for live updates
-- Map and firehose pages auto-refresh based on config intervals
+- Pages poll the JSON API; there are no Server-Sent Events or WebSockets
+- The map and firehose pages poll at the intervals set in `config.ini`, the chat page every 5 seconds
 - API endpoints return JSON for programmatic access
 
 ## Best Practices
