@@ -309,6 +309,27 @@
     "node_id_short": "ID de Nodo",
     "all_broadcast": "Todos",
     "direct_to_mqtt": "Directo a MQTT",
-    "signal": "Señal"
+    "signal": "Señal",
+    "title": "Paquete",
+    "not_found": "Paquete no encontrado.",
+    "invalid_url": "URL de paquete no válida",
+    "no_reports": "Ningún gateway reportó este paquete.",
+    "direct": "Directo (0 saltos)",
+    "lat": "Lat",
+    "lon": "Lon",
+    "hw": "HW",
+    "sats": "Satélites",
+    "speed": "Velocidad",
+    "altitude": "Altitud"
+  },
+  "traceroute": {
+    "title": "Traceroute",
+    "loading": "Cargando traceroute...",
+    "not_found": "Traceroute no encontrado.",
+    "no_route": "No hay ninguna ruta en este paquete.",
+    "winning_forward": "Ida ganadora",
+    "reported_reverse": "Vuelta reportada",
+    "reported_route": "Ruta reportada",
+    "legend": "Leyenda de los enlaces del traceroute"
   }
 }

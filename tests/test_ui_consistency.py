@@ -20,8 +20,10 @@ CONVERTED = [
     "net.html",
     "node.html",
     "nodelist.html",
+    "packet.html",
     "stats.html",
     "top.html",
+    "traceroute.html",
 ]
 
 MV_T = r"\bmv\.t\("

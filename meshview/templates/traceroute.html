@@ -1,5 +1,9 @@
 {% extends "base.html" %}
 
+{% block page_icon %}🔀{% endblock %}
+{% block page_class %}container-fluid{% endblock %}
+{% block lang_section %}traceroute{% endblock %}
+
 {% block head %}
 <script src="/static/vendor/echarts-5.5.0/dist/echarts.min.js"></script>
 {% endblock %}
@@ -9,6 +13,7 @@
 #traceroute-graph {
     width: 100%;
     height: calc(100vh - 270px);
+    min-height: 360px;
     border: 1px solid #2a2f36;
     background: linear-gradient(135deg, #0f1216 0%, #171b22 100%);
     border-radius: 10px;
@@ -54,45 +59,30 @@
 .traceroute-legend-line.dashed {
     border-top-style: dashed;
 }
-
-#traceroute-meta {
-    padding: 12px 16px;
-    color: #c8d0da;
-}
-
-#traceroute-error {
-    color: #ff6b6b;
-}
 </style>
 {% endblock %}
 
 {% block body %}
-<div id="traceroute-meta">
-    <div><b>Traceroute</b> <span id="traceroute-title"></span></div>
-    <div id="traceroute-error"></div>
-</div>
-<div id="traceroute-graph-wrap">
+<p class="mv-empty" id="traceroute-status" data-translate-lang="loading">Loading traceroute...</p>
+<div id="traceroute-graph-wrap" hidden>
     <div id="traceroute-graph"></div>
-    <div id="traceroute-legend" aria-label="Traceroute edge legend">
+    <div id="traceroute-legend">
         <div class="traceroute-legend-row">
             <span class="traceroute-legend-line" style="--line-color: #34c759"></span>
-            <span>Winning forward</span>
+            <span data-translate-lang="winning_forward">Winning forward</span>
         </div>
         <div class="traceroute-legend-row">
             <span class="traceroute-legend-line dashed" style="--line-color: #ff3b30"></span>
-            <span>Reported reverse</span>
+            <span data-translate-lang="reported_reverse">Reported reverse</span>
         </div>
         <div class="traceroute-legend-row">
             <span class="traceroute-legend-line muted" style="--line-color: #7c858f"></span>
-            <span>Reported route</span>
+            <span data-translate-lang="reported_route">Reported route</span>
         </div>
     </div>
 </div>
 
 <script>
-const el = document.getElementById("traceroute-graph");
-const chart = echarts.init(el);
-
 function packetIdFromPath() {
     const parts = window.location.pathname.split("/").filter(Boolean);
     return parts[parts.length - 1];
@@ -138,25 +128,40 @@ function uniqueReversePaths(data, originId, targetId) {
 }
 
 async function loadTraceroute() {
+    const status = document.getElementById("traceroute-status");
     const packetId = packetIdFromPath();
-    document.getElementById("traceroute-title").textContent = `#${packetId}`;
+    await mv.ready;
+    mv.setTitle(`${mv.t("title", "Traceroute")} ${packetId}`);
 
-    const [res, nodesRes] = await Promise.all([
-        fetch(`/api/traceroute/${packetId}`),
-        fetch("/api/nodes"),
-    ]);
-    if (!res.ok) {
-        document.getElementById("traceroute-error").textContent = "Traceroute not found.";
+    let data, nodeList;
+    try {
+        [data, nodeList] = await Promise.all([
+            mv.fetchJson(`/api/traceroute/${packetId}`),
+            // Without the names the ids are shown.
+            mv.fetchJson("/api/nodes").then(
+                answer => answer.nodes,
+                error => {
+                    console.error("Failed to load the node names:", error);
+                    return [];
+                }
+            ),
+        ]);
+    } catch (error) {
+        console.error("Failed to load the traceroute:", error);
+        if (error.status === 404) {
+            status.textContent = mv.t("not_found", "Traceroute not found.");
+        } else {
+            status.hidden = true;
+            mv.loadError("traceroute", true);
+        }
         return;
     }
 
-    const data = await res.json();
-    const nodesData = nodesRes.ok ? await nodesRes.json() : { nodes: [] };
     const nodeShortNameById = new Map(
-        (nodesData.nodes || []).map(n => [String(n.node_id), n.short_name || n.long_name || String(n.node_id)])
+        nodeList.map(n => [String(n.node_id), n.short_name || n.long_name || String(n.node_id)])
     );
     const nodeLongNameById = new Map(
-        (nodesData.nodes || []).map(n => [String(n.node_id), n.long_name || n.short_name || String(n.node_id)])
+        nodeList.map(n => [String(n.node_id), n.long_name || n.short_name || String(n.node_id)])
     );
     const nodes = new Map();
     const edges = [];
@@ -236,6 +241,18 @@ async function loadTraceroute() {
         };
     });
 
+    if (!edges.length) {
+        status.textContent = mv.t("no_route", "No route in this packet.");
+        return;
+    }
+    status.hidden = true;
+    const wrap = document.getElementById("traceroute-graph-wrap");
+    wrap.hidden = false;
+    document.getElementById("traceroute-legend")
+        .setAttribute("aria-label", mv.t("legend", "Traceroute edge legend"));
+    const chart = echarts.init(document.getElementById("traceroute-graph"));
+    window.addEventListener("resize", () => chart.resize());
+
     const option = {
         backgroundColor: "transparent",
         tooltip: { trigger: "item" },
@@ -260,6 +277,5 @@ async function loadTraceroute() {
 }
 
 loadTraceroute();
-window.addEventListener("resize", () => chart.resize());
 </script>
 {% endblock %}

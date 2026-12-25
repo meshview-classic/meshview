@@ -321,8 +321,30 @@
       "distance": "Distance",
       "node_id_short": "Node ID",
       "all_broadcast": "All",
-      "direct_to_mqtt": "Direct to MQTT"
-  }
+      "direct_to_mqtt": "Direct to MQTT",
+      "title": "Packet",
+      "not_found": "Packet not found.",
+      "invalid_url": "Invalid packet URL",
+      "no_reports": "No gateway reported this packet.",
+      "direct": "Direct (0 hops)",
+      "signal": "Signal",
+      "lat": "Lat",
+      "lon": "Lon",
+      "hw": "HW",
+      "sats": "Sats",
+      "speed": "Speed",
+      "altitude": "Altitude"
+    },
+    "traceroute": {
+      "title": "Traceroute",
+      "loading": "Loading traceroute...",
+      "not_found": "Traceroute not found.",
+      "no_route": "No route in this packet.",
+      "winning_forward": "Winning forward",
+      "reported_reverse": "Reported reverse",
+      "reported_route": "Reported route",
+      "legend": "Traceroute edge legend"
+    }
 
 
   }
