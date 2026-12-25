@@ -101,15 +101,6 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
     }
 
-    async function loadChannels() {
-        try {
-            const { channels } = await mv.fetchJson("/api/channels");
-            for (const channel of channels) select.add(new Option(channel, channel));
-        } catch (error) {
-            console.error("Failed to load the channels:", error);
-        }
-    }
-
     await mv.ready;
 
     select.addEventListener("change", () => {
@@ -129,7 +120,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
 
     namesLoaded = loadNames();
-    loadChannels();
+    mv.loadChannels(select);
     load();
     // Zero or a negative interval means no updates.
     const seconds = mv.config.site.firehose_interval ?? 3;

@@ -93,11 +93,17 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
         if (load !== latestLoad) return;
 
+        totalPages = data ? Math.max(1, Math.ceil(data.total / PAGE_SIZE)) : 1;
+        // The list got shorter. Each retry goes further back, so this ends.
+        if (data && !data.nodes.length && currentPage >= totalPages) {
+            goToPage(totalPages - 1);
+            return;
+        }
+
         mv.loadError("top", !data);
         tbody.innerHTML = data ? data.nodes.map(rowHtml).join("") : "";
         empty.hidden = !data || data.nodes.length > 0;
         showCount(data ? data.total : "—");
-        totalPages = data ? Math.max(1, Math.ceil(data.total / PAGE_SIZE)) : 1;
         pageInfo.textContent = data
             ? mv.t("page_of", "Page {page} / {pages}")
                   .replace("{page}", currentPage + 1)
@@ -131,13 +137,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     await mv.ready;
     showCount("—");
 
-    // Without the channels, only the filter is missing.
-    mv.fetchJson("/api/channels").then(
-        ({ channels = [] }) => {
-            for (const channel of channels) channelFilter.add(new Option(channel, channel));
-        },
-        error => console.error("Failed to load the channels:", error)
-    );
+    mv.loadChannels(channelFilter);
     loadPage();
 });
 </script>

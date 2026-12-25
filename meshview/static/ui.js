@@ -44,6 +44,20 @@
         showErrorLine();
     };
 
+    /* ---------- Channels ---------- */
+
+    // Adds the channels to a filter. A failure only leaves the choice out. Names come from the mesh,
+    // so they are set as text.
+    mv.loadChannels = async function (select) {
+        try {
+            const { channels = [], error } = await mv.fetchJson("/api/channels");
+            if (error) console.error("Failed to load the channels:", error);
+            for (const channel of channels) select.add(new Option(channel, channel));
+        } catch (error) {
+            console.error("Failed to load the channels:", error);
+        }
+    };
+
     /* ---------- Config and texts ---------- */
 
     mv.config = { site: {} };
@@ -285,8 +299,13 @@
         }
         mv.openPopup(pop, title);
         expanded?.dispose();
-        expanded = echarts.init(pop.querySelector(".mv-chart"));
-        expanded.setOption(chart.getOption());
+        const box = pop.querySelector(".mv-chart");
+        const option = chart.getOption();
+        // A legend listed below the chart needs the height it had; the pop-up then scrolls.
+        const listed = option.legend?.[0]?.orient === "vertical";
+        box.style.minHeight = listed ? `${chart.getHeight()}px` : "";
+        expanded = echarts.init(box);
+        expanded.setOption(option);
     };
 
     window.addEventListener("resize", () => expanded?.resize());

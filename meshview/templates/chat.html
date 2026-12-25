@@ -95,15 +95,6 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
     }
 
-    async function loadChannels() {
-        try {
-            const { channels } = await mv.fetchJson("/api/channels");
-            for (const channel of channels) select.add(new Option(channel, channel));
-        } catch (error) {
-            console.error("Failed to load the channels:", error);
-        }
-    }
-
     await mv.ready;
 
     select.addEventListener("change", () => {
@@ -116,7 +107,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         load();
     });
 
-    loadChannels();
+    mv.loadChannels(select);
     load();
     setInterval(load, 5000);
 });

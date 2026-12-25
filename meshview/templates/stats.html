@@ -186,9 +186,11 @@ document.addEventListener("DOMContentLoaded", async () => {
     const channelSelect = document.getElementById("channel-select");
     const packetsRange = document.getElementById("snapshot-packets-range");
     const nodesRange = document.getElementById("snapshot-nodes-range");
+    const phone = matchMedia("(max-width: 768px)"); // as in the styles
 
     const csvRows = {}; // chart id -> the rows of its CSV file, in English
     let snapshots = null; // null until loaded
+    const pies = new Map(); // chart id -> its data, to draw it again for another width
     let latestTypes = 0; // answers for an earlier channel are dropped
     let allChannelTypes = null; // the slices for "All Channels", once loaded
 
@@ -316,7 +318,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     // The 20 largest slices and "Other". Slices have an English name for the file and a label.
-    function drawPie(id, data) {
+    function drawPie(id, data, animation = true) {
         const sorted = [...data].sort((a, b) => b.value - a.value);
         const slices = sorted.slice(0, 20);
         if (sorted.length > 20) {
@@ -324,31 +326,50 @@ document.addEventListener("DOMContentLoaded", async () => {
             slices.push({ name: "Other", label: mv.t("other", "Other"), value });
         }
         const total = slices.reduce((all, d) => all + d.value, 0);
-        draw(
-            id,
-            {
-                tooltip: {
-                    trigger: "item",
-                    formatter: p => `${escapeHtml(p.name)}: ${Math.round(p.percent)}% (${p.value})`,
-                },
-                series: [
-                    {
-                        type: "pie",
-                        radius: ["30%", "70%"],
-                        center: ["50%", "50%"],
-                        avoidLabelOverlap: true,
-                        itemStyle: { borderRadius: 6, borderColor: "#181818", borderWidth: 2 },
-                        label: { show: true, formatter: "{b}\n{d}%", color: "#ccc", fontSize: 10 },
-                        labelLine: { show: true, length: 10, length2: 6 },
-                        data: slices.map(d => ({ name: d.label, value: d.value })),
-                    },
-                ],
+        const percent = value => Math.round((value / total) * 100) + "%";
+        const series = {
+            type: "pie",
+            radius: ["30%", "70%"],
+            center: ["50%", "50%"],
+            avoidLabelOverlap: true,
+            itemStyle: { borderRadius: 6, borderColor: "#181818", borderWidth: 2 },
+            label: { show: true, formatter: "{b}\n{d}%", color: "#ccc", fontSize: 10 },
+            labelLine: { show: true, length: 10, length2: 6 },
+            data: slices.map(d => ({ name: d.label, value: d.value })),
+        };
+        const option = {
+            tooltip: {
+                trigger: "item",
+                formatter: p => `${escapeHtml(p.name)}: ${Math.round(p.percent)}% (${p.value})`,
             },
-            [
-                ["Name", "Value", "Percentage"],
-                ...slices.map(d => [d.name, d.value, Math.round((d.value / total) * 100) + "%"]),
-            ]
-        );
+            series: [series],
+            animation,
+        };
+
+        // Labels beside the pie get cut off on phones, so there the names are listed below it.
+        const el = document.getElementById(id);
+        el.style.height = "";
+        if (phone.matches) {
+            const values = new Map(slices.map(d => [d.label, d.value]));
+            Object.assign(series, { radius: [55, 105], center: ["50%", 120] });
+            series.label = series.labelLine = { show: false };
+            option.legend = {
+                orient: "vertical",
+                left: "center",
+                top: 250,
+                selectedMode: false,
+                textStyle: { color: "#ccc" },
+                formatter: name => `${name}: ${percent(values.get(name))}`,
+            };
+            el.style.height = `${280 + slices.length * 26}px`; // a legend row is 26 px
+        }
+        echarts.getInstanceByDom(el)?.resize();
+
+        pies.set(id, data);
+        draw(id, option, [
+            ["Name", "Value", "Percentage"],
+            ...slices.map(d => [d.name, d.value, percent(d.value)]),
+        ]);
     }
 
     // The snapshots of the last so many days, counted back from the newest one.
@@ -402,7 +423,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     async function showPacketTypes(request) {
-        const id = "chart_packet_types";
         const number = ++latestTypes;
         let slices = null;
         try {
@@ -412,13 +432,14 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
         if (number !== latestTypes) return;
         mv.loadError("packet types", !slices);
-        if (slices) {
-            drawPie(id, slices);
-        } else {
-            // The chart of another channel would pass for this one's.
-            echarts.getInstanceByDom(document.getElementById(id))?.dispose();
-            setDrawn(id, false);
-        }
+        if (slices) drawPie("chart_packet_types", slices);
+    }
+
+    // The chart of another channel would pass for the chosen one's.
+    function clearPacketTypes() {
+        const id = "chart_packet_types";
+        echarts.getInstanceByDom(document.getElementById(id))?.dispose();
+        setDrawn(id, false);
     }
 
     function loadPacketTypes(filters) {
@@ -454,6 +475,15 @@ document.addEventListener("DOMContentLoaded", async () => {
         });
     }
 
+    phone.addEventListener("change", () => {
+        for (const [id, data] of pies) {
+            const chart = echarts.getInstanceByDom(document.getElementById(id));
+            if (!chart) continue;
+            chart.dispose();
+            drawPie(id, data, false); // at once, as the chart was already there
+        }
+    });
+
     window.addEventListener("resize", () => {
         for (const el of document.querySelectorAll(".chart-card .mv-chart")) {
             echarts.getInstanceByDom(el)?.resize();
@@ -474,6 +504,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     channelSelect.addEventListener("change", () => {
         const channel = channelSelect.value;
+        clearPacketTypes();
         if (channel) showPacketTypes(loadPacketTypes({ channel }));
         else showPacketTypes(allChannelTypes ?? loadPacketTypes({}));
     });
@@ -508,13 +539,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         document.getElementById("summary_seen").textContent = totals.total_seen.toLocaleString();
     });
 
-    // Without the channels, only that choice is missing.
-    mv.fetchJson("/api/channels").then(
-        ({ channels = [] }) => {
-            for (const channel of channels) channelSelect.add(new Option(channel, channel));
-        },
-        error => console.error("Failed to load the channels:", error)
-    );
+    mv.loadChannels(channelSelect);
 });
 </script>
 {% endblock %}
