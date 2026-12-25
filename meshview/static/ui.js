@@ -355,7 +355,7 @@
         } else if (packet.portnum === 73) {
             id = none(
                 mv.t("mqtt_map_report", "MQTT map report"),
-                mv.t("not_at_packet", "Not at Packet")
+                mv.t("not_a_packet", "Not a Packet")
             );
         } else {
             id = none(mv.t("no_packet_id", "No Meshtastic packet ID"), "—");

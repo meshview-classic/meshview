@@ -22,7 +22,7 @@
     "all_broadcast": "Todos",
     "direct_to_mqtt": "Directo a MQTT",
     "mqtt_map_report": "Informe de mapa por MQTT",
-    "not_at_packet": "No es un paquete",
+    "not_a_packet": "No es un paquete",
     "no_packet_id": "Sin ID de paquete Meshtastic",
     "load_error": "No se pudieron cargar los datos. Intenta recargar la página.",
     "time_just_now": "justo ahora",

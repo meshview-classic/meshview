@@ -22,7 +22,7 @@
         "all_broadcast": "Все",
         "direct_to_mqtt": "напрямую к MQTT",
         "mqtt_map_report": "Отчёт карты по MQTT",
-        "not_at_packet": "Не пакет",
+        "not_a_packet": "Не пакет",
         "no_packet_id": "Нет ID пакета Meshtastic",
         "load_error": "Не удалось загрузить данные. Попробуйте перезагрузить страницу.",
         "time_just_now": "только что",

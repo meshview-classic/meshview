@@ -73,8 +73,9 @@ document.addEventListener("DOMContentLoaded", async () => {
         );
     }
 
-    async function load() {
-        if (paused || askingRound === round) return;
+    // While paused, only a load that the visitor asked for runs.
+    async function load({ byVisitor = false } = {}) {
+        if ((paused && !byVisitor) || askingRound === round) return;
         const asked = (askingRound = round);
         const url = "/api/packets?limit=100" + (since ? `&since=${since}` : "");
         try {
@@ -116,7 +117,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         since = null;
         list.replaceChildren();
         empty.hidden = true;
-        load();
+        load({ byVisitor: true });
     });
     pauseButton.addEventListener("click", () => {
         paused = !paused;
@@ -132,7 +133,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     load();
     // Zero or a negative interval means no updates.
     const seconds = mv.config.site.firehose_interval ?? 3;
-    if (seconds > 0) setInterval(load, seconds * 1000);
+    if (seconds > 0) setInterval(() => load(), seconds * 1000);
 });
 </script>
 {% endblock %}
