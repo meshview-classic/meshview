@@ -282,7 +282,7 @@
             .map(([key, group]) => {
                 const hops = Number(key);
                 const label = hops
-                    ? `${hops} ${mv.t("hops", "hops")}`
+                    ? mv.t("hops_count", "Hops: {n}").replace("{n}", hops)
                     : mv.t("direct", "Direct (0 hops)");
                 const rows = group.map(s => {
                     addGateway(s, hops);

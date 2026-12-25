@@ -291,6 +291,7 @@
       "rssi": "RSSI",
       "snr": "SNR",
       "hops": "Hops",
+      "hops_count": "Hops: {n}",
       "time": "Time",
       "packet_source": "Packet Source",
       "distance": "Distance",
