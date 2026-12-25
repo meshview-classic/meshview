@@ -9,6 +9,8 @@ These documents are intended for developers, contributors, and advanced users wh
 - [ALEMBIC_SETUP.md](ALEMBIC_SETUP.md) - Database migration setup and management
 - [TIMESTAMP_MIGRATION.md](TIMESTAMP_MIGRATION.md) - Details on timestamp schema changes
 - [API_Documentation.md](API_Documentation.md) - REST API endpoints and usage
+- [Database-Changes-With-Alembic.md](Database-Changes-With-Alembic.md) - How to change the database schema
+- [Database-Cleanup.md](Database-Cleanup.md) - Deleting old data from your own scripts
 - [COVERAGE.md](COVERAGE.md) - How the coverage prediction on the node page works
 
 For initial setup and basic usage instructions, please see the main [README.md](../README.md) in the root directory.

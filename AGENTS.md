@@ -168,7 +168,7 @@ meshview/
 1. **Always use async/await** for database and network operations
 2. **Use Alembic** for all database schema changes
 3. **Follow existing patterns** - check similar code before adding new features
-4. **Update documentation** - keep `docs/` and README current
+4. **Update documentation** - keep `docs/` and README current, and add user-visible changes to "Unreleased" in `CHANGELOG.md`
 5. **Test migrations** - verify migrations work both up and down
 6. **Handle errors gracefully** - log errors, don't crash on bad packets
 7. **Respect configuration** - use `config.ini` values, don't hardcode

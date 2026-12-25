@@ -141,6 +141,7 @@ You need Python 3.13 or newer, [uv](https://docs.astral.sh/uv/) and Graphviz.
 Good to know:
 - Without Graphviz, the traceroute graph tests are skipped on your machine. GitHub always runs them.  
 - Database changes need an Alembic migration. See [Database Changes With Alembic](docs/Database-Changes-With-Alembic.md).  
+- If users will notice your change, add a line under "Unreleased" in the [changelog](CHANGELOG.md).  
 - If you change the API, update the [API documentation](docs/API_Documentation.md) too.  
 - Bringing over a fix from the original Meshview? Link the original commit and credit its author.  
 

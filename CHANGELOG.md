@@ -1,0 +1,275 @@
+# Changelog
+
+## Unreleased
+
+- Meshview no longer keeps running without storing packets when one of its two processes dies. `mvrun.py` stops both, so Docker's restart policy can start them again.
+- The web server waits for a database upgrade that takes more than a minute, instead of giving up.
+- The development setup script (`setup-dev.sh`) works from a fresh clone again.
+- Update the [contributor guide](CONTRIBUTING.md) for Meshview Classic.
+- Rewrite the README, move the release history to this changelog, and fix the Docker guide: its quick start did not work with empty folders.
+
+## Meshview Classic 1.0.1 — December 25, 2026
+
+This release has security updates, so it is recommended for everyone. See
+[Upgrading to Meshview Classic 1.0.1](#upgrading-to-meshview-classic-101).
+
+### Security and privacy
+- Update all Python packages to their latest versions. This includes security fixes for the web server (aiohttp).
+- The web server can no longer change a SQLite database, only read it. This was always intended but never took effect.
+- Remove the outdated Swagger page (`/api-chat`). Pages no longer load any scripts or styles from other sites, only map tiles.
+- Pages and API responses no longer name the Python and aiohttp versions, or include raw error text.
+- Building the Docker image locally no longer copies your `config.ini` and `.env` into it.
+
+### Docker
+- The image is much smaller, because it no longer installs packages Meshview does not use.
+- `/version` and `/health` report the image's git revision instead of `unknown`.
+- The coverage help link on the node page works.
+
+### Other changes
+- The MeshviewWorld menu link is hidden by default. To show it, set `meshview_world = True` under `[site]` and restart the web server.
+- `/version` returns `classic 1.0.1` instead of just the number, to identify the site as Meshview Classic. `/health` still returns the number alone.
+- Remove unused code and files.
+
+### Upgrading to Meshview Classic 1.0.1
+
+From 1.0.0, the database and `config.ini` do not change, so you can also go back to 1.0.0. A backup
+is still a good idea.
+
+- **Docker:** pull the new image and recreate the container. See [Updating](README-Docker.md#updating).
+- **Manual installation:** Python 3.13 or newer is required. Run these commands in your Meshview folder, then restart Meshview:
+
+  ```bash
+  git pull
+  ./env/bin/pip install -r requirements.txt
+  ```
+
+From Meshview 3.0.9.1, follow [Upgrading to Meshview Classic 1.0.0](#upgrading-to-meshview-classic-100).
+Those steps install the latest release.
+
+## Meshview Classic 1.0.0 — December 25, 2026
+
+**Back up your database before upgrading.** See [Upgrading to Meshview Classic 1.0.0](#upgrading-to-meshview-classic-100).
+
+### Security and privacy
+- Escape text sent by mesh nodes in pages, chart tooltips, and the traceroute graph.
+- Protect CSV exports from cells that spreadsheets would run as formulas.
+- Stop logging decryption keys, and stop log messages from being forged through request values or MQTT topics.
+- Stop showing server paths, the MQTT broker, and the cleanup schedule in `/health` and `/api/config`.
+- Serve JavaScript libraries from Meshview instead of outside CDNs. Map tiles and the Swagger page (`api-chat.html`) still load from other sites.
+
+### Reliability and speed
+- One malformed packet no longer breaks API endpoints or stops node updates.
+- Skip MQTT messages larger than a mesh node can send.
+- Limit how much traceroute data a single request can draw.
+- Return HTTP 400 instead of 500 for invalid numbers in API requests.
+- Try the next key when a wrong key only appears to decrypt a packet. Packets that no key can decrypt are still shown.
+- The live map and kiosk map recover if their first request fails.
+- Add a database index for packet lookups by node.
+- Cache total packet counts for five minutes. Change this with `stats_cache_seconds` under `[server]`.
+- Limit API searches of packet contents to the last 24 hours. The Net page is not affected.
+
+### Other changes
+- Include the node's public key in its contact QR code.
+- Show the date in the neighbor chart tooltip.
+- Ignore positions within one degree of 0,0.
+- Store node altitude and return it from `/api/nodes`.
+- The documented `conversations` and `firehose_interval` options now work. Earlier sample files misspelled the second as `firehose_interal`; that spelling still works.
+- Update the Meshtastic protobufs.
+
+Thanks to [nullrouten0](https://github.com/nullrouten0), [Pablo Revilla](https://github.com/pablorevilla-meshtastic), Mike Benner, and [formiification](https://github.com/formiification), whose Meshview changes are included or adapted here.
+
+### Upgrading to Meshview Classic 1.0.0
+
+You can upgrade from Meshview 3.0.9.1. Databases last used by Meshview 4.0.1 also work.
+Your existing `config.ini` keeps working.
+
+The upgrade changes the database, and Meshview 3.0.9.1 cannot open it afterwards. To go back,
+restore your backup.
+
+1. Stop Meshview.
+2. Back up the database. For SQLite, copy `packets.db` and any `packets.db-wal` and
+   `packets.db-shm` files next to it. For PostgreSQL, use `pg_dump`.
+3. Get the new version.
+   - **Docker:** change the image to `ghcr.io/meshview-classic/meshview:latest`, then recreate the
+     container with the same volumes.
+   - **Manual installation:** run these commands in your Meshview folder:
+
+     ```bash
+     git remote add classic https://github.com/meshview-classic/meshview.git
+     git fetch classic
+     git checkout -b classic-main classic/main
+     ./env/bin/pip install -r requirements.txt
+     ```
+4. Start Meshview. It updates the database on its own.
+
+If you have tools that read MQTT or cleanup settings from `/api/config`, or file paths from
+`/health`, note that these are no longer returned.
+
+## Earlier Meshview versions
+
+These versions were released by the original project.
+
+### Version 3.0.9.1 — November 4, 2026 — Out-of-band map fix
+
+This out-of-band update fixes maps failing to load after an upstream `leaflet.heat`
+release changed the JavaScript format served by the unversioned CDN URL. The browser
+could no longer load the plugin, leaving the map blank and breaking the heatmap page.
+
+- Pin `leaflet.heat` to the compatible `0.2.0` release on the map, node, and heatmap pages, with an integrity hash to verify the downloaded script ([PR #188](https://github.com/pablorevilla-meshtastic/meshview/pull/188)).
+- This patch contains the map dependency fix and version metadata updates; no database migration or configuration changes are required.
+- Docker installations must pull the updated image and recreate the container to apply the fix; restarting the existing container alone does not update its image.
+
+### Version 3.0.9 — October 2026
+
+- Protobufs: refreshed Meshtastic schemas and Python type stubs to upstream commit `569a2b3ae7b6bda1a7ab177463a55d8ede3bef53`; updated the refresh script to handle custom metadata options.
+- Live map: added animated packet traces from senders to reporting gateways and configurable channel colors through the optional `[map_channel_colors]` section in `config.ini`.
+- Daily snapshots: new snapshots report activity for the previous complete UTC day, including newly imported packets, unique packet senders observed that day, and gateways that reported packets that day. Existing historical snapshots keep their original counts.
+- Node tracking: record nodes from packet activity before their node information arrives, and preserve known positions when map reports have missing or invalid coordinates.
+- Neighbor SNR chart: show the last seven days and the 15 neighbors with the most data points, distinguish neighbors with identical short names, and fix CSV export.
+- MQTT reliability: skip malformed messages and invalid node IDs without stopping packet ingestion.
+- Security and privacy: escape mesh-provided text in web pages, restrict language and static file requests to their intended directories, and prevent payload searches from matching redacted direct messages.
+- Coverage API: validate and bound request parameters, and run coverage calculations off the event loop to keep the web server responsive.
+- Contributors: thanks to [nullrouten0](https://github.com/nullrouten0) and Nathan for the neighbor SNR chart, MQTT reliability, security, privacy, and coverage API fixes; Manuel Villaverde for improving map channel color visibility; and [Pablo Revilla](https://github.com/pablorevilla-meshtastic) for the live map, node tracking, and daily snapshot updates.
+
+#### Updating your configuration for 3.0.9
+
+Add the following section at the end of your existing `config.ini` to use these map channel colors.
+If `[map_channel_colors]` already exists, update that section instead of adding a duplicate.
+
+```ini
+# Map channel color overrides. Use six-digit hex colors; other channels get generated colors.
+# Names ignore case, spaces, hyphens, and underscores. Restart the web server after editing.
+[map_channel_colors]
+LongFast = #4363d8
+LongSlow = #000075
+VeryLongSlow = #808000
+MediumSlow = #008080
+MediumFast = #e6194b
+ShortSlow = #911eb4
+ShortFast = #f58231
+LongModerate = #46f0f0
+ShortTurbo = #f032e6
+```
+
+Restart the web server and reload the map after saving. This section is optional;
+channels without an override use generated colors.
+
+### Version 3.0.8 — September 2026
+- Map updates: added OpenTopoMap as a selectable base map, improved map controls, and fixed several map/node display edge cases.
+- Traceroute: added a dedicated traceroute page, corrected route path orientation in graph edges, and improved traceroute API/documentation support.
+- Routing display: show ROUTING ACK/NAK packets clearly instead of reporting misleading `error_reason: NONE` values.
+- MQTT/decryption: expanded Meshtastic one-byte PSK shorthand support in `mqtt.secondary_keys`.
+- Health/maintenance: added cleanup status reporting to the health page and fixed timezone handling in health reporting.
+- UI/API fixes: improved Firehose, Node, and Top channel handling, including showing all channels where expected.
+- Contributors: thanks to [giannoug](https://github.com/giannoug) for fixes to ROUTING ACK/NAK display, `mqtt.secondary_keys` PSK shorthand handling, and traceroute path orientation, plus jschrempp and the Meshview community for testing and feedback included in this release.
+
+### Version 3.0.7 — May 2026
+- Reliability report: added a dedicated reliability page for checking how well a selected node is heard across the mesh, including heard/missed status, packet counts, hop counts, gateway tables, and a map view.
+- Node list/map UX: added node list filtering for wider active-node ranges, included all database nodes where appropriate, and made map node colors persistent across reboots.
+- QR/API fixes: corrected QR code generation when a node role is missing or unavailable.
+- Database cleanup: removed stored node public key data and added the Alembic migration to drop `node.public_key`.
+- Protobufs: refreshed  Meshtastic protobuf Python modules to upstream commit 
+- Tooling: improved the protobuf updater so it supports raw commit SHAs, the newer upstream `meshtastic/*.proto` layout, generated `.pyi` stubs, and the vendored `nanopb`/`serial_hal` outputs.
+
+### Version 3.0.6 — March 2026
+- Daily snapshots: added the `daily_snapshot` table, scheduled snapshot capture, and `/api/snapshots/daily` for historical node, packet, and gateway counts. These originally stored database totals; version 3.0.9 changes new snapshots to daily activity counts.
+- Stats/UI: expanded stats views with snapshot data and added channel filters to Chat and Firehose.
+- Map/node fixes: corrected node location handling, map popup behavior, packet page display, and node list sorting.
+- Ingestion/API reliability: improved duplicate `PacketSeen` handling, guarded invalid node info packets, and made traceroute/edge APIs more tolerant of decode failures.
+- Language support: added Russian translations.
+
+### Version 3.0.5 — February 2026
+- **IMPORTANT:** the predicted coverage feature requires the extra `pyitm` dependency. If it is not installed, the coverage API will return 503.
+  - Ubuntu install (inside the venv): `./env/bin/pip install pyitm`
+- Coverage: predicted coverage overlay (Longley‑Rice area mode) with perimeter rendering and documentation.
+- UI: added QR code display for quick node/app access.
+- Gateways: persistent gateway tracking (`is_mqtt_gateway`) and UI indicators in nodes, map popups, and stats.
+- Map UX: deterministic jitter for overlapping nodes; edges follow jittered positions.
+- Tooling: Meshtastic protobuf updater script with `--check` and `UPSTREAM_REV.txt` tracking.
+
+
+### Version 3.0.4 — Late January 2026
+- Database: multi‑DB support, PostgreSQL scripts, WAL config for SQLite, cleanup query timing fixes, removal of import time columns, and various time‑handling fixes.
+- UI/UX: extensive updates to node.html, nodelist.html, top.html, and packet.html (paging, stats, distance, status/favorites), plus net view changes to 12‑hour window.
+- API/logic: weekly mesh query fix, node list performance improvement, backwards‑compatibility and other bug fixes.
+- MQTT reader: configurable skip‑node list and secondary decryption keys.
+- Docs/ops: multiple documentation updates, updated site list, container workflow fixes/tests, README updates.
+
+### Version 3.0.2 — January 2026
+- Changes to the Database to will make it so that there is a need for space when updating to the latest. SQlite requires to rebuild the database when droping a column. ( we are droping some of the old columns) so make sure you have 1.2x the size of the db of space in your environment. Depending on how big your db is it would take a long time.
+  
+### Version 3.0.1 — December 2025
+
+#### 🌐 Multi-Language Support (i18n)
+- New `/api/lang` endpoint for serving translations  
+- Section-based translation loading (e.g., `?section=firehose`)  
+- Default language controlled via config file language section
+- JSON-based translation files for easy expansion  
+- Core pages updated to support `data-translate-lang` attributes  
+
+#### 🛠 Improvements
+- Updated UI elements across multiple templates for localization readiness  
+- General cleanup to support future language additions  
+
+### Version 3.0.0 update - November 2025
+
+**Major Infrastructure Improvements:**
+
+* **Database Migrations**: Alembic integration for safe schema upgrades and database versioning
+* **Automated Backups**: Independent database backup system with gzip compression (separate from cleanup)
+* **Development Tools**: Quick setup script (`setup-dev.sh`) with pre-commit hooks for code quality
+* **Docker Support**: Pre-built containers now available on GitHub Container Registry with automatic builds - ogarcia 
+
+**New Features:**
+
+* **Traceroute Return Path**: Log and display return path data for traceroute packets - jschrempp 
+* **Microsecond Timestamps**: Added `import_time_us` columns for higher precision time tracking
+
+**Technical Improvements:**
+
+* Migration from manual SQL to Alembic-managed schema
+* Container images use `uv` for faster dependency installation
+* Python 3.13 support with slim Debian-based images
+* Documentation collection in `docs/` directory
+* API routes moved to separate modules for better organization
+* /version and /health endpoints added for monitoring
+
+See [README-Docker.md](README-Docker.md) for container deployment and [docs/](docs/) for technical documentation.
+
+### Version 2.0.7 update - September 2025
+* New database maintenance capability to automatically keep a specific number of days of data.
+* Added configuration for update intervals for both the Live Map and the Firehose pages.
+
+### Version 2.0.6 update - August 2025
+* New Live Map (Shows packet feed live)
+* New API /api/config (See API documentation)
+* New API /api/edges (See API documentation)
+* Adds edges to the map (click to see traceroute and neighbours)
+
+
+### Version 2.0.4 update - August 2025
+* New statistic page with more data.
+* New API /api/stats (See API documentation).
+* Inprovement on "See Everything" and "Conversation" pages.
+* Tracking of replies with links to original message.
+
+### Version 2.0.3 update - June 2025
+* Moved more graphs to eCharts.
+* Addedd smooth updating for "Conversations" and "See everything" sections.
+* Now you can turn on and off "Quick Links".
+* Network graphs are now dynamically generated depending on your mesh and the presets in use.
+* Download node's packet information for the last 3 days to .csv file.
+* Display distance traveled by packet.
+
+### Updating from 2.x to 3.x
+We are adding the use of Alembic. If using GitHub
+Update your codebase by running the pull command
+```bash
+cd meshview
+git pull origin master
+```
+Install Alembic in your environment
+```bash
+./env/bin/pip install alembic
+```
+Start your scripts or services. This process will update your database with the latest schema.

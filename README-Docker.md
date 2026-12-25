@@ -4,84 +4,59 @@ Meshview Classic container images are built automatically and published to GitHu
 
 ## Quick Start
 
-Pull and run the latest image:
+1. Start Meshview. Docker creates the three volumes and puts the default configuration in the first:
 
-```bash
-docker pull ghcr.io/meshview-classic/meshview:latest
+   ```bash
+   docker run -d \
+     --name meshview \
+     --restart unless-stopped \
+     -p 8081:8081 \
+     -v meshview-config:/etc/meshview \
+     -v meshview-data:/var/lib/meshview \
+     -v meshview-logs:/var/log/meshview \
+     ghcr.io/meshview-classic/meshview:latest
+   ```
 
-docker run -d \
-  --name meshview \
-  -p 8081:8081 \
-  -v ./config:/etc/meshview \
-  -v ./data:/var/lib/meshview \
-  -v ./logs:/var/log/meshview \
-  ghcr.io/meshview-classic/meshview:latest
-```
+2. Open http://localhost:8081. It shows the San Francisco Bay Area until you change the configuration.
 
-Access the web interface at: http://localhost:8081
+3. Copy the configuration out, edit it, and put it back:
 
-## Volume Mounts
+   ```bash
+   docker cp meshview:/etc/meshview/config.ini config.ini
+   nano config.ini
+   docker cp config.ini meshview:/etc/meshview/config.ini
+   docker restart meshview
+   ```
 
-The container uses three volumes for persistent data:
+Keep `--restart unless-stopped`: when something goes wrong Meshview stops, and Docker starts it again.
 
-| Volume | Purpose | Required |
+## Volumes
+
+| Path in the container | What it holds | Without a volume |
 |--------|---------|----------|
-| `/etc/meshview` | Configuration files | Yes |
-| `/var/lib/meshview` | Database storage | Recommended |
-| `/var/log/meshview` | Log files | Optional |
+| `/etc/meshview` | `config.ini` | The default configuration is used |
+| `/var/lib/meshview` | The SQLite database and its backups | You lose the data when the container is removed |
+| `/var/log/meshview` | The cleanup log | You lose the log when the container is removed |
 
-### Configuration Volume
+### Using your own folders
 
-Mount a directory containing your `config.ini` file:
+You can use folders instead of volumes, but you have to prepare them. An empty folder hides the
+default `config.ini`, and the container runs as user 10001, which must be able to write to the data
+and logs:
 
 ```bash
--v /path/to/your/config:/etc/meshview
+mkdir -p meshview/{config,data,logs}
+docker run --rm --entrypoint cat ghcr.io/meshview-classic/meshview:latest \
+  /etc/meshview/config.ini > meshview/config/config.ini
+sudo chown 10001 meshview/data meshview/logs
 ```
 
-If no config is provided, the container will use the default `sample.config.ini`.
-
-### Database Volume
-
-Mount a directory to persist the SQLite database:
+Then edit `meshview/config/config.ini`, and use these options in place of the three volumes:
 
 ```bash
--v /path/to/your/data:/var/lib/meshview
-```
-
-**Important:** Without this mount, your database will be lost when the container stops.
-
-### Logs Volume
-
-Mount a directory to access logs from the host:
-
-```bash
--v /path/to/your/logs:/var/log/meshview
-```
-
-## Complete Example
-
-Create a directory structure and run:
-
-```bash
-# Create directories
-mkdir -p meshview/{config,data,logs,backups}
-
-# Copy sample config (first time only)
-docker run --rm ghcr.io/meshview-classic/meshview:latest \
-  cat /etc/meshview/config.ini > meshview/config/config.ini
-
-# Edit config.ini with your MQTT settings
-nano meshview/config/config.ini
-
-# Run the container
-docker run -d \
-  --name meshview \
-  --restart unless-stopped \
-  -p 8081:8081 \
-  -v $(pwd)/meshview/config:/etc/meshview \
-  -v $(pwd)/meshview/data:/var/lib/meshview \
-  -v $(pwd)/meshview/logs:/var/log/meshview \
-  ghcr.io/meshview-classic/meshview:latest
+  -v "$(pwd)/meshview/config:/etc/meshview" \
+  -v "$(pwd)/meshview/data:/var/lib/meshview" \
+  -v "$(pwd)/meshview/logs:/var/log/meshview" \
 ```
 
 ## Docker Compose
@@ -89,8 +64,6 @@ docker run -d \
 Create a `docker-compose.yml`:
 
 ```yaml
-version: '3.8'
-
 services:
   meshview:
     image: ghcr.io/meshview-classic/meshview:latest
@@ -99,18 +72,22 @@ services:
     ports:
       - "8081:8081"
     volumes:
-      - ./config:/etc/meshview
-      - ./data:/var/lib/meshview
-      - ./logs:/var/log/meshview
-      - ./backups:/var/lib/meshview/backups  # For database backups
+      - config:/etc/meshview
+      - data:/var/lib/meshview
+      - logs:/var/log/meshview
     environment:
       - TZ=America/Los_Angeles  # Set your timezone
+
+volumes:
+  config:
+  data:
+  logs:
 ```
 
-Run with:
+Start it with this, then edit the configuration as in step 3 above:
 
 ```bash
-docker-compose up -d
+docker compose up -d
 ```
 
 ## Configuration
@@ -124,8 +101,8 @@ Edit your `config.ini` to configure MQTT connection:
 server = mqtt.meshtastic.org
 topics = ["msh/US/#"]
 port = 1883
-username =
-password =
+username = meshdev
+password = large4cats
 
 [database]
 # SQLAlchemy async connection string.
@@ -147,10 +124,10 @@ backup_hour = 2
 backup_minute = 00
 ```
 
-Then mount the backups directory:
+The backups are stored next to the database, in the same volume. To copy them out:
 
 ```bash
--v $(pwd)/meshview/backups:/var/lib/meshview/backups
+docker cp meshview:/var/lib/meshview/backups .
 ```
 
 ## Available Tags
@@ -177,13 +154,13 @@ Start it again with the same `docker run` command you used before. Your configur
 database are kept only if they are in mounted volumes.
 
 Coming from the original Meshview image? See the
-[upgrade steps](README.md#upgrading-to-meshview-classic-100).
+[upgrade steps](CHANGELOG.md#upgrading-to-meshview-classic-100).
 
 Or with docker-compose:
 
 ```bash
-docker-compose pull
-docker-compose up -d
+docker compose pull
+docker compose up -d
 ```
 
 ## Logs
@@ -211,17 +188,17 @@ docker logs meshview
 
 ### Database permission issues
 
-Ensure the data directory is writable:
+If you use your own folders, the container's user must be able to write to them:
 ```bash
-chmod -R 755 meshview/data
+sudo chown -R 10001 meshview/data meshview/logs
 ```
 
 ### Can't connect to MQTT
 
 1. Check your MQTT configuration in `config.ini`
-2. Verify network connectivity from the container:
+2. Look for connection errors in the log:
    ```bash
-   docker exec meshview ping mqtt.meshtastic.org
+   docker logs meshview 2>&1 | grep MQTT
    ```
 
 ### Port already in use
@@ -254,7 +231,7 @@ docker build -f Containerfile --build-arg GIT_REVISION="$(git rev-parse HEAD)" -
 - The container runs as a non-root user (`app`, UID 10001)
 - No privileged access required
 - Only port 8081 is exposed
-- All data stored in mounted volumes
+- All data is stored in the volumes
 
 ## Support
 
