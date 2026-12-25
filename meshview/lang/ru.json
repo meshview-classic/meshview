@@ -190,7 +190,7 @@
         "short_name_label": "Короткое имя:",
         "role_label": "Роль:",
         "hw_model_label": "Модель оборудования:",
-        "node_not_found": "Узел не найден в текущем канале!",
+        "node_not_found": "Нода не найдена на этом графике.",
         "traceroute": "Трассировка",
         "neighbor": "Сосед",
         "other": "Другое",

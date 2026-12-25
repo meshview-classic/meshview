@@ -201,7 +201,7 @@
     "neighbor": "Vecino",
     "other": "Otro",
     "unknown": "Desconocido",
-    "node_not_found": "¡Nodo no encontrado en el canal actual!",
+    "node_not_found": "Nodo no encontrado en este gráfico.",
     "no_links": "No se encontraron enlaces."
   },
 

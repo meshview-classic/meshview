@@ -163,6 +163,13 @@ let edges = [];
 let filteredNodes = [];
 let filteredEdges = [];
 let lastSelectedNode = null;
+let followedNode = null; // found by search, so kept in view while the layout moves
+
+// How fast the layout moves: it starts at HEAT, cools with every step and rests below 0.01.
+// A redraw starts the layout again, so it is given what is left and only the highlight changes.
+const HEAT = 0.6;
+let heat = HEAT;
+let drawnHeat = HEAT;
 
 // -----------------------------------
 // LOAD NODES + EDGES FROM API
@@ -240,7 +247,10 @@ function createChart() {
     // The header, the title row and the error line move the graph's top.
     new ResizeObserver(() => requestAnimationFrame(fitGraphHeight)).observe(document.body);
     window.addEventListener("resize", fitGraphHeight);
-    new ResizeObserver(() => chart.resize()).observe(box);
+    new ResizeObserver(() => {
+        chart.resize();
+        watchLayout(drawnHeat); // a resize starts the layout again
+    }).observe(box);
 
     // A click on a node selects it. One on a link or on the empty area clears the selection.
     chart.on("click", params => {
@@ -248,6 +258,33 @@ function createChart() {
     });
     chart.getZr().on("click", event => {
         if (!event.target) selectNode(null);
+    });
+
+    // Moving the view or a node ends the following of a search result.
+    let pressed = null;
+    let grabbed = null; // the node under the mouse button
+    chart.on("mousedown", params => grabbed = params.data.name);
+    chart.getZr().on("mousedown", event => {
+        followedNode = null;
+        pressed = [event.offsetX, event.offsetY];
+    });
+    chart.getZr().on("mousewheel", () => followedNode = null);
+
+    // A dragged node takes its neighbors along only in a layout that was drawn warm.
+    chart.getZr().on("drag", event => {
+        if (drawnHeat === HEAT) return;
+        if (Math.hypot(event.offsetX - pressed[0], event.offsetY - pressed[1]) <= 4) return;
+        heat = HEAT;
+        // The new layout must not pull the node away from the mouse before the next move.
+        const series = () => chart.getModel().getSeriesByIndex(0);
+        const index = series().getData().indexOfName(grabbed);
+        const symbol = series().getData().getItemGraphicEl(index);
+        const { x, y } = symbol;
+        draw({});
+        series().forceLayout.setFixed(index);
+        series().getData().setItemLayout(index, [x, y]);
+        Object.assign(symbol, { x, y });
+        symbol.markRedraw();
     });
 }
 
@@ -271,13 +308,19 @@ function filterByChannel() {
     const allowed = new Set(filteredNodes.map(n => n.name));
     filteredEdges = edges.filter(e => allowed.has(e.source) && allowed.has(e.target));
 
-    selectNode(null);
+    // Other nodes need a new layout.
+    heat = HEAT;
+    lastSelectedNode = followedNode = null;
+    document.getElementById("node-info").hidden = true;
+    updateChart();
 }
 
 // -----------------------------------
 // SELECTION
 // -----------------------------------
 function selectNode(id) {
+    followedNode = null;
+    if (id === null && lastSelectedNode === null) return; // nothing to clear
     lastSelectedNode = id;
     updateChart();
 
@@ -324,6 +367,12 @@ function updateChart() {
         return { ...e, lineStyle: { ...e.lineStyle, opacity } };
     });
 
+    draw({ data: updatedNodes, links: updatedEdges });
+}
+
+// Draws what has changed in the series. The nodes go on from where they are.
+function draw(changes) {
+    drawnHeat = heat < 0.01 ? 0 : heat;
     chart.setOption({
         animation: false,
         series: [{
@@ -331,11 +380,40 @@ function updateChart() {
             layout: "force",
             roam: true,
             draggable: true,
-            data: updatedNodes,
-            links: updatedEdges,
-            force: { repulsion: 200, edgeLength: [80, 120] }
+            ...changes,
+            force: { repulsion: 200, edgeLength: [80, 120], friction: drawnHeat }
         }]
     });
+    watchLayout(drawnHeat);
+}
+
+// ECharts does not tell how far its layout has cooled, so its steps are counted here.
+function watchLayout(start) {
+    const layout = chart.getModel().getSeriesByIndex(0)?.forceLayout;
+    if (!layout) return;
+    const { step, warmUp } = layout;
+    let warmth = start;
+    heat = warmth * 0.992; // the first step has already run
+    layout.step = done => {
+        heat *= 0.992;
+        step(done);
+        if (followedNode) keepInView(false);
+    };
+    layout.warmUp = () => { // a drag
+        heat = warmth * 0.8;
+        warmUp();
+    };
+}
+
+// Brings the followed node to the middle, keeping the zoom. Unless told to, only once it has
+// left the middle half of the graph.
+function keepInView(always) {
+    const data = chart.getModel().getSeriesByIndex(0).getData();
+    const position = data.getItemLayout(data.indexOfName(followedNode));
+    const [x, y] = chart.convertToPixel({ seriesIndex: 0 }, position);
+    const off = Math.abs(x - chart.getWidth() / 2) > chart.getWidth() / 4 ||
+        Math.abs(y - chart.getHeight() / 2) > chart.getHeight() / 4;
+    if (always || off) draw({ center: [...position] });
 }
 
 // -----------------------------------
@@ -353,9 +431,12 @@ function searchNode(event) {
         (n.short_name || "").toLowerCase().includes(q)
     );
 
-    if (found) selectNode(found.name);
-    else mv.note(event.submitter || event.target.querySelector("button"),
-        mv.t("node_not_found", "Node not found in current channel!"));
+    if (found) {
+        selectNode(found.name);
+        followedNode = found.name;
+        keepInView(true);
+    } else mv.note(event.submitter || event.target.querySelector("button"),
+        mv.t("node_not_found", "Node not found in this graph."));
 }
 
 loadGraph();

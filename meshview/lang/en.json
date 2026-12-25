@@ -201,7 +201,7 @@
       "short_name_label": "Short Name:",
       "role_label": "Role:",
       "hw_model_label": "Hardware Model:",
-      "node_not_found": "Node not found in current channel!",
+      "node_not_found": "Node not found in this graph.",
       "traceroute": "Traceroute",
       "neighbor": "Neighbor",
       "other": "Other",
