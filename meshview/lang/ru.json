@@ -80,10 +80,9 @@
         "show_all": "⭐ Показать все",
         "export_csv": "Экспорт CSV",
         "clear_filters": "Очистить фильтры",
-        "showing_nodes": "Показать ноды",
-        "nodes_suffix": "ноды",
+        "showing_nodes": "Показано",
+        "nodes_suffix": "нод,",
         "loading_nodes": "Загрузка нод...",
-        "error_loading_nodes": "Ошибка загрузки нод",
         "no_nodes_found": "Ноды не найдены",
         "short_name": "Короткое имя",
         "long_name": "Длинное имя",
@@ -97,7 +96,11 @@
         "last_seen": "Был в сети",
         "favorite": "Избранные",
         "yes": "Да",
-        "no": "Нет"
+        "no": "Нет",
+        "active_in_last": "активных за последние",
+        "days": "дн.",
+        "location": "Местоположение",
+        "updating": "Обновление..."
     },
     "net": {
         "total_messages": "Количество сообщений:",

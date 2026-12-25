@@ -85,7 +85,6 @@
     "showing_nodes": "Mostrando",
     "nodes_suffix": "nodos",
     "loading_nodes": "Cargando nodos...",
-    "error_loading_nodes": "Error al cargar nodos",
     "no_nodes_found": "No se encontraron nodos",
     "short_name": "Corto",
     "long_name": "Nombre largo",
@@ -99,7 +98,11 @@
     "last_seen": "Última vez visto",
     "favorite": "Favorito",
     "yes": "Sí",
-    "no": "No"
+    "no": "No",
+    "active_in_last": "activos en los últimos",
+    "days": "días",
+    "location": "Ubicación",
+    "updating": "Actualizando..."
   },
 
   "net": {

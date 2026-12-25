@@ -86,7 +86,6 @@
         "nodes_suffix": "nodes",
 
         "loading_nodes": "Loading nodes...",
-        "error_loading_nodes": "Error loading nodes",
         "no_nodes_found": "No nodes found",
 
         "short_name": "Short",
@@ -101,7 +100,11 @@
         "last_seen": "Last Seen",
         "favorite": "Favorite",
         "yes": "Yes",
-        "no": "No"
+        "no": "No",
+        "active_in_last": "active in the last",
+        "days": "days",
+        "location": "Location",
+        "updating": "Updating..."
     },
 
     "net": {

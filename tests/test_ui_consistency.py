@@ -14,7 +14,7 @@ LANGUAGES = {
 }
 
 # Pages that use the shared pieces, such as "chat.html".
-CONVERTED = ["chat.html", "firehose.html", "net.html"]
+CONVERTED = ["chat.html", "firehose.html", "net.html", "nodelist.html"]
 
 MV_T = r"\bmv\.t\("
 KEY_PATTERNS = (
