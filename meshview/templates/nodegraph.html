@@ -163,13 +163,8 @@ let edges = [];
 let filteredNodes = [];
 let filteredEdges = [];
 let lastSelectedNode = null;
-let followedNode = null; // found by search, so kept in view while the layout moves
-
-// How fast the layout moves: it starts at HEAT, cools with every step and rests below 0.01.
-// A redraw starts the layout again, so it is given what is left and only the highlight changes.
-const HEAT = 0.6;
-let heat = HEAT;
-let drawnHeat = HEAT;
+let centring = null; // the node a search found, until the view is centred on it for the last time
+let restTimer;
 
 // -----------------------------------
 // LOAD NODES + EDGES FROM API
@@ -247,10 +242,7 @@ function createChart() {
     // The header, the title row and the error line move the graph's top.
     new ResizeObserver(() => requestAnimationFrame(fitGraphHeight)).observe(document.body);
     window.addEventListener("resize", fitGraphHeight);
-    new ResizeObserver(() => {
-        chart.resize();
-        watchLayout(drawnHeat); // a resize starts the layout again
-    }).observe(box);
+    new ResizeObserver(() => chart.resize()).observe(box);
 
     // A click on a node selects it. One on a link or on the empty area clears the selection.
     chart.on("click", params => {
@@ -260,32 +252,18 @@ function createChart() {
         if (!event.target) selectNode(null);
     });
 
-    // Moving the view or a node ends the following of a search result.
-    let pressed = null;
-    let grabbed = null; // the node under the mouse button
-    chart.on("mousedown", params => grabbed = params.data.name);
-    chart.getZr().on("mousedown", event => {
-        followedNode = null;
-        pressed = [event.offsetX, event.offsetY];
+    // The layout moves on after a search, so centre once more when nothing has been drawn for a
+    // while. A click, a drag or a zoom by the visitor calls that off.
+    chart.on("finished", () => {
+        if (!centring) return;
+        clearTimeout(restTimer);
+        restTimer = setTimeout(() => {
+            if (centring) centreOn(centring);
+            centring = null;
+        }, 1000);
     });
-    chart.getZr().on("mousewheel", () => followedNode = null);
-
-    // A dragged node takes its neighbors along only in a layout that was drawn warm.
-    chart.getZr().on("drag", event => {
-        if (drawnHeat === HEAT) return;
-        if (Math.hypot(event.offsetX - pressed[0], event.offsetY - pressed[1]) <= 4) return;
-        heat = HEAT;
-        // The new layout must not pull the node away from the mouse before the next move.
-        const series = () => chart.getModel().getSeriesByIndex(0);
-        const index = series().getData().indexOfName(grabbed);
-        const symbol = series().getData().getItemGraphicEl(index);
-        const { x, y } = symbol;
-        draw({});
-        series().forceLayout.setFixed(index);
-        series().getData().setItemLayout(index, [x, y]);
-        Object.assign(symbol, { x, y });
-        symbol.markRedraw();
-    });
+    chart.getZr().on("mousedown", () => centring = null);
+    chart.getZr().on("mousewheel", () => centring = null);
 }
 
 // The space left in the window, at least half of it.
@@ -308,18 +286,15 @@ function filterByChannel() {
     const allowed = new Set(filteredNodes.map(n => n.name));
     filteredEdges = edges.filter(e => allowed.has(e.source) && allowed.has(e.target));
 
-    // Other nodes need a new layout.
-    heat = HEAT;
-    lastSelectedNode = followedNode = null;
+    lastSelectedNode = centring = null;
     document.getElementById("node-info").hidden = true;
-    updateChart();
+    updateChart({ center: null, zoom: 1 }); // the default view, wherever the last one was
 }
 
 // -----------------------------------
 // SELECTION
 // -----------------------------------
 function selectNode(id) {
-    followedNode = null;
     if (id === null && lastSelectedNode === null) return; // nothing to clear
     lastSelectedNode = id;
     updateChart();
@@ -339,7 +314,7 @@ function selectNode(id) {
 // -----------------------------------
 // FORCE GRAPH UPDATE
 // -----------------------------------
-function updateChart() {
+function updateChart(view) {
     // The selected node and its neighbors.
     const near = new Set([lastSelectedNode]);
     for (const e of filteredEdges) {
@@ -367,12 +342,6 @@ function updateChart() {
         return { ...e, lineStyle: { ...e.lineStyle, opacity } };
     });
 
-    draw({ data: updatedNodes, links: updatedEdges });
-}
-
-// Draws what has changed in the series. The nodes go on from where they are.
-function draw(changes) {
-    drawnHeat = heat < 0.01 ? 0 : heat;
     chart.setOption({
         animation: false,
         series: [{
@@ -380,40 +349,20 @@ function draw(changes) {
             layout: "force",
             roam: true,
             draggable: true,
-            ...changes,
-            force: { repulsion: 200, edgeLength: [80, 120], friction: drawnHeat }
+            data: updatedNodes,
+            links: updatedEdges,
+            force: { repulsion: 200, edgeLength: [80, 120] },
+            ...view
         }]
     });
-    watchLayout(drawnHeat);
 }
 
-// ECharts does not tell how far its layout has cooled, so its steps are counted here.
-function watchLayout(start) {
-    const layout = chart.getModel().getSeriesByIndex(0)?.forceLayout;
-    if (!layout) return;
-    const { step, warmUp } = layout;
-    let warmth = start;
-    heat = warmth * 0.992; // the first step has already run
-    layout.step = done => {
-        heat *= 0.992;
-        step(done);
-        if (followedNode) keepInView(false);
-    };
-    layout.warmUp = () => { // a drag
-        heat = warmth * 0.8;
-        warmUp();
-    };
-}
-
-// Brings the followed node to the middle, keeping the zoom. Unless told to, only once it has
-// left the middle half of the graph.
-function keepInView(always) {
-    const data = chart.getModel().getSeriesByIndex(0).getData();
-    const position = data.getItemLayout(data.indexOfName(followedNode));
-    const [x, y] = chart.convertToPixel({ seriesIndex: 0 }, position);
-    const off = Math.abs(x - chart.getWidth() / 2) > chart.getWidth() / 4 ||
-        Math.abs(y - chart.getHeight() / 2) > chart.getHeight() / 4;
-    if (always || off) draw({ center: [...position] });
+// Brings a node to the middle, keeping the zoom. ECharts has no public way to ask where a node
+// is, so without the answer the view just stays.
+function centreOn(id) {
+    const data = chart.getModel?.().getSeriesByIndex(0)?.getData?.();
+    const position = data?.getItemLayout?.(data.indexOfName(id));
+    if (position) chart.setOption({ series: [{ center: [...position] }] });
 }
 
 // -----------------------------------
@@ -422,6 +371,7 @@ function keepInView(always) {
 function searchNode(event) {
     event.preventDefault();
     event.target.querySelector(".mv-note")?.remove(); // about the previous search
+    centring = null;
     const q = document.getElementById("node-search").value.toLowerCase().trim();
     if (!q || !chart) return;
 
@@ -433,8 +383,8 @@ function searchNode(event) {
 
     if (found) {
         selectNode(found.name);
-        followedNode = found.name;
-        keepInView(true);
+        centreOn(found.name);
+        centring = found.name;
     } else mv.note(event.submitter || event.target.querySelector("button"),
         mv.t("node_not_found", "Node not found in this graph."));
 }
