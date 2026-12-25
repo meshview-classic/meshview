@@ -247,7 +247,8 @@ async def api_channels(request: web.Request):
         channels = await store.get_channels_in_period(period_type, length)
         return web.json_response({"channels": channels})
     except Exception as e:
-        return web.json_response({"channels": [], "error": str(e)})
+        logger.error(f"Error in /api/channels: {e}")
+        return web.json_response({"channels": [], "error": "Failed to fetch channels"})
 
 
 @routes.get("/api/nodes")
@@ -882,7 +883,8 @@ async def api_config(request):
 
         return web.json_response(safe_config)
     except Exception as e:
-        return web.json_response({"error": str(e)}, status=500)
+        logger.error(f"Error in /api/config: {e}")
+        return web.json_response({"error": "Failed to load config"}, status=500)
 
 
 @routes.get("/api/lang")
@@ -1362,7 +1364,7 @@ async def api_node_qr(request):
 
         logger.error(f"Error generating QR URL for node {node_id}: {e}")
         logger.error(traceback.format_exc())
-        return web.json_response({"error": f"Failed to generate URL: {str(e)}"}, status=500)
+        return web.json_response({"error": "Failed to generate URL"}, status=500)
 
 
 @routes.get("/api/coverage/{node_id}")

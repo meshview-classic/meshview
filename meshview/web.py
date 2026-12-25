@@ -507,6 +507,21 @@ async def graph_traceroute(request):
     )
 
 
+async def harden_headers(request, response):
+    """Do not name the software versions, and stop browsers from guessing file types."""
+    response.headers.pop("Server", None)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+
+
+def create_app():
+    app = web.Application()
+    app.on_response_prepare.append(harden_headers)
+    app.router.add_static("/static/", pathlib.Path(__file__).parent / "static")
+    app.add_routes(api.routes)  # Add API routes
+    app.add_routes(routes)  # Add main web routes
+    return app
+
+
 async def run_server():
     """Start the aiohttp web server after migrations are complete."""
     # Wait for database migrations to complete before starting web server
@@ -524,10 +539,7 @@ async def run_server():
 
     logger.info("Database schema verified - starting web server")
 
-    app = web.Application()
-    app.router.add_static("/static/", pathlib.Path(__file__).parent / "static")
-    app.add_routes(api.routes)  # Add API routes
-    app.add_routes(routes)  # Add main web routes
+    app = create_app()
 
     # Check if access logging should be disabled
     enable_access_log = CONFIG.get("logging", {}).get("access_log", "False").lower() == "true"

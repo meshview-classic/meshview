@@ -2,6 +2,10 @@
 env/
 .venv/
 
+# Local configuration, which can hold passwords
+/config.ini
+.env
+
 # Database files and backups
 *.db
 *.db-shm
