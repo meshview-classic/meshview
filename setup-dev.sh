@@ -35,7 +35,7 @@ echo "✓ Requirements installed"
 # Install development tools
 echo ""
 echo "Installing development tools..."
-uv pip install pre-commit pytest pytest-asyncio pytest-aiohttp
+uv pip install pre-commit pytest pytest-asyncio
 echo "✓ Development tools installed"
 
 # Install pre-commit hooks
