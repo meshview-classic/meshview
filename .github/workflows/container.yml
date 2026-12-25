@@ -63,6 +63,8 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           tags: ${{ steps.meta.outputs.tags }}
           platforms: linux/amd64,linux/arm64
-          # optional cache (speeds up rebuilds)
+          # published images install the newest packages the pins allow; the cache would keep old
+          # ones until requirements.txt changes. It only speeds up the test builds of branches.
+          no-cache: ${{ env.PUBLISH }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
