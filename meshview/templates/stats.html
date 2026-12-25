@@ -259,6 +259,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             axisLine: { lineStyle: { color: "#aaa" } },
             axisLabel: { color: "#ccc" },
         },
+        media: mv.dateLabels(labels.length, 45),
     });
 
     function drawBars(id, totalId, data, color) {

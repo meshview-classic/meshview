@@ -1,1936 +1,895 @@
 {% extends "base.html" %}
 
+{% block page_icon %}📡{% endblock %}
+{% block lang_section %}node{% endblock %}
+
+{#- The hidden ones need the node's details, or its public key. #}
+{% block page_tools %}
+<button type="button" id="copy-url" class="btn btn-sm btn-success" hidden>
+    📋 <span data-translate-lang="copy_import_url">Copy Import URL</span>
+</button>
+<button type="button" id="show-qr" class="btn btn-sm btn-success" hidden>
+    🔳 <span data-translate-lang="show_qr_code">Show QR Code</span>
+</button>
+<a id="reliability" class="btn btn-sm btn-outline-secondary text-light">
+    📈 <span data-translate-lang="reliability">Reliability</span>
+</a>
+<button type="button" id="coverage" class="btn btn-sm btn-outline-secondary text-light" hidden>
+    📡 <span data-translate-lang="toggle_coverage">Predicted Coverage</span>
+</button>
+<a id="coverage-help" class="small" href="/docs/COVERAGE.md" target="_blank" rel="noopener"
+   data-translate-lang="coverage_help" hidden>Coverage Help</a>
+{% endblock %}
+
 {% block css %}
 <style>
-{{ super() }}
+    .node-info {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 12px;
+        margin-bottom: 14px;
+        font-size: 0.88rem;
+        overflow-wrap: anywhere;
+    }
+    .node-info .mv-card > div { padding: 2px 0; }
+    .node-info strong { color: #9fd4ff; }
 
-/* --- Map --- */
-#map {
-    width: 100%;
-    height: 400px;
-    margin-bottom: 20px;
-    border-radius: 8px;
-    display: block;
-}
-.leaflet-container {
-    background: #1a1a1a;
-    z-index: 1;
-}
+    #map {
+        height: 400px;
+        margin-bottom: 20px;
+        border-radius: 6px;
+        background: #1a1a1a;
+        z-index: 1;
+    }
 
-/* --- Node Info --- */
-.node-info {
-    color: #ddd;
-    font-size: 0.88rem;
-    margin-bottom: 14px;
-    display: grid;
-    grid-template-columns: repeat(3, minmax(120px, 1fr));
-    grid-column-gap: 12px;
-    grid-row-gap: 12px;
-}
+    .chart { margin-bottom: 20px; }
+    .chart summary {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px 16px;
+    }
+    .chart h2 {
+        margin: 0;
+        font-size: 1rem;
+    }
+    /* The flex layout hides the browser's own marker. */
+    .chart h2::before {
+        content: "▶";
+        display: inline-block;
+        width: 1.4em;
+        color: #aaa;
+    }
+    .chart[open] h2::before { content: "▼"; }
+    .chart .mv-chart {
+        height: 380px;
+        margin-top: 10px;
+    }
 
-.node-info-col {
-    background-color: #1f2226;
-    border: 1px solid #3a3f44;
-    border-radius: 8px;
-    padding: 12px 14px;
-}
+    #qr-pop { text-align: center; }
+    #qr-pop .mv-card { max-width: 380px; }
+    #qr-code {
+        display: inline-block;
+        margin: 12px 0;
+        padding: 16px;
+        border-radius: 6px;
+        background: #fff;
+        color: #b02a37;
+    }
+    #qr-url {
+        margin-bottom: 12px;
+        font-family: monospace;
+        font-size: 0.75rem;
+        color: #adb5bd;
+        overflow-wrap: anywhere;
+    }
 
-.node-info-col div { padding: 2px 0; }
-.node-info strong {
-    color: #9fd4ff;
-    font-weight: 600;
-}
-
-/* --- Charts --- */
-.chart-container {
-    width: 100%;
-    height: 380px;
-    margin-bottom: 25px;
-    border: 1px solid #3a3f44;
-    border-radius: 8px;
-    overflow: hidden;
-    background-color: #16191d;
-}
-.chart-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    background: #1f2226;
-    padding: 6px 12px;
-    font-weight: bold;
-    border-bottom: 1px solid #333;
-    font-size: 1rem;
-}
-.chart-actions button {
-    background: rgba(255,255,255,0.05);
-    border: 1px solid #555;
-    border-radius: 4px;
-    color: #ccc;
-    font-size: 0.8rem;
-    padding: 2px 6px;
-    cursor: pointer;
-}
-.chart-actions button:hover {
-    color: #fff;
-    background: rgba(255,255,255,0.15);
-    border-color: #888;
-}
-
-/* --- Packet Table --- */
-.packet-table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 0.85rem;
-    color: #e4e9ee;
-}
-.packet-table th, .packet-table td {
-    border: 1px solid #3a3f44;
-    padding: 6px 10px;
-    text-align: left;
-}
-.packet-table th {
-    background-color: #1f2226;
-    font-weight: bold;
-}
-.packet-table tr:nth-of-type(odd) { background-color: #272b2f; }
-.packet-table tr:nth-of-type(even) { background-color: #212529; }
-
-.port-tag {
-    padding: 2px 6px;
-    border-radius: 6px;
-    font-size: 0.75rem;
-    color: #fff;
-}
-
-.to-mqtt { font-style: italic; color: #aaa; }
-
-.payload-row { display: none; background-color: #1b1e22; }
-.payload-cell {
-    padding: 8px 12px;
-    font-family: monospace;
-    white-space: pre-wrap;
-    color: #b0bec5;
-}
-.packet-table tr.expanded + .payload-row { display: table-row; }
-.toggle-btn { cursor: pointer; color: #aaa; margin-right: 6px; }
-.toggle-btn:hover { color: #fff; }
-
-/* --- Chart Modal --- */
-#chartModal {
-    display:none; position:fixed; top:0; left:0; width:100%; height:100%;
-    background:rgba(0,0,0,0.9); z-index:9999;
-    align-items:center; justify-content:center;
-}
-#chartModal > div {
-    background:#1b1e22; border-radius:8px;
-    width:90%; height:85%; padding:10px;
-}
-
-/* Inline link */
-.inline-link {
-    margin-left: 6px;
-    font-weight: bold;
-    text-decoration: none;
-    color: #9fd4ff;
-}
-.inline-link:hover { color: #c7e6ff; }
-
-/* --- QR Code & Import --- */
-.node-actions {
-    display: flex;
-    gap: 10px;
-    margin-bottom: 14px;
-    flex-wrap: wrap;
-}
-.node-actions {
-    display: flex;
-    gap: 10px;
-    margin-bottom: 16px;
-    flex-wrap: wrap;
-}
-.node-actions button {
-    background: linear-gradient(135deg, #2d3748 0%, #1a202c 100%);
-    border: 1px solid #4a5568;
-    border-radius: 8px;
-    color: #e4e9ee;
-    padding: 8px 16px;
-    font-size: 0.9rem;
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-weight: 500;
-    transition: all 0.2s;
-}
-.node-actions button:hover {
-    background: linear-gradient(135deg, #3d4758 0%, #2a303c 100%);
-    border-color: #6a7788;
-    transform: translateY(-1px);
-    box-shadow: 0 4px 12px rgba(0,0,0,0.3);
-}
-.node-actions button.copied {
-    background: linear-gradient(135deg, #276749 0%, #22543d 100%);
-    border-color: #48bb78;
-    color: #fff;
-}
-.node-actions .qr-unavailable {
-    align-self: center;
-    color: #b0bec5;
-    font-size: 0.85rem;
-}
-.copy-success {
-    color: #4ade80 !important;
-    transition: opacity 0.3s;
-}
-
-/* --- QR Modal --- */
-#qrModal {
-    display:none;
-    position:fixed;
-    top:0; left:0; width:100%; height:100%;
-    background:rgba(0,0,0,0.95);
-    z-index:10000;
-    align-items:center;
-    justify-content:center;
-    backdrop-filter:blur(4px);
-}
-#qrModal > div {
-    background:linear-gradient(145deg, #1e2228, #16191d);
-    border:1px solid #3a4450;
-    border-radius:16px;
-    padding:28px;
-    max-width:380px;
-    text-align:center;
-    color:#e4e9ee;
-    box-shadow:0 25px 80px rgba(0,0,0,0.6);
-}
-#qrModal .qr-header {
-    display:flex;
-    justify-content:space-between;
-    align-items:center;
-    margin-bottom:16px;
-}
-#qrModal .qr-title {
-    font-size:1.3rem;
-    font-weight:600;
-    margin:0;
-    color:#9fd4ff;
-}
-#qrModal .qr-close {
-    background:rgba(255,255,255,0.05);
-    border:1px solid #4a5568;
-    color:#9ca3af;
-    width:32px;
-    height:32px;
-    border-radius:8px;
-    cursor:pointer;
-    font-size:1.2rem;
-    display:flex;
-    align-items:center;
-    justify-content:center;
-    transition:all 0.2s;
-}
-#qrModal .qr-close:hover {
-    background:rgba(255,255,255,0.1);
-    color:#fff;
-    border-color:#6a7788;
-}
-#qrModal .qr-node-name {
-    font-size:1.15rem;
-    color:#fff;
-    margin:12px 0 20px;
-    font-weight:500;
-}
-#qrModal .qr-image {
-    background:#fff;
-    padding:16px;
-    border-radius:12px;
-    display:inline-block;
-    margin-bottom:16px;
-    box-shadow:0 8px 30px rgba(0,0,0,0.4);
-}
-#qrModal .qr-image img {
-    display:block;
-    border-radius:4px;
-}
-#qrModal .qr-url-container {
-    background:rgba(0,0,0,0.4);
-    border-radius:8px;
-    padding:12px;
-    margin-bottom:18px;
-}
-#qrModal .qr-url {
-    font-size:0.65rem;
-    color:#9ca3af;
-    word-break:break-all;
-    font-family:'Monaco', 'Menlo', monospace;
-    line-height:1.4;
-    max-height:48px;
-    overflow-y:auto;
-    display:block;
-}
-#qrModal .qr-actions {
-    display:flex;
-    gap:12px;
-    justify-content:center;
-}
-#qrModal .qr-btn {
-    background:linear-gradient(135deg, #2d3748 0%, #1a202c 100%);
-    border:1px solid #4a5568;
-    color:#e4e9ee;
-    padding:12px 24px;
-    border-radius:10px;
-    cursor:pointer;
-    font-size:0.9rem;
-    font-weight:500;
-    transition:all 0.2s;
-    display:flex;
-    align-items:center;
-    gap:8px;
-    min-width:140px;
-    justify-content:center;
-}
-#qrModal .qr-btn:hover {
-    background:linear-gradient(135deg, #3d4758 0%, #2a303c 100%);
-    border-color:#6a7788;
-    transform:translateY(-2px);
-    box-shadow:0 4px 12px rgba(0,0,0,0.3);
-}
-#qrModal .qr-btn.copied {
-    background:linear-gradient(135deg, #276749 0%, #22543d 100%);
-    border-color:#48bb78;
-    color:#fff;
-}
+    @media (max-width: 768px) {
+        .node-info { grid-template-columns: minmax(0, 1fr); }
+    }
 </style>
 {% endblock %}
 
-{% block body %}
-<div class="container">
-
-    <h5 class="mb-3">
-        📡 <span data-translate-lang="specifications">Specifications:</span><strong>:</strong>
-        <span id="nodeLabel"></span>
-    </h5>
-
-    <!-- Node Actions -->
-    <div class="node-actions" id="nodeActions" style="display:none;">
-        <button onclick="copyImportUrl()" id="copyUrlBtn">
-            <span>📋</span> <span data-translate-lang="copy_import_url">Copy Import URL</span>
-        </button>
-        <button onclick="showQrCode()" id="showQrBtn">
-            <span>🔳</span> <span data-translate-lang="show_qr_code">Show QR Code</span>
-        </button>
-        <span class="qr-unavailable" id="qrUnavailable" style="display:none;" data-translate-lang="qr_no_public_key">
-            No public key heard from this node yet, so it cannot be shared as a contact.
-        </span>
-        <span class="qr-unavailable" id="qrKeyConflict" style="display:none;" data-translate-lang="qr_key_conflict">
-            This node has reported more than one public key, so it is not shared as a contact.
-        </span>
-        <button onclick="openReachReport()" id="reachReportBtn">
-            <span>📈</span> <span>Reliability</span>
-        </button>
-        <button onclick="toggleCoverage()" id="toggleCoverageBtn" disabled title="Location required for coverage">
-            <span>📡</span> <span data-translate-lang="toggle_coverage">Predicted Coverage</span>
-        </button>
-        <a class="inline-link" id="coverageHelpLink" href="/docs/COVERAGE.md" target="_blank" rel="noopener" data-translate-lang="coverage_help">
-            Coverage Help
-        </a>
-    </div>
-
-    <!-- Node Info -->
-    <div id="node-info" class="node-info">
-        <div class="node-info-col">
-            <div><strong data-translate-lang="node_id">Node ID</strong><strong>: </strong><span id="info-node-id">—</span></div>
-            <div><strong data-translate-lang="id">Hex ID</strong><strong>: </strong><span id="info-id">—</span></div>
-            <div><strong data-translate-lang="short_name">Short Name</strong><strong>: </strong> <span id="info-short-name">—</span></div>
-            <div><strong data-translate-lang="long_name">Long Name</strong><strong>: </strong> <span id="info-long-name">—</span></div>
-            <div><strong data-translate-lang="channel">Channel</strong><strong>: </strong> <span id="info-channel">—</span></div>
-        </div>
-        <div class="node-info-col">
-            <div><strong data-translate-lang="latitude">Latitude</strong><strong>: </strong> <span id="info-lat">—</span></div>
-            <div><strong data-translate-lang="longitude">Longitude</strong><strong>: </strong> <span id="info-lon">—</span></div>
-            <div><strong data-translate-lang="role">Role</strong><strong>: </strong> <span id="info-role">—</span></div>
-            <div><strong data-translate-lang="hw_model">Hardware Model</strong><strong>: </strong> <span id="info-hw-model">—</span></div>
-            <div><strong data-translate-lang="mqtt_gateway">MQTT Gateway</strong><strong>: </strong> <span id="info-mqtt-gateway">—</span></div>
-        </div>
-        <div class="node-info-col">
-            <div><strong data-translate-lang="first_update">First Update</strong><strong>: </strong> <span id="info-first-update">—</span></div>
-            <div><strong data-translate-lang="last_update">Last Update</strong><strong>: </strong> <span id="info-last-update">—</span></div>
-            <div><strong data-translate-lang="firmware">Firmware</strong><strong>: </strong> <span id="info-firmware">—</span></div>
-            <div>
-                <strong data-translate-lang="statistics">Statistics</strong><strong>: </strong>
-                <span id="info-stats"
-                      data-label-24h="24h"
-                      data-label-sent="Packets sent"
-                      data-label-seen="Times seen">—</span>
-            </div>
-        </div>
-    </div>
-
-    <!-- Map. -->
-    <div id="map"></div>
-
-    <!-- Battery Chart -->
-    <div id="battery_voltage_container" class="chart-container">
-        <div class="chart-header">
-            🔋 <span data-translate-lang="battery_voltage">Battery & Voltage</span>
-            <div class="chart-actions">
-                <button onclick="expandChart('battery_voltage')" data-translate-lang="expand">Expand</button>
-                <button onclick="exportCSV('battery_voltage')" data-translate-lang="export_csv">Export CSV</button>
-            </div>
-        </div>
-        <div id="chart_battery_voltage" style="height:380px;"></div>
-    </div>
-
-    <!-- Air/Channel -->
-    <div id="air_channel_container" class="chart-container">
-        <div class="chart-header">
-            📶 <span data-translate-lang="air_channel">Air & Channel Utilization</span>
-            <div class="chart-actions">
-                <button onclick="expandChart('air_channel')" data-translate-lang="expand">Expand</button>
-                <button onclick="exportCSV('air_channel')" data-translate-lang="export_csv">Export CSV</button>
-            </div>
-        </div>
-        <div id="chart_air_channel" style="height:380px;"></div>
-    </div>
-
-    <!-- Env Metrics -->
-    <div id="env_chart_container" class="chart-container" style="display:none;">
-        <div class="chart-header">
-            🌡️ <span data-translate-lang="environment">Environment Metrics</span>
-            <div class="chart-actions">
-                <button onclick="expandChart('environment')" data-translate-lang="expand">Expand</button>
-                <button onclick="exportCSV('environment')" data-translate-lang="export_csv">Export CSV</button>
-            </div>
-        </div>
-        <div id="chart_environment" style="height:380px;"></div>
-    </div>
-
-    <!-- Neighbor chart -->
-<!-- Neighbor Time-Series Chart -->
-<div id="neighbor_chart_container" class="chart-container">
-    <div class="chart-header">
-        📡 <span data-translate-lang="neighbors_chart">Neighbors (SNR Over Time)</span>
-        <div class="chart-actions">
-            <button onclick="expandChart('neighbors')" data-translate-lang="expand">Expand</button>
-            <button onclick="exportCSV('neighbors')" data-translate-lang="export_csv">Export CSV</button>
-        </div>
-    </div>
-    <div id="chart_neighbors" style="height:380px;"></div>
-</div>
-
-    <!-- Packet Histogram -->
-<div id="packet_histogram_container" class="chart-container">
-    <div class="chart-header">
-        📊 <span data-translate-lang="packets_per_day">Packets per Day (Last 7 Days)</span>
-        <div class="chart-actions">
-            <button onclick="expandChart('packet_histogram')" data-translate-lang="expand">Expand</button>
-            <button onclick="exportCSV('packet_histogram')" data-translate-lang="export_csv">Export CSV</button>
-        </div>
-    </div>
-    <div id="chart_packet_histogram" style="height:380px;"></div>
-</div>
-
-    <!-- Packet Filters -->
-<div class="filter-container" style="margin-bottom:10px; display:flex; gap:12px; flex-wrap:wrap;">
-    <select id="packet_since">
-        <option value="">All time</option>
-        <option value="3600">Last hour</option>
-        <option value="21600">Last 6 hours</option>
-        <option value="86400">Last 24 hours</option>
-        <option value="172800">Last 2 days</option>
-        <option value="259200">Last 3 days</option>
-        <option value="432000">Last 5 days</option>
-        <option value="604800">Last 7 days</option>
-    </select>
-
-    <select id="packet_port">
-        <option value="">All ports</option>
-    </select>
-
-    <button onclick="reloadPackets()">Apply</button>
-    <button onclick="exportPacketsCSV()">Export CSV</button>
-</div>
-
-
-
-
-    <!-- Packets -->
-    <table class="packet-table">
-    <thead>
-        <tr>
-            <th data-translate-lang="time">Time</th>
-            <th data-translate-lang="packet_id">Packet ID</th>
-            <th data-translate-lang="from">From</th>
-            <th data-translate-lang="to">To</th>
-            <th data-translate-lang="port">Port</th>
-            <th data-translate-lang="size">Size</th>
-        </tr>
-    </thead>
-
-        <tbody id="packet_list"></tbody>
-    </table>
-
-</div>
-
-<!-- Modal -->
-<div id="chartModal">
-    <div>
-        <div style="text-align:right;">
-            <button onclick="closeModal()" style="background:none;border:none;color:#ccc;">✖</button>
-        </div>
-        <div id="modalChart" style="width:100%; height:90%;"></div>
-    </div>
-</div>
-
-<!-- QR Code Modal -->
-<div id="qrModal">
-    <div>
-        <div class="qr-header">
-            <h3 class="qr-title" data-translate-lang="share_contact_qr">Share Contact QR</h3>
-            <button class="qr-close" onclick="closeQrModal()">✕</button>
-        </div>
-        <div class="qr-node-name" id="qrNodeName">Loading...</div>
-        <div class="qr-image">
-            <div id="qrCodeContainer"></div>
-        </div>
-        <div class="qr-url-container">
-            <span class="qr-url" id="qrUrl">Generating...</span>
-        </div>
-        <div class="qr-actions">
-            <button class="qr-btn" onclick="copyQrUrl()" id="copyQrBtn">
-                <span>📋</span> <span data-translate-lang="copy_url">Copy URL</span>
-            </button>
-        </div>
-    </div>
-</div>
-
+{% block head %}
 <script src="/static/vendor/echarts-5.5.0/dist/echarts.min.js"></script>
 <script src="/static/vendor/qrcodejs-1.0.0/qrcode.min.js"></script>
-<script src="/static/vendor/leaflet.heat-0.2.0/dist/leaflet-heat.js"
-        integrity="sha384-mFKkGiGvT5vo1fEyGCD3hshDdKmW3wzXW/x+fWriYJArD0R3gawT6lMvLboM22c0"
-        crossorigin="anonymous"></script>
 <script src="/static/portmaps.js"></script>
+{% endblock %}
+
+{% block body %}
+{#- Open on desktop, closed on phones. The buttons work once the chart is drawn. #}
+{%- macro chart(id, hidden=false) %}
+<details class="mv-card chart" data-chart="{{ id }}" open{{ " hidden" if hidden }}>
+    <summary>
+        <h2>{{ caller() }}</h2>
+        <span class="mv-tools">
+            <button type="button" class="btn btn-sm btn-outline-secondary text-light" data-expand
+                    data-translate-lang="expand" disabled>Expand</button>
+            <button type="button" class="btn btn-sm btn-success" data-export
+                    data-translate-lang="export_csv" disabled>Export CSV</button>
+        </span>
+    </summary>
+    <div class="mv-chart"></div>
+    <p class="mv-empty" data-translate-lang="chart_failed" hidden>Couldn't load this chart.</p>
+</details>
+{%- endmacro %}
+
+<p class="small text-body-secondary" id="qr-no-key" data-translate-lang="qr_no_public_key" hidden>No public key heard from this node yet, so it cannot be shared as a contact.</p>
+<p class="small text-body-secondary" id="qr-key-conflict" data-translate-lang="qr_key_conflict" hidden>This node has reported more than one public key, so it is not shared as a contact.</p>
+
+<p class="mv-empty" id="no-details" data-translate-lang="no_details" hidden>No details for this node yet.</p>
+
+<div class="node-info" id="node-info" hidden>
+    <div class="mv-card">
+        <div><strong><span data-translate-lang="node_id">Node ID</span>:</strong> <span id="info-node-id"></span></div>
+        <div><strong><span data-translate-lang="id">Hex ID</span>:</strong> <span id="info-id"></span></div>
+        <div><strong><span data-translate-lang="short_name">Short Name</span>:</strong> <span id="info-short-name"></span></div>
+        <div><strong><span data-translate-lang="long_name">Long Name</span>:</strong> <span id="info-long-name"></span></div>
+        <div><strong><span data-translate-lang="channel">Channel</span>:</strong> <span id="info-channel"></span></div>
+    </div>
+    <div class="mv-card">
+        <div><strong><span data-translate-lang="latitude">Latitude</span>:</strong> <span id="info-lat"></span></div>
+        <div><strong><span data-translate-lang="longitude">Longitude</span>:</strong> <span id="info-lon"></span></div>
+        <div><strong><span data-translate-lang="role">Role</span>:</strong> <span id="info-role"></span></div>
+        <div><strong><span data-translate-lang="hw_model">Hardware Model</span>:</strong> <span id="info-hw-model"></span></div>
+        <div><strong><span data-translate-lang="mqtt_gateway">MQTT Gateway</span>:</strong> <span id="info-mqtt-gateway"></span></div>
+    </div>
+    <div class="mv-card">
+        <div><strong><span data-translate-lang="first_update">First Update</span>:</strong> <span id="info-first-update"></span></div>
+        <div><strong><span data-translate-lang="last_update">Last Update</span>:</strong> <span id="info-last-update"></span></div>
+        <div><strong><span data-translate-lang="firmware">Firmware</span>:</strong> <span id="info-firmware"></span></div>
+        <div><strong><span data-translate-lang="statistics">Statistics</span>:</strong> <span id="info-stats">—</span></div>
+    </div>
+</div>
+
+<div id="map"></div>
+
+{% call chart("battery_voltage") %}🔋 <span data-translate-lang="battery_voltage">Battery &amp; Voltage</span>{% endcall %}
+{% call chart("air_channel") %}📶 <span data-translate-lang="air_channel">Air &amp; Channel Utilization</span>{% endcall %}
+{% call chart("environment", hidden=true) %}🌡️ <span data-translate-lang="environment">Environment Metrics</span>{% endcall %}
+{% call chart("neighbors") %}📡 <span data-translate-lang="neighbors_chart">Neighbors (Signal-to-Noise)</span>{% endcall %}
+{% call chart("packet_histogram") %}📊 <span data-translate-lang="packets_per_day">Packets per Day (Last 7 Days)</span>{% endcall %}
+
+<div class="mv-tools mb-2">
+    <select id="packet-since" class="form-select form-select-sm" title="Time" data-translate-lang-title="time">
+        <option value="" data-translate-lang="all_time">All time</option>
+        <option value="3600" data-translate-lang="last_hour">Last hour</option>
+        <option value="21600" data-translate-lang="last_6_hours">Last 6 hours</option>
+        <option value="86400" data-translate-lang="last_24_hours">Last 24 hours</option>
+        <option value="172800" data-translate-lang="last_2_days">Last 2 days</option>
+        <option value="259200" data-translate-lang="last_3_days">Last 3 days</option>
+        <option value="432000" data-translate-lang="last_5_days">Last 5 days</option>
+        <option value="604800" data-translate-lang="last_7_days">Last 7 days</option>
+    </select>
+    <select id="packet-port" class="form-select form-select-sm" title="Port" data-translate-lang-title="port">
+        <option value="" data-translate-lang="all_ports">All ports</option>
+    </select>
+    <button type="button" id="apply" class="btn btn-sm btn-primary" data-translate-lang="apply">Apply</button>
+    <button type="button" id="export-packets" class="btn btn-sm btn-success"
+            data-translate-lang="export_csv" disabled>Export CSV</button>
+</div>
+
+<div class="mv-wrap">
+    <table class="mv-table">
+        <thead>
+            <tr>
+                <th data-translate-lang="time">Time</th>
+                <th data-translate-lang="packet_id">Packet ID</th>
+                <th data-translate-lang="from">From</th>
+                <th data-translate-lang="to">To</th>
+                <th data-translate-lang="port">Port</th>
+                <th data-translate-lang="size">Size</th>
+            </tr>
+        </thead>
+        <tbody id="packet_list"></tbody>
+    </table>
+</div>
+<p class="mv-empty" id="packets-empty" data-translate-lang="no_packets" hidden>No packets found.</p>
+
+<div class="mv-pop" id="qr-pop" hidden>
+    <div class="mv-card">
+        <div id="qr-node-name"></div>
+        <div id="qr-code"></div>
+        <div id="qr-url"></div>
+        <button type="button" id="copy-qr-url" class="btn btn-sm btn-success">
+            📋 <span data-translate-lang="copy_url">Copy URL</span>
+        </button>
+    </div>
+</div>
 
 <script>
+document.addEventListener("DOMContentLoaded", async () => {
+    const DAY = 24 * 60 * 60 * 1000;
+    const nodeId =
+        new URLSearchParams(location.search).get("from_node_id") || location.pathname.split("/").pop();
+    const byId = id => document.getElementById(id);
+    const list = byId("packet_list");
+    const names = {}; // node_id -> name for its links
 
-    const PORT_COLOR_MAP = window.PORT_COLOR_MAP || {};
-    const PORT_LABEL_MAP = window.PORT_LABEL_MAP || {};
+    /* ---------- Requests ---------- */
 
-/* ======================================================
-   NODE PAGE TRANSLATION (isolated from base)
-   ====================================================== */
-
-let nodeTranslations = {};
-
-async function loadTranslationsNode() {
-    try {
-        const cfg = await window._siteConfigPromise;
-        const lang = cfg?.site?.language || "en";
-
-        const res = await fetch(`/api/lang?lang=${lang}&section=node`);
-        nodeTranslations = await res.json();
-
-        applyTranslationsNode(nodeTranslations);
-
-        // Broadcast label can be set here since translations are now loaded
-        nodeMap[4294967295] = nodeTranslations.all_broadcast || "All";
-    } catch (err) {
-        console.error("Node translation load failed", err);
+    async function fetchPackets(filters) {
+        return (await mv.fetchJson(`/api/packets?${new URLSearchParams(filters)}`)).packets;
     }
-}
 
-function applyTranslationsNode(dict, root=document) {
-    root.querySelectorAll("[data-translate-lang]").forEach(el => {
-        const key = el.dataset.translateLang;
+    const nodeRequests = {}; // node_id -> promise of the node, undefined if it has no details
 
-        if (dict[key]) {
-            if (el.tagName === "INPUT" && el.placeholder !== undefined) {
-                el.placeholder = dict[key];
-            } else {
-                el.textContent = dict[key];
+    function fetchNode(id) {
+        nodeRequests[id] ??= mv.fetchJson(`/api/nodes?node_id=${encodeURIComponent(id)}`).then(
+            ({ nodes: [node] }) => {
+                if (node) {
+                    names[node.node_id] = node.long_name || node.short_name || node.id || node.node_id;
+                    nameLinks();
+                }
+                return node;
+            },
+            error => {
+                delete nodeRequests[id]; // the next one who asks tries again
+                throw error;
             }
-        }
-    });
-}
-
-/* ======================================================
-    POPUP + TIME HELPERS
-   ====================================================== */
-
-function makeNodePopup(node) {
-    return `
-        <div style="font-size:0.9em">
-            <a href="/node/${node.node_id}" style="color:inherit; text-decoration:underline;">
-                <b>${escapeHtml(node.long_name || node.short_name || node.node_id)}</b>
-            </a>
-            ${node.short_name ? ` (${escapeHtml(node.short_name)})` : ""}<br>
-
-            <b><span data-translate-lang="node_id">
-                ${nodeTranslations.node_id || "Node ID"}:
-            </span></b> ${node.node_id}<br>
-
-            <b><span data-translate-lang="hw_model">
-                ${nodeTranslations.hw_model || "HW Model"}:
-            </span></b> ${escapeHtml(node.hw_model ?? "—")}<br>
-
-            <b><span data-translate-lang="channel">
-                ${nodeTranslations.channel || "Channel"}:
-            </span></b> ${escapeHtml(node.channel ?? "—")}<br>
-
-            <b><span data-translate-lang="role">
-                ${nodeTranslations.role || "Role"}:
-            </span></b> ${escapeHtml(node.role ?? "—")}<br>
-
-            <b><span data-translate-lang="firmware">
-                ${nodeTranslations.firmware || "Firmware"}:
-            </span></b> ${escapeHtml(node.firmware ?? "—")}<br>
-
-            <b><span data-translate-lang="last_update">
-                ${nodeTranslations.last_update || "Last Update"}:
-            </span></b> ${formatLastSeen(node.last_seen_us)}
-            <br>
-            <b><span data-translate-lang="first_update">
-                ${nodeTranslations.first_update || "First Update"}:
-            </span></b> ${formatLastSeen(node.first_seen_us)}
-        </div>
-    `;
-}
-
-function formatLastSeen(us) {
-    if (!us) return "—";
-    const d = new Date(us / 1000);
-    return d.toLocaleString([], {
-        month: "2-digit",
-        day: "2-digit",
-        hour: "2-digit",
-        minute: "2-digit"
-    });
-}
-
-function formatLocalTime(us){
-    return new Date(us / 1000).toLocaleString([], {
-        month: "2-digit",
-        day: "2-digit",
-        hour: "2-digit",
-        minute: "2-digit"
-    });
-}
-
-/* ======================================================
-    GLOBALS
-   ====================================================== */
-
-let nodeMap = {};          // node_id -> label
-let nodePositions = {};    // node_id -> [lat, lon]
-let nodeCache = {};        // node_id -> full node object
-let currentNode = null;
-let currentPacketRows = [];
-
-let map, markers = {};
-let coverageLayer = null;
-let chartData = {}, neighborData = { ids:[], names:[], snrs:[] };
-
-let fromNodeId = new URLSearchParams(window.location.search).get("from_node_id");
-if (!fromNodeId) {
-    const parts = window.location.pathname.split("/");
-    fromNodeId = parts[parts.length - 1];
-}
-
-/* ======================================================
-    API HELPERS (USE /api/nodes?node_id=...)
-   ====================================================== */
-
-async function fetchNodeFromApi(nodeId) {
-    if (nodeCache[nodeId]) return nodeCache[nodeId];
-
-    try {
-        const res = await fetch(`/api/nodes?node_id=${encodeURIComponent(nodeId)}`);
-        if (!res.ok) {
-            console.error("Failed /api/nodes?node_id=", nodeId, res.status);
-            return null;
-        }
-        const data = await res.json();
-        const node = (data.nodes || [])[0];
-        if (!node) return null;
-
-        nodeCache[nodeId] = node;
-
-        const label = node.long_name || node.short_name || node.id || node.node_id;
-        nodeMap[node.node_id] = label;
-
-        if (node.last_lat && node.last_long) {
-            nodePositions[node.node_id] = [node.last_lat / 1e7, node.last_long / 1e7];
-        }
-
-        return node;
-    } catch (err) {
-        console.error("Error fetching node", nodeId, err);
-        return null;
+        );
+        return nodeRequests[id];
     }
-}
 
-/* ======================================================
-    LOAD NODE INFO (SINGLE NODE)
-   ====================================================== */
+    async function fetchNeighbor(id) {
+        try {
+            return await fetchNode(id);
+        } catch (error) {
+            console.error(`Failed to load the neighbor ${id}:`, error);
+        }
+    }
 
-async function loadNodeInfo(){
-    try {
-        const node = await fetchNodeFromApi(fromNodeId);
-        currentNode = node;
+    // Packets carry long names only. Links that show an id get the name once a request brings it.
+    function nameLinks() {
+        for (const link of list.querySelectorAll('a[href^="/node/"]')) {
+            const id = link.getAttribute("href").slice("/node/".length);
+            if (link.textContent === id && names[id]) link.textContent = names[id];
+        }
+    }
 
-        if (!node) {
-            document.getElementById("node-info").style.display = "none";
+    // Where the node says it is, or null.
+    const positionOf = node =>
+        node.last_lat && node.last_long ? [node.last_lat / 1e7, node.last_long / 1e7] : null;
+
+    function saveCsv(name, rows) {
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(new Blob([csvFromRows(rows)], { type: "text/csv" }));
+        link.download = name;
+        link.click();
+    }
+
+    /* ---------- Details and actions ---------- */
+
+    async function loadNode() {
+        try {
+            const node = await fetchNode(nodeId);
+            mv.loadError("node", false);
+            if (node) showNode(node);
+            byId("no-details").hidden = Boolean(node);
+            return node;
+        } catch (error) {
+            console.error("Failed to load the node:", error);
+            mv.loadError("node", true);
+        }
+    }
+
+    function showNode(node) {
+        mv.setTitle(node.long_name?.trim() || node.short_name?.trim() || node.node_id);
+        const position = positionOf(node);
+        const texts = {
+            "node-id": node.node_id,
+            id: node.id,
+            "short-name": node.short_name,
+            "long-name": node.long_name,
+            channel: node.channel,
+            lat: position?.[0].toFixed(6),
+            lon: position?.[1].toFixed(6),
+            role: node.role,
+            "hw-model": node.hw_model,
+            "mqtt-gateway": node.is_mqtt_gateway ? mv.t("yes", "Yes") : mv.t("no", "No"),
+            "first-update": mv.formatFullTime(node.first_seen_us),
+            "last-update": mv.formatFullTime(node.last_seen_us),
+            firmware: node.firmware,
+        };
+        for (const [name, text] of Object.entries(texts)) byId(`info-${name}`).textContent = text || "—";
+        byId("node-info").hidden = false;
+        byId("coverage").hidden = byId("coverage-help").hidden = !position;
+        loadCounts(node);
+        loadContact(node);
+    }
+
+    async function loadCounts(node) {
+        try {
+            const { total_packets: sent, total_seen: seen } = await mv.fetchJson(
+                `/api/stats/count?from_node=${node.node_id}&period_type=day&length=1`
+            );
+            byId("info-stats").textContent = [
+                mv.t("last_24h", "24h"),
+                `${mv.t("packets_sent", "Packets sent")}: ${sent.toLocaleString()}`,
+                `${mv.t("times_seen", "Times seen")}: ${seen.toLocaleString()}`,
+            ].join(" · ");
+        } catch (error) {
+            console.error("Failed to load the node's counts:", error);
+        }
+    }
+
+    // The link that adds the node to a radio's contacts.
+    async function loadContact(node) {
+        let contact;
+        try {
+            contact = await mv.fetchJson(`/api/node/${node.node_id}/qr`);
+        } catch (error) {
+            console.error("Failed to load the node's contact link:", error);
             return;
         }
+        // No URL means no usable public key: none is known, or the node reported several.
+        const url = contact.meshtastic_url;
+        byId("copy-url").hidden = byId("show-qr").hidden = !url;
+        byId("qr-key-conflict").hidden = !contact.public_key_conflict;
+        byId("qr-no-key").hidden = Boolean(url || contact.public_key_conflict);
 
-        // Label in title
-        document.getElementById("nodeLabel").textContent =
-            nodeMap[fromNodeId] || fromNodeId;
-
-        // Info card
-        document.getElementById("info-id").textContent    = node.id ?? "—";
-        document.getElementById("info-node-id").textContent    = node.node_id ?? "—";
-        document.getElementById("info-long-name").textContent  = node.long_name ?? "—";
-        document.getElementById("info-short-name").textContent = node.short_name ?? "—";
-        document.getElementById("info-hw-model").textContent   = node.hw_model ?? "—";
-        document.getElementById("info-firmware").textContent   = node.firmware ?? "—";
-        document.getElementById("info-role").textContent       = node.role ?? "—";
-        document.getElementById("info-mqtt-gateway").textContent =
-            node.is_mqtt_gateway ? (nodeTranslations.yes || "Yes") : (nodeTranslations.no || "No");
-        document.getElementById("info-channel").textContent    = node.channel ?? "—";
-
-        document.getElementById("info-lat").textContent =
-            node.last_lat ? (node.last_lat / 1e7).toFixed(6) : "—";
-        document.getElementById("info-lon").textContent =
-            node.last_long ? (node.last_long / 1e7).toFixed(6) : "—";
-        const coverageBtn = document.getElementById("toggleCoverageBtn");
-        const coverageHelp = document.getElementById("coverageHelpLink");
-        if (coverageBtn) {
-            const hasLocation = Boolean(node.last_lat && node.last_long);
-            coverageBtn.disabled = !hasLocation;
-            coverageBtn.title = hasLocation
-                ? ""
-                : (nodeTranslations.location_required || "Location required for coverage");
-            coverageBtn.style.display = hasLocation ? "" : "none";
-        }
-        if (coverageHelp) {
-            const hasLocation = Boolean(node.last_lat && node.last_long);
-            coverageHelp.style.display = hasLocation ? "" : "none";
-        }
-
-        let lastSeen = "—";
-        if (node.last_seen_us) {
-            lastSeen = formatLastSeen(node.last_seen_us);
-        }
-        let firstSeen = "—";
-        if (node.first_seen_us) {
-            firstSeen = formatLastSeen(node.first_seen_us);
-        }
-        document.getElementById("info-first-update").textContent = firstSeen;
-        document.getElementById("info-last-update").textContent = lastSeen;
-        loadNodeStats(node.node_id);
-    } catch (err) {
-        console.error("Failed to load node info:", err);
-        document.getElementById("node-info").style.display = "none";
-    }
-}
-
-/* ======================================================
-    NODE LINK RENDERING
-   ====================================================== */
-
-function nodeLink(id, labelOverride = null) {
-    // Broadcast
-    if (id === 4294967295) {
-        return `<span class="to-mqtt" data-translate-lang="all_broadcast">
-                    ${nodeTranslations.all_broadcast || "All"}
-                </span>`;
-    }
-
-    // Direct to MQTT
-    if (id === 1) {
-        return `<span class="to-mqtt" data-translate-lang="direct_to_mqtt">
-                    ${nodeTranslations.direct_to_mqtt || "Direct to MQTT"}
-                </span>`;
-    }
-
-    // Normal node
-    const label = labelOverride || nodeMap[id] || id;
-
-    return `<a href="/node/${id}" style="text-decoration:underline; color:inherit;">
-                ${escapeHtml(label)}
-            </a>`;
-}
-
-function initPacketPortFilter() {
-    const sel = document.getElementById("packet_port");
-    if (!sel) return;
-
-    Object.keys(PORT_LABEL_MAP)
-        .map(Number)
-        .sort((a, b) => a - b)
-        .forEach(p => {
-            const opt = document.createElement("option");
-            opt.value = p;
-            opt.textContent = `${PORT_LABEL_MAP[p]} (${p})`;
-            sel.appendChild(opt);
+        byId("copy-url").addEventListener("click", event => mv.copyText(url, event.currentTarget));
+        byId("copy-qr-url").addEventListener("click", event => mv.copyText(url, event.currentTarget));
+        byId("show-qr").addEventListener("click", () => {
+            byId("qr-node-name").textContent = mv.nodeName(node.long_name, node.node_id);
+            byId("qr-url").textContent = url;
+            drawQrCode(url);
+            mv.openPopup(byId("qr-pop"), mv.t("share_contact_qr", "Share Contact QR"));
         });
-}
-
-
-/* ======================================================
-    PORT LABELS
-   ====================================================== */
-
-function portLabel(p) {
-    const color = PORT_COLOR_MAP[p] || "#6c757d";
-    const label = PORT_LABEL_MAP[p] || `Port ${p}`;
-
-    return `
-        <span class="port-tag"
-              style="background-color:${color}"
-              data-no-translate>
-            ${label}
-        </span>
-        <span class="text-secondary">(${p})</span>
-    `;
-}
-
-
-/* ======================================================
-    MAP SETUP
-   ====================================================== */
-
-function initMap(){
-    map = L.map('map', { preferCanvas:true }).setView([37.7749, -122.4194], 8);
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        attribution:'&copy; OpenStreetMap'
-    }).addTo(map);
-    L.control.scale({
-        position: 'bottomleft',
-        metric: true,
-        imperial: true
-    }).addTo(map);
-}
-
-async function toggleCoverage() {
-    if (!map) initMap();
-
-    if (coverageLayer) {
-        map.removeLayer(coverageLayer);
-        coverageLayer = null;
-        return;
     }
 
-    const nodeId = currentNode?.node_id || fromNodeId;
-    if (!nodeId) return;
+    function drawQrCode(text) {
+        const box = byId("qr-code");
+        box.replaceChildren();
+        try {
+            new QRCode(box, { text, width: 200, height: 200, correctLevel: QRCode.CorrectLevel.M });
+        } catch (error) {
+            console.error("Failed to generate the QR code:", error);
+            box.textContent = mv.t("qr_failed", "Failed to generate QR code");
+        }
+    }
 
-    try {
-        const res = await fetch(`/api/coverage/${encodeURIComponent(nodeId)}?mode=perimeter`);
-        if (!res.ok) {
-            console.error("Coverage request failed", res.status);
-            return;
-        }
-        const data = await res.json();
-        if (!data.perimeter || data.perimeter.length < 3) {
-            console.warn("Coverage perimeter missing or too small");
-            return;
-        }
-        coverageLayer = L.polygon(data.perimeter, {
-            color: "#6f42c1",
-            weight: 2,
-            opacity: 0.7,
-            fillColor: "#000000",
-            fillOpacity: 0.10
+    /* ---------- Map ---------- */
+
+    let map;
+    const markers = [];
+
+    function initMap() {
+        map = L.map("map", { preferCanvas: true }).setView([37.7749, -122.4194], 8);
+        L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+            attribution: "&copy; OpenStreetMap",
         }).addTo(map);
-        map.fitBounds(coverageLayer.getBounds(), { padding: [20, 20] });
-        map.invalidateSize();
-    } catch (err) {
-        console.error("Coverage request failed", err);
-    }
-}
-
-
-function hideMap(){
-    const mapDiv = document.getElementById("map");
-    if (mapDiv) {
-        mapDiv.style.display = "none";
-    }
-}
-
-function addMarker(id, lat, lon, color = "red", node = null) {
-    if (!map) return;
-    if (isNaN(lat) || isNaN(lon)) return;
-
-    nodePositions[id] = [lat, lon];
-
-    if (!node) {
-        node = nodeCache[id] || null;
+        L.control.scale({ position: "bottomleft", metric: true, imperial: true }).addTo(map);
     }
 
-    const popupHtml = node ? makeNodePopup(node) : `<b>${escapeHtml(id)}</b>`;
-
-    const m = L.circleMarker([lat, lon], {
-        radius: 6,
-        color,
-        fillColor: color,
-        fillOpacity: 1
-    }).addTo(map).bindPopup(popupHtml);
-
-    markers[id] = m;
-    m.bringToFront();
-}
-
-async function drawNeighbors(src, nids) {
-    if (!map) return;
-
-    // Prefer the currently displayed source position (e.g. latest track point),
-    // then fall back to the node API location.
-    let srcLat;
-    let srcLon;
-    let srcNode = currentNode || nodeCache[src] || null;
-
-    if (nodePositions[src]) {
-        [srcLat, srcLon] = nodePositions[src];
-    } else {
-        srcNode = srcNode || await fetchNodeFromApi(src);
-        if (!srcNode || !srcNode.last_lat || !srcNode.last_long) return;
-        srcLat = srcNode.last_lat / 1e7;
-        srcLon = srcNode.last_long / 1e7;
-        nodePositions[src] = [srcLat, srcLon];
+    function mapPopupHtml(node) {
+        const line = (label, text) => `<b>${escapeHtml(label)}:</b> ${escapeHtml(text || "—")}<br>`;
+        return `
+            <div style="font-size:0.9em">
+                <a href="/node/${node.node_id}" style="color:inherit; text-decoration:underline;">
+                    <b>${escapeHtml(node.long_name || node.short_name || node.node_id)}</b>
+                </a>
+                ${node.short_name ? ` (${escapeHtml(node.short_name)})` : ""}<br>
+                ${line(mv.t("node_id", "Node ID"), node.node_id)}
+                ${line(mv.t("hw_model", "Hardware Model"), node.hw_model)}
+                ${line(mv.t("channel", "Channel"), node.channel)}
+                ${line(mv.t("role", "Role"), node.role)}
+                ${line(mv.t("firmware", "Firmware"), node.firmware)}
+                ${line(mv.t("last_update", "Last Update"), mv.formatFullTime(node.last_seen_us))}
+                ${line(mv.t("first_update", "First Update"), mv.formatFullTime(node.first_seen_us))}
+            </div>`;
     }
 
-    for (const nid of nids) {
-        const neighbor = await fetchNodeFromApi(nid);
-        if (!neighbor || !neighbor.last_lat || !neighbor.last_long) continue;
-
-        const lat = neighbor.last_lat / 1e7;
-        const lon = neighbor.last_long / 1e7;
-
-        nodePositions[nid] = [lat, lon];
-
-        // Marker
-        addMarker(nid, lat, lon, "blue", neighbor);
-
-        // Link line
-        L.polyline(
-            [[srcLat, srcLon], [lat, lon]],
-            { color: "gray", weight: 1 }
-        ).addTo(map);
+    function addMarker(position, color, popupHtml) {
+        const style = { radius: 6, color, fillColor: color, fillOpacity: 1 };
+        markers.push(L.circleMarker(position, style).addTo(map).bindPopup(popupHtml));
     }
 
-    ensureMapVisible();
-}
-
-
-function ensureMapVisible(){
-    if (!map) return;
-    requestAnimationFrame(() => {
-        map.invalidateSize();
-        const group = L.featureGroup(Object.values(markers));
-        if (group.getLayers().length > 0) {
-            map.fitBounds(group.getBounds(), {
-                padding: [20, 20],
-                maxZoom: 11
-            });
-        }
-    });
-}
-
-/* ======================================================
-    POSITION TRACK (portnum=3)
-   ====================================================== */
-
-async function loadTrack(){
-    try {
-        const url = new URL("/api/packets", window.location.origin);
-        url.searchParams.set("portnum", 3);
-        url.searchParams.set("from_node_id", fromNodeId);
-        url.searchParams.set("limit", 50);
-
-        const res = await fetch(url);
-        if (!res.ok) {
-            hideMap();
-            return;
-        }
-
-        const data = await res.json();
-        const packets = data.packets || [];
+    // The node's latest positions, oldest first.
+    async function fetchTrack() {
+        const packets = await fetchPackets({ portnum: 3, from_node_id: nodeId, limit: 50 });
         const points = [];
-
-        for (const pkt of packets) {
-            if (!pkt.payload) continue;
-            const latMatch = pkt.payload.match(/latitude_i:\s*(-?\d+)/);
-            const lonMatch = pkt.payload.match(/longitude_i:\s*(-?\d+)/);
-            if (!latMatch || !lonMatch) continue;
-
-            const lat = parseInt(latMatch[1], 10) / 1e7;
-            const lon = parseInt(lonMatch[1], 10) / 1e7;
-            if (isNaN(lat) || isNaN(lon)) continue;
-
-            points.push({
-                lat,
-                lon,
-                time: pkt.import_time_us
-            });
+        for (const { payload, import_time_us: time } of packets) {
+            const latitude = payload.match(/latitude_i:\s*(-?\d+)/);
+            const longitude = payload.match(/longitude_i:\s*(-?\d+)/);
+            if (latitude && longitude) {
+                points.push({ time, position: [latitude[1] / 1e7, longitude[1] / 1e7] });
+            }
         }
+        return points.sort((a, b) => a.time - b.time).map(({ position }) => position);
+    }
 
-        if (!points.length) {
-            hideMap();
+    async function fetchNeighborIds() {
+        const [packet] = await fetchPackets({ from_node_id: nodeId, portnum: 71, limit: 1 });
+        const blocks = (packet?.payload || "").matchAll(/neighbors\s*\{([^}]+)\}/g);
+        return Array.from(blocks, ([, block]) => block.match(/node_id:\s*(\d+)/)?.[1]).filter(Boolean);
+    }
+
+    // Without a track there is no map.
+    async function loadMap(node) {
+        let track = [];
+        try {
+            track = await fetchTrack();
+        } catch (error) {
+            console.error("Failed to load the node's track:", error);
+        }
+        if (!track.length) {
+            byId("map").hidden = true;
             return;
         }
+        const popupHtml = node && mapPopupHtml(node);
+        const latest = track.at(-1);
+        L.polyline(track, { color: "#052152", weight: 2 }).addTo(map);
+        addMarker(track[0], "green", popupHtml || escapeHtml(mv.t("track_start", "Start")));
+        addMarker(latest, "red", popupHtml || escapeHtml(mv.t("track_latest", "Latest")));
+        fitMap();
 
-        // Sort chronologically (oldest -> newest)
-        points.sort((a, b) => a.time - b.time);
-
-        // Track node's last known position
-        const latest = points[points.length - 1];
-        nodePositions[fromNodeId] = [latest.lat, latest.lon];
-
-        if (!map) {
-            initMap();
+        try {
+            const neighbors = await Promise.all((await fetchNeighborIds()).map(fetchNeighbor));
+            for (const neighbor of neighbors) {
+                const position = neighbor && positionOf(neighbor);
+                if (!position) continue;
+                addMarker(position, "blue", mapPopupHtml(neighbor));
+                L.polyline([latest, position], { color: "gray", weight: 1 }).addTo(map);
+            }
+        } catch (error) {
+            console.error("Failed to load the node's neighbors:", error);
         }
-
-        const latlngs = points.map(p => [p.lat, p.lon]);
-        const trackLine = L.polyline(latlngs, {
-            color: '#052152',
-            weight: 2
-        }).addTo(map);
-
-        const first = points[0];
-        const last  = points[points.length - 1];
-
-        const node = currentNode || nodeCache[fromNodeId] || null;
-
-        const startMarker = L.circleMarker([first.lat, first.lon], {
-            radius: 6,
-            color: 'green',
-            fillColor: 'green',
-            fillOpacity: 1
-        }).addTo(map).bindPopup(node ? makeNodePopup(node) : "Start");
-
-        const endMarker = L.circleMarker([last.lat, last.lon], {
-            radius: 6,
-            color: 'red',
-            fillColor: 'red',
-            fillOpacity: 1
-        }).addTo(map).bindPopup(node ? makeNodePopup(node) : "Latest");
-
-        markers["__track_start"] = startMarker;
-        markers["__track_end"]   = endMarker;
-
-        map.fitBounds(trackLine.getBounds(), { padding:[20,20] });
-
-    } catch (err) {
-        console.error("Failed to load track:", err);
-        hideMap();
-    }
-}
-
-/* ======================================================
-   PACKETS TABLE + NEIGHBOR OVERLAY
-   ====================================================== */
-
-async function loadPackets(filters = {}) {
-    const list = document.getElementById("packet_list");
-    list.innerHTML = "";
-
-    const url = new URL("/api/packets", window.location.origin);
-    url.searchParams.set("node_id", fromNodeId);
-    url.searchParams.set("limit", 1000);
-
-    if (filters.since) {
-        url.searchParams.set("since", filters.since);
+        fitMap();
+        setTimeout(fitMap, 1000);
+        window.addEventListener("resize", fitMap);
+        window.addEventListener("focus", fitMap);
     }
 
-    if (filters.portnum) {
-        url.searchParams.set("portnum", filters.portnum);
+    function fitMap() {
+        requestAnimationFrame(() => {
+            map.invalidateSize();
+            map.fitBounds(L.featureGroup(markers).getBounds(), { padding: [20, 20], maxZoom: 11 });
+        });
     }
 
-    const res = await fetch(url);
-    if (!res.ok) return;
+    let coverage = null;
 
-    const data = await res.json();
-    const packets = data.packets || [];
-    currentPacketRows = packets;
+    async function toggleCoverage() {
+        if (coverage) {
+            coverage.remove();
+            coverage = null;
+            return;
+        }
+        const button = byId("coverage");
+        button.disabled = true; // a second click would add a second layer
+        try {
+            const { perimeter } = await mv.fetchJson(
+                `/api/coverage/${encodeURIComponent(nodeId)}?mode=perimeter`
+            );
+            if (!perimeter || perimeter.length < 3) {
+                console.warn("Coverage perimeter missing or too small");
+                return;
+            }
+            coverage = L.polygon(perimeter, {
+                color: "#6f42c1",
+                weight: 2,
+                opacity: 0.7,
+                fillColor: "#000000",
+                fillOpacity: 0.1,
+            }).addTo(map);
+            map.fitBounds(coverage.getBounds(), { padding: [20, 20] });
+            map.invalidateSize();
+        } catch (error) {
+            console.error("Failed to load the coverage:", error);
+        } finally {
+            button.disabled = false;
+        }
+    }
 
-    for (const pkt of packets.reverse()) {
+    /* ---------- Charts ---------- */
 
-        // ================================
-        // TABLE ROW
-        // ================================
-        const safePayload = escapeHtml(pkt.payload || "");
+    const csvRows = {}; // chart -> the rows of its CSV file, in English
+    const cardOf = id => document.querySelector(`[data-chart="${id}"]`);
+    const chartIn = card => echarts.getInstanceByDom(card.querySelector(".mv-chart"));
 
-        const localTime = formatLocalTime(pkt.import_time_us);
-        const fromCell  = nodeLink(pkt.from_node_id, pkt.long_name);
-        const toCell    = nodeLink(pkt.to_node_id, pkt.to_long_name);
+    function drawChart(id, option, rows) {
+        const card = cardOf(id);
+        card.hidden = false;
+        echarts.init(card.querySelector(".mv-chart")).setOption(option);
+        csvRows[id] = rows;
+        for (const button of card.querySelectorAll("button")) button.disabled = false;
+    }
 
-        let inlineLinks = "";
+    const hideChart = id => (cardOf(id).hidden = true);
 
-        if (pkt.portnum === 3 && pkt.payload) {
-            const latMatch = pkt.payload.match(/latitude_i:\s*(-?\d+)/);
-            const lonMatch = pkt.payload.match(/longitude_i:\s*(-?\d+)/);
-            if (latMatch && lonMatch) {
-                const lat = parseFloat(latMatch[1]) / 1e7;
-                const lon = parseFloat(lonMatch[1]) / 1e7;
-                inlineLinks +=
-                    ` <a class="inline-link" href="https://www.google.com/maps?q=${lat},${lon}" target="_blank">📍</a>`;
+    // A failed chart says so. One without data is hidden.
+    async function loadCharts(ids, load) {
+        try {
+            await load();
+        } catch (error) {
+            console.error(`Failed to load the charts ${ids.join(", ")}:`, error);
+            for (const id of ids) {
+                const card = cardOf(id);
+                card.hidden = false;
+                card.querySelector(".mv-chart").hidden = true;
+                card.querySelector(".mv-empty").hidden = false;
             }
         }
-
-        if (pkt.portnum === 70) {
-            let traceId = pkt.id;
-            const match = pkt.payload?.match(/ID:\s*(\d+)/i);
-            if (match) traceId = match[1];
-            inlineLinks +=
-                ` <a class="inline-link" href="/traceroute/${traceId}" target="_blank">⮕</a>`;
-        }
-
-        const sizeBytes = packetSizeBytes(pkt);
-        const packetIdCell = pkt.packet_id
-            ? `<a href="/packet/${pkt.storage_id || pkt.id}"
-                  style="text-decoration:underline; color:inherit;">
-                   ${pkt.packet_id}
-               </a>`
-            : pkt.portnum === 73
-            ? `<span class="text-secondary" title="MQTT map report">Not a Packet</span>`
-            : `<span class="text-secondary" title="No Meshtastic packet ID">—</span>`;
-
-        list.insertAdjacentHTML("afterbegin", `
-        <tr class="packet-row">
-            <td>${localTime}</td>
-            <td><span class="toggle-btn">▶</span>
-                ${packetIdCell}
-            </td>
-            <td>${fromCell}</td>
-            <td>${toCell}</td>
-            <td>${portLabel(pkt.portnum)}${inlineLinks}</td>
-            <td>${sizeBytes.toLocaleString()} B</td>
-        </tr>
-        <tr class="payload-row">
-            <td colspan="6" class="payload-cell">${safePayload}</td>
-        </tr>`);
-
-    }
-}
-
-
-
-/* ======================================================
-    TELEMETRY CHARTS (portnum=67)
-   ====================================================== */
-
-async function loadTelemetryCharts(){
-    const url = `/api/packets?portnum=67&from_node_id=${fromNodeId}`;
-    const res = await fetch(url);
-    if (!res.ok) return;
-
-    const data = await res.json();
-    const packets = data.packets || [];
-    chartData = {
-        times: [],
-        battery: [], voltage: [],
-        airUtil: [], chanUtil: [],
-        temperature: [], humidity: [], pressure: []
-    };
-
-    for (const pkt of packets.reverse()) {
-        const pl = pkt.payload || "";
-        const t  = new Date(pkt.import_time_us / 1000);
-        chartData.times.push(
-            t.toLocaleString([], { month:"2-digit", day:"2-digit", hour:"2-digit", minute:"2-digit" })
-        );
-
-        // Matches your payload exactly (inside device_metrics {})
-        chartData.battery.push(
-            parseFloat(pl.match(/battery_level:\s*([\d.]+)/)?.[1] || NaN)
-        );
-        chartData.voltage.push(
-            parseFloat(pl.match(/voltage:\s*([\d.]+)/)?.[1] || NaN)
-        );
-        chartData.airUtil.push(
-            parseFloat(pl.match(/air_util_tx:\s*([\d.]+)/)?.[1] || NaN)
-        );
-        chartData.chanUtil.push(
-            parseFloat(pl.match(/channel_utilization:\s*([\d.]+)/)?.[1] || NaN)
-        );
-        chartData.temperature.push(
-            parseFloat(pl.match(/temperature:\s*([\d.]+)/)?.[1] || NaN)
-        );
-        chartData.humidity.push(
-            parseFloat(pl.match(/relative_humidity:\s*([\d.]+)/)?.[1] || NaN)
-        );
-        chartData.pressure.push(
-            parseFloat(pl.match(/barometric_pressure:\s*([\d.]+)/)?.[1] || NaN)
-        );
     }
 
-    const hasBattery = chartData.battery.some(v => !isNaN(v));
-    const hasVoltage = chartData.voltage.some(v => !isNaN(v));
-    const hasAir     = chartData.airUtil.some(v => !isNaN(v));
-    const hasChan    = chartData.chanUtil.some(v => !isNaN(v));
-    const hasEnv     =
-        chartData.temperature.some(v => !isNaN(v)) ||
-        chartData.humidity.some(v => !isNaN(v))   ||
-        chartData.pressure.some(v => !isNaN(v));
+    const light = { color: "#ccc" };
 
-    const batteryContainer = document.getElementById("battery_voltage_container");
-    const airContainer     = document.getElementById("air_channel_container");
-    const envContainer     = document.getElementById("env_chart_container");
-
-    const makeLine = (name, color, data, yAxisIndex = 0) => ({
-        name,
-        type: 'line',
-        smooth: true,
-        connectNulls: true,
-        yAxisIndex,
-        showSymbol: true,
-        symbol: 'circle',
-        symbolSize: 8,
-        lineStyle: {
-            width: 2,
-            color,
-            shadowColor: color.replace('1)', '0.4)'),
-            shadowBlur: 8,
-            shadowOffsetY: 3
-        },
-        itemStyle: {
-            color,
-            borderColor: '#000',
-            borderWidth: 1
-        },
-        areaStyle: {
-            color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-                { offset: 0,   color: color.replace('1)', '0.65)') },
-                { offset: 0.5, color: color.replace('1)', '0.35)') },
-                { offset: 1,   color: 'rgba(0,0,0,0)' }
-            ])
-        },
-        data: data.map(v => isNaN(v) ? null : v)
-    });
-
-    let chart1 = null, chart2 = null, chart3 = null;
-
-    // Battery / Voltage chart
-    if (hasBattery || hasVoltage) {
-        batteryContainer.style.display = "block";
-        chart1 = echarts.init(document.getElementById('chart_battery_voltage'));
-        chart1.setOption({
-            tooltip: { trigger:'axis' },
-            legend: { data:['Battery Level','Voltage'], textStyle:{ color:'#ccc' } },
-            xAxis: { type:'category', data:chartData.times, axisLabel:{ color:'#ccc' } },
-            yAxis: [
-                { type:'value', name:'Battery (%)', axisLabel:{ color:'#ccc' } },
-                { type:'value', name:'Voltage (V)', axisLabel:{ color:'#ccc' } }
-            ],
-            series: [
-                makeLine('Battery Level', 'rgba(255,214,82,1)', chartData.battery),
-                makeLine('Voltage', 'rgba(79,155,255,1)', chartData.voltage, 1)
-            ]
-        });
-    } else {
-        batteryContainer.style.display = "none";
-    }
-
-    // Air / Channel chart
-    if (hasAir || hasChan) {
-        airContainer.style.display = "block";
-        chart2 = echarts.init(document.getElementById('chart_air_channel'));
-        chart2.setOption({
-            tooltip: { trigger:'axis' },
-            legend: { data:['Air Util Tx','Channel Utilization'], textStyle:{ color:'#ccc' } },
-            xAxis: { type:'category', data:chartData.times, axisLabel:{ color:'#ccc' } },
-            yAxis: { type:'value', name:'%', axisLabel:{ color:'#ccc' } },
-            series: [
-                makeLine('Air Util Tx', 'rgba(138,255,108,1)', chartData.airUtil),
-                makeLine('Channel Utilization', 'rgba(255,102,204,1)', chartData.chanUtil)
-            ]
-        });
-    } else {
-        airContainer.style.display = "none";
-    }
-
-    // Environment chart
-    if (hasEnv) {
-        envContainer.style.display = "block";
-        chart3 = echarts.init(document.getElementById('chart_environment'));
-        chart3.setOption({
-            tooltip: { trigger:'axis' },
-            legend: { data:['Temperature (°C)','Humidity (%)','Pressure (hPa)'], textStyle:{ color:'#ccc' } },
-            xAxis: { type:'category', data:chartData.times, axisLabel:{ color:'#ccc' } },
-            yAxis: [
-                { type:'value', name:'°C / %', axisLabel:{ color:'#ccc' } },
-                { type:'value', name:'hPa', axisLabel:{ color:'#ccc' } }
-            ],
-            series: [
-                makeLine('Temperature (°C)', 'rgba(255,138,82,1)', chartData.temperature),
-                makeLine('Humidity (%)', 'rgba(138,255,108,1)', chartData.humidity),
-                makeLine('Pressure (hPa)', 'rgba(79,155,255,1)', chartData.pressure, 1)
-            ]
-        });
-    } else {
-        envContainer.style.display = "none";
-    }
-
-    // Resize charts that exist
-    window.addEventListener("resize", () => {
-        [chart1, chart2, chart3].forEach(c => { if (c) c.resize(); });
-    });
-}
-
-
-async function loadLatestNeighborIds() {
-    const url = new URL("/api/packets", window.location.origin);
-    url.searchParams.set("from_node_id", fromNodeId);
-    url.searchParams.set("portnum", 71);
-    url.searchParams.set("limit", 1);   // ✅ ONLY the latest packet
-
-    const res = await fetch(url);
-    if (!res.ok) return [];
-
-    const data = await res.json();
-    const pkt = data.packets?.[0];
-    if (!pkt || !pkt.payload) return [];
-
-    const ids = [];
-    const re = /neighbors\s*\{([^}]+)\}/g;
-    let m;
-
-    while ((m = re.exec(pkt.payload)) !== null) {
-        const id = m[1].match(/node_id:\s*(\d+)/);
-        if (id) ids.push(parseInt(id[1], 10));
-    }
-
-    return ids;
-}
-
-/* ======================================================
-    NEIGHBOR CHART (portnum=71)
-
-    The request is bounded to NEIGHBOR_WINDOW_DAYS through the
-    API's `since` parameter, and only the NEIGHBOR_MAX_SERIES
-    neighbors with the most data points in that window are
-    drawn. Without both limits a busy node produces hundreds of
-    legend entries covering weeks of history.
-   ====================================================== */
-
-const NEIGHBOR_WINDOW_DAYS = 7;
-const NEIGHBOR_MAX_SERIES  = 15;
-
-async function loadNeighborTimeSeries() {
-    const container = document.getElementById("neighbor_chart_container");
-    const chartEl   = document.getElementById("chart_neighbors");
-
-    // Start of the window, in microseconds (import_time_us is epoch-us).
-    const sinceUs = (Date.now() - NEIGHBOR_WINDOW_DAYS * 86400 * 1000) * 1000;
-
-    const url = `/api/packets?portnum=71&from_node_id=${fromNodeId}`
-              + `&since=${sinceUs}&limit=500`;
-    const res = await fetch(url);
-
-    if (!res.ok) {
-        container.style.display = "none";
-        return;
-    }
-
-    const data = await res.json();
-
-    // Re-apply the window here too, so the chart cannot drift past
-    // it if the packet source ever returns something older.
-    const packets = (data.packets || [])
-        .filter(p => (p.import_time_us || 0) >= sinceUs);
-
-    if (!packets.length) {
-        container.style.display = "none";
-        return;
-    }
-
-    // Sort packets chronologically (microseconds)
-    packets.sort((a, b) => (a.import_time_us || 0) - (b.import_time_us || 0));
-
-    // --- Pass 1: collect the readings, without looking up names yet ---
-    const neighborHistory = {}; // node_id -> { times[], snr[] }
-
-    for (const pkt of packets) {
-        if (!pkt.import_time_us || !pkt.payload) continue;
-
-        const ts = pkt.import_time_us; // KEEP NUMERIC TIMESTAMP
-
-        const blockRe = /neighbors\s*\{([^}]+)\}/g;
-        let m;
-
-        while ((m = blockRe.exec(pkt.payload)) !== null) {
-            const block = m[1];
-
-            const idMatch  = block.match(/node_id:\s*(\d+)/);
-            const snrMatch = block.match(/snr:\s*(-?\d+(?:\.\d+)?)/);
-
-            if (!idMatch || !snrMatch) continue;
-
-            const nid = parseInt(idMatch[1], 10);
-
-            if (!neighborHistory[nid]) {
-                neighborHistory[nid] = { times: [], snr: [] };
-            }
-
-            neighborHistory[nid].times.push(ts);
-            neighborHistory[nid].snr.push(parseFloat(snrMatch[1]));
-        }
-    }
-
-    // --- Keep the neighbors with the most data points in the window ---
-    const ranked = Object.entries(neighborHistory)
-        .sort((a, b) => b[1].times.length - a[1].times.length);
-
-    const kept    = ranked.slice(0, NEIGHBOR_MAX_SERIES);
-    const dropped = ranked.length - kept.length;
-
-    if (!kept.length) {
-        container.style.display = "none";
-        return;
-    }
-
-    // --- Pass 2: names, only for the series that are drawn ---
-    await Promise.all(kept.map(async ([nid, entry]) => {
-        const neighbor = await fetchNodeFromApi(nid);
-        entry.name = neighbor?.short_name ||
-                     neighbor?.long_name  ||
-                     `Node ${nid}`;
-    }));
-
-    // ECharts identifies a series by its name, so two neighbors sharing
-    // a short name would be drawn as one line. Keep them apart.
-    const usedNames = new Set();
-    for (const [nid, entry] of kept) {
-        if (usedNames.has(entry.name)) entry.name = `${entry.name} (${nid})`;
-        usedNames.add(entry.name);
-    }
-
-    // Timestamps across the series that are drawn
-    const xTimes = Array.from(
-        new Set(kept.flatMap(([, entry]) => entry.times))
-    ).sort((a, b) => a - b);
-
-    const legend = [];
-    const series = [];
-
-    for (const [, entry] of kept) {
-        const byTime = new Map();
-        entry.times.forEach((t, i) => byTime.set(t, entry.snr[i]));
-
-        legend.push(entry.name);
-
-        series.push({
-            name: entry.name,
+    function makeLine(name, color, data, yAxisIndex = 0) {
+        return {
+            name,
             type: "line",
             smooth: true,
             connectNulls: true,
-            showSymbol: false,
-            data: xTimes.map(t => (byTime.has(t) ? byTime.get(t) : null))
-        });
-    }
-
-    // Values behind the "Export CSV" button: the most recent SNR
-    // in the window, per neighbor.
-    neighborData = {
-        ids:   kept.map(([nid]) => nid),
-        names: kept.map(([, entry]) => entry.name),
-        snrs:  kept.map(([, entry]) => entry.snr[entry.snr.length - 1])
-    };
-
-    // Say which neighbors are on screen, so a missing line is not a mystery.
-    const subtextTemplate = dropped > 0
-        ? (nodeTranslations.neighbors_chart_subtitle_capped ||
-           "Last {days} days — the {n} neighbors with the most data points, of {total}")
-        : (nodeTranslations.neighbors_chart_subtitle ||
-           "Last {days} days — {n} neighbors");
-
-    const subtext = subtextTemplate
-        .replace("{days}",  NEIGHBOR_WINDOW_DAYS)
-        .replace("{n}",     kept.length)
-        .replace("{total}", ranked.length);
-
-    const chart = echarts.init(chartEl);
-
-    chart.setOption({
-        title: {
-            subtext,
-            left: "center",
-            bottom: 0,
-            subtextStyle: { color: "#888", fontSize: 11 }
-        },
-        grid: { bottom: 60 },
-        tooltip: {
-            trigger: "axis",
-            axisPointer: { type: "line" },
-            formatter: params => {
-                if (!params.length) return "";
-                const timestamp = Number(params[0].axisValue);
-                const heading = new Date(timestamp / 1000).toLocaleString();
-                return escapeHtml(heading) + "<br>" + params.map(point =>
-                    `${point.marker}${escapeHtml(point.seriesName)}: ${escapeHtml(point.value ?? "N/A")}`
-                ).join("<br>");
-            }
-        },
-        legend: {
-            type: "scroll",
-            data: legend,
-            textStyle: { color: "#ccc" }
-        },
-        xAxis: {
-            type: "category",
-            data: xTimes,
-            axisLabel: {
-                color: "#ccc",
-                formatter: value =>
-                    new Date(value / 1000).toLocaleString([], {
-                        year: "2-digit",
-                        month: "2-digit",
-                        day: "2-digit",
-                        hour: "2-digit",
-                        minute: "2-digit"
-                    })
-            }
-        },
-        yAxis: {
-            type: "value",
-            name: "SNR",
-            axisLabel: { color: "#ccc" }
-        },
-        series
-    });
-
-    window.addEventListener("resize", () => chart.resize());
-}
-
-
-
-async function loadPacketHistogram() {
-    const DAYS = 7;
-    const now = new Date();
-
-    const dayKeyFromDate = (d) => {
-        const y = d.getFullYear();
-        const m = String(d.getMonth() + 1).padStart(2, "0");
-        const day = String(d.getDate()).padStart(2, "0");
-        return `${y}-${m}-${day}`;
-    };
-
-    const dayKeys = [];
-    const dayLabels = [];
-
-    for (let i = DAYS - 1; i >= 0; i--) {
-        const d = new Date(now);
-        d.setDate(d.getDate() - i);
-        dayKeys.push(dayKeyFromDate(d));
-        dayLabels.push(
-            d.toLocaleDateString([], { month: "short", day: "numeric" })
-        );
-    }
-
-    const url = new URL("/api/packets", window.location.origin);
-    url.searchParams.set("node_id", fromNodeId);
-
-    // last 7 days only (microseconds)
-    const sinceUs = Date.now() * 1000 - (7 * 24 * 60 * 60 * 1_000_000);
-    url.searchParams.set("since", sinceUs);
-
-    // modest safety limit (still applies after server-side filter)
-    url.searchParams.set("limit", 2000);
-
-
-    const res = await fetch(url);
-    if (!res.ok) return;
-
-    const packets = (await res.json()).packets || [];
-
-    const counts = {};   // { port: { day: count } }
-    const ports = new Set();
-
-    for (const pkt of packets) {
-        if (!pkt.import_time_us) continue;
-
-        const day = dayKeyFromDate(new Date(pkt.import_time_us / 1000));
-
-        if (!dayKeys.includes(day)) continue;
-
-        const port = pkt.portnum ?? 0;
-        ports.add(port);
-
-        counts[port] ??= {};
-        counts[port][day] = (counts[port][day] || 0) + 1;
-    }
-
-    if (!ports.size) {
-        document.getElementById("packet_histogram_container").style.display = "none";
-        return;
-    }
-
-    const series = Array.from(ports)
-        .sort((a, b) => a - b)
-        .map(port => ({
-            name: PORT_LABEL_MAP[port] || `Port ${port}`,
-            type: "bar",
-            stack: "total",
-            barMaxWidth: 42,
-            itemStyle: {
-                color: PORT_COLOR_MAP[port] || "#888"
+            yAxisIndex,
+            showSymbol: true,
+            symbol: "circle",
+            symbolSize: 8,
+            lineStyle: {
+                width: 2,
+                color,
+                shadowColor: color.replace("1)", "0.4)"),
+                shadowBlur: 8,
+                shadowOffsetY: 3,
             },
-            data: dayKeys.map(d => counts[port]?.[d] || 0)
-        }));
-
-    const chart = echarts.init(
-        document.getElementById("chart_packet_histogram")
-    );
-
-    chart.setOption({
-        animation: false,
-        tooltip: { trigger: "axis" },
-        legend: { textStyle: { color: "#ccc" } },
-        xAxis: {
-            type: "category",
-            data: dayLabels,
-            axisLabel: { color: "#ccc" }
-        },
-        yAxis: {
-            type: "value",
-            axisLabel: { color: "#ccc" }
-        },
-        series
-    });
-
-    window.addEventListener("resize", () => chart.resize());
-}
-
-
-
-/* ======================================================
-   EXPAND / EXPORT BUTTONS
-   ====================================================== */
-
-function expandChart(type){
-    const srcEl = document.getElementById(`chart_${type}`);
-    if (!srcEl) return;
-    const sourceChart = echarts.getInstanceByDom(srcEl);
-    if (!sourceChart) return;
-
-    const modal = document.getElementById('chartModal');
-    const modalChart = echarts.init(document.getElementById('modalChart'));
-    modal.style.display = "flex";
-    modalChart.setOption(sourceChart.getOption());
-    modalChart.resize();
-}
-function closeModal(){
-    document.getElementById('chartModal').style.display = "none";
-}
-
-function exportCSV(type){
-    const rows = [["Time"]];
-
-    if (type === "battery_voltage") {
-        rows[0].push("Battery Level", "Voltage");
-        for (let i = 0; i < chartData.times.length; i++)
-            rows.push([chartData.times[i], chartData.battery[i], chartData.voltage[i]]);
-    }
-    else if (type === "air_channel") {
-        rows[0].push("Air Util Tx", "Channel Utilization");
-        for (let i = 0; i < chartData.times.length; i++)
-            rows.push([chartData.times[i], chartData.airUtil[i], chartData.chanUtil[i]]);
-    }
-    else if (type === "environment") {
-        rows[0].push("Temperature", "Humidity", "Pressure");
-        for (let i = 0; i < chartData.times.length; i++)
-            rows.push([
-                chartData.times[i],
-                chartData.temperature[i],
-                chartData.humidity[i],
-                chartData.pressure[i]
-            ]);
-    }
-    else if (type === "neighbors") {
-        rows[0] = ["Neighbor Node ID", "Neighbor Name", "SNR (dB)"];
-        for (let i = 0; i < neighborData.ids.length; i++) {
-            rows.push([
-                neighborData.ids[i],
-                neighborData.names[i],
-                neighborData.snrs[i]
-            ]);
-        }
+            itemStyle: { color, borderColor: "#000", borderWidth: 1 },
+            areaStyle: {
+                color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                    { offset: 0, color: color.replace("1)", "0.65)") },
+                    { offset: 0.5, color: color.replace("1)", "0.35)") },
+                    { offset: 1, color: "rgba(0,0,0,0)" },
+                ]),
+            },
+            data: data.map(value => (isNaN(value) ? null : value)),
+        };
     }
 
-    const csv  = csvFromRows(rows);
-    const blob = new Blob([csv], { type:"text/csv" });
-    const link = document.createElement("a");
-    link.href = URL.createObjectURL(blob);
-    link.download = `${type}_${fromNodeId}.csv`;
-    link.click();
-}
-
-/* ======================================================
-   EXPAND PAYLOAD ROWS
-   ====================================================== */
-
-document.addEventListener("click", e => {
-    const btn = e.target.closest(".toggle-btn");
-    if (!btn) return;
-    const row = btn.closest(".packet-row");
-    row.classList.toggle("expanded");
-    btn.textContent = row.classList.contains("expanded") ? "▼" : "▶";
-});
-
-/* ======================================================
-    INIT
-   ====================================================== */
-
-document.addEventListener("DOMContentLoaded", async () => {
-    await loadTranslationsNode();
-
-    requestAnimationFrame(async () => {
-        await loadNodeInfo();
-
-        await loadNodeQr();
-
-        // ✅ MAP MUST EXIST FIRST
-        if (!map) initMap();
-
-        // Load the track first so neighbor links anchor to the same
-        // visible current-node position shown on this page.
-        await loadTrack();
-
-        // ✅ DRAW LATEST NEIGHBORS ONCE
-        const neighborIds = await loadLatestNeighborIds();
-        if (neighborIds.length) {
-            await drawNeighbors(fromNodeId, neighborIds);
-        }
-
-        await loadPackets();
-        initPacketPortFilter();
-        await loadTelemetryCharts();
-        await loadNeighborTimeSeries();
-        await loadPacketHistogram();
-
-        ensureMapVisible();
-        setTimeout(ensureMapVisible, 1000);
-        window.addEventListener("resize", ensureMapVisible);
-        window.addEventListener("focus", ensureMapVisible);
-    });
-});
-
-
-
-function packetSizeBytes(pkt) {
-    if (!pkt) return 0;
-
-    // Prefer raw payload length
-    if (pkt.payload) {
-        return new TextEncoder().encode(pkt.payload).length;
+    // Lines over the times of the telemetry packets. `columns` are the headers of the CSV file.
+    function drawTelemetry(id, times, series, axisNames, columns, readings) {
+        if (!readings.flat().some(value => !isNaN(value))) return hideChart(id);
+        drawChart(
+            id,
+            {
+                tooltip: { trigger: "axis" },
+                legend: { data: series.map(line => line.name), textStyle: light },
+                grid: { top: 80, left: 48, right: 48 }, // room for two rows of legend and for "1,200"
+                xAxis: { type: "category", data: times, axisLabel: light },
+                yAxis: axisNames.map(name => ({ type: "value", name, axisLabel: light })),
+                series,
+                media: mv.dateLabels(times.length),
+            },
+            [["Time", ...columns], ...times.map((time, i) => [time, ...readings.map(r => r[i])])]
+        );
     }
 
-    // Fallbacks (if you later add protobuf/base64)
-    if (pkt.raw_payload) {
-        return atob(pkt.raw_payload).length;
-    }
+    async function loadTelemetry() {
+        const packets = (await fetchPackets({ portnum: 67, from_node_id: nodeId })).reverse();
+        const times = packets.map(packet =>
+            new Date(packet.import_time_us / 1000).toLocaleString([], {
+                month: "2-digit",
+                day: "2-digit",
+                hour: "2-digit",
+                minute: "2-digit",
+            })
+        );
+        const read = pattern => packets.map(({ payload }) => parseFloat(payload.match(pattern)?.[1]));
 
-    return 0;
-}
-
-
-async function loadNodeStats(nodeId) {
-    try {
-        const res = await fetch(
-            `/api/stats/count?from_node=${nodeId}&period_type=day&length=1`
+        const battery = read(/battery_level:\s*([\d.]+)/);
+        const voltage = read(/voltage:\s*([\d.]+)/);
+        drawTelemetry(
+            "battery_voltage",
+            times,
+            [
+                makeLine(mv.t("battery_level", "Battery Level"), "rgba(255,214,82,1)", battery),
+                makeLine(mv.t("voltage", "Voltage"), "rgba(79,155,255,1)", voltage, 1),
+            ],
+            [mv.t("battery_axis", "Battery (%)"), mv.t("voltage_axis", "Voltage (V)")],
+            ["Battery Level", "Voltage"],
+            [battery, voltage]
         );
 
-        if (!res.ok) {
-            throw new Error(`HTTP ${res.status}`);
+        const air = read(/air_util_tx:\s*([\d.]+)/);
+        const channel = read(/channel_utilization:\s*([\d.]+)/);
+        drawTelemetry(
+            "air_channel",
+            times,
+            [
+                makeLine(mv.t("air_util_tx", "Air Util Tx"), "rgba(138,255,108,1)", air),
+                makeLine(mv.t("channel_utilization", "Channel Utilization"), "rgba(255,102,204,1)", channel),
+            ],
+            ["%"],
+            ["Air Util Tx", "Channel Utilization"],
+            [air, channel]
+        );
+
+        const temperature = read(/temperature:\s*([\d.]+)/);
+        const humidity = read(/relative_humidity:\s*([\d.]+)/);
+        const pressure = read(/barometric_pressure:\s*([\d.]+)/);
+        drawTelemetry(
+            "environment",
+            times,
+            [
+                makeLine(mv.t("temperature", "Temperature (°C)"), "rgba(255,138,82,1)", temperature),
+                makeLine(mv.t("humidity", "Humidity (%)"), "rgba(138,255,108,1)", humidity),
+                makeLine(mv.t("pressure", "Pressure (hPa)"), "rgba(79,155,255,1)", pressure, 1),
+            ],
+            ["°C / %", "hPa"],
+            ["Temperature", "Humidity", "Pressure"],
+            [temperature, humidity, pressure]
+        );
+    }
+
+    // Without both limits a busy node gives hundreds of lines over weeks of history.
+    const NEIGHBOR_DAYS = 7;
+    const NEIGHBOR_LINES = 15;
+
+    async function loadNeighborChart() {
+        const since = (Date.now() - NEIGHBOR_DAYS * DAY) * 1000;
+        const packets = await fetchPackets({ portnum: 71, from_node_id: nodeId, since, limit: 500 });
+        packets.sort((a, b) => a.import_time_us - b.import_time_us);
+
+        const history = {}; // node_id -> Map of time -> SNR, oldest first
+        for (const { payload, import_time_us: time } of packets) {
+            if (!time) continue;
+            for (const [, block] of payload.matchAll(/neighbors\s*\{([^}]+)\}/g)) {
+                const id = block.match(/node_id:\s*(\d+)/)?.[1];
+                const snr = block.match(/snr:\s*(-?\d+(?:\.\d+)?)/)?.[1];
+                if (id && snr) (history[id] ??= new Map()).set(time, parseFloat(snr));
+            }
         }
 
-        const data = await res.json();
+        // The neighbors with the most data points.
+        const ranked = Object.entries(history).sort((a, b) => b[1].size - a[1].size);
+        if (!ranked.length) return hideChart("neighbors");
+        const lines = await Promise.all(
+            ranked.slice(0, NEIGHBOR_LINES).map(async ([id, snrs]) => {
+                const node = await fetchNeighbor(id);
+                const name = node?.short_name || node?.long_name;
+                return { id, snrs, name: name || `Node ${id}`, label: name || mv.nodeName("", id) };
+            })
+        );
 
-        const packets = data?.total_packets ?? 0;
-        const seen    = data?.total_seen ?? 0;
+        // ECharts identifies a line by its name, so neighbors that share one get their id added.
+        const used = new Set();
+        for (const line of lines) {
+            if (used.has(line.name)) line.name = line.label = `${line.name} (${line.id})`;
+            used.add(line.name);
+        }
 
-        document.getElementById("info-stats").textContent =
-            `24h · Packets sent: ${packets.toLocaleString()} · Times seen: ${seen.toLocaleString()} `;
-    } catch (err) {
-        console.error("Failed to load node stats:", err);
-        document.getElementById("info-stats").textContent = "—";
+        const capped = ranked.length > lines.length;
+        const subtext = (
+            capped
+                ? mv.t(
+                      "neighbors_chart_subtitle_capped",
+                      "Last {days} days — the {n} neighbors with the most data points, of {total}"
+                  )
+                : mv.t("neighbors_chart_subtitle", "Last {days} days — {n} neighbors")
+        )
+            .replace("{days}", NEIGHBOR_DAYS)
+            .replace("{n}", lines.length)
+            .replace("{total}", ranked.length);
+
+        const times = [...new Set(lines.flatMap(({ snrs }) => [...snrs.keys()]))].sort((a, b) => a - b);
+        drawChart(
+            "neighbors",
+            {
+                title: {
+                    subtext,
+                    left: "center",
+                    bottom: 0,
+                    subtextStyle: { color: "#888", fontSize: 11 },
+                },
+                grid: { bottom: 60 },
+                tooltip: {
+                    trigger: "axis",
+                    axisPointer: { type: "line" },
+                    formatter: points =>
+                        [
+                            escapeHtml(new Date(points[0].axisValue / 1000).toLocaleString()),
+                            ...points.map(
+                                ({ marker, seriesName, value }) =>
+                                    `${marker}${escapeHtml(seriesName)}: ${escapeHtml(value ?? "—")}`
+                            ),
+                        ].join("<br>"),
+                },
+                legend: { type: "scroll", data: lines.map(({ label }) => label), textStyle: light },
+                xAxis: {
+                    type: "category",
+                    data: times,
+                    axisLabel: {
+                        ...light,
+                        formatter: time =>
+                            new Date(time / 1000).toLocaleString([], {
+                                year: "2-digit",
+                                month: "2-digit",
+                                day: "2-digit",
+                                hour: "2-digit",
+                                minute: "2-digit",
+                            }),
+                    },
+                },
+                yAxis: { type: "value", name: "SNR", axisLabel: light },
+                series: lines.map(({ label, snrs }) => ({
+                    name: label,
+                    type: "line",
+                    smooth: true,
+                    connectNulls: true,
+                    showSymbol: false,
+                    data: times.map(time => snrs.get(time) ?? null),
+                })),
+                media: mv.dateLabels(times.length),
+            },
+            [
+                ["Neighbor Node ID", "Neighbor Name", "SNR (dB)"],
+                ...lines.map(({ id, name, snrs }) => [id, name, [...snrs.values()].at(-1)]),
+            ]
+        );
     }
-}
 
-    function reloadPackets() {
-    const sinceSel = document.getElementById("packet_since").value;
-    const portSel  = document.getElementById("packet_port").value;
-
-    const filters = {};
-
-    if (sinceSel) {
-        const sinceUs = Date.now() * 1000 - (parseInt(sinceSel, 10) * 1_000_000);
-        filters.since = sinceUs;
+    async function loadPacketsPerDay() {
+        const packets = await fetchPackets({
+            node_id: nodeId,
+            since: (Date.now() - 7 * DAY) * 1000,
+            limit: 2000,
+        });
+        const days = Array.from({ length: 7 }, (_, i) => {
+            const day = new Date();
+            day.setDate(day.getDate() - 6 + i);
+            return day;
+        });
+        const keys = days.map(day => day.toDateString());
+        const counts = {}; // port -> packets on each day
+        for (const { portnum, import_time_us: time } of packets) {
+            const day = keys.indexOf(new Date(time / 1000).toDateString());
+            if (day < 0) continue;
+            counts[portnum] ??= keys.map(() => 0);
+            counts[portnum][day]++;
+        }
+        if (!Object.keys(counts).length) return hideChart("packet_histogram");
+        drawChart(
+            "packet_histogram",
+            {
+                animation: false,
+                tooltip: { trigger: "axis" },
+                legend: { textStyle: light },
+                xAxis: {
+                    type: "category",
+                    data: days.map(day => day.toLocaleDateString([], { month: "short", day: "numeric" })),
+                    axisLabel: light,
+                },
+                yAxis: { type: "value", axisLabel: light },
+                // Object keys that are numbers come in ascending order.
+                series: Object.entries(counts).map(([port, data]) => ({
+                    name: window.PORT_LABEL_MAP[port] || `Unknown (${port})`,
+                    type: "bar",
+                    stack: "total",
+                    barMaxWidth: 42,
+                    itemStyle: { color: window.PORT_COLOR_MAP[port] || "#888" },
+                    data,
+                })),
+            },
+            [["Time"]] // this file has never held more than its header
+        );
     }
 
-    if (portSel) {
-        filters.portnum = portSel;
+    /* ---------- Packets ---------- */
+
+    let shownPackets = [];
+    let latestLoad = 0; // answers to an earlier Apply are dropped
+
+    async function loadPackets() {
+        const load = ++latestLoad;
+        const seconds = byId("packet-since").value;
+        const portnum = byId("packet-port").value;
+        const exportButton = byId("export-packets");
+        list.replaceChildren();
+        byId("packets-empty").hidden = true;
+        exportButton.disabled = true;
+
+        let packets;
+        try {
+            packets = await fetchPackets({
+                node_id: nodeId,
+                limit: 1000,
+                ...(seconds && { since: (Date.now() - seconds * 1000) * 1000 }),
+                ...(portnum && { portnum }),
+            });
+        } catch (error) {
+            console.error("Failed to load the packets:", error);
+        }
+        if (load !== latestLoad) return;
+        mv.loadError("packets", !packets);
+        if (!packets) return;
+        shownPackets = packets;
+        list.innerHTML = packets.map(packetRows).join("");
+        byId("packets-empty").hidden = packets.length > 0;
+        exportButton.disabled = false;
     }
 
-    loadPackets(filters);
-}
-
-    function exportPacketsCSV() {
-    if (!currentPacketRows.length) {
-        alert("No packets to export.");
-        return;
+    function packetRows(packet) {
+        const from = packet.long_name || names[packet.from_node_id];
+        const to = packet.to_long_name || names[packet.to_node_id];
+        const size = new TextEncoder().encode(packet.payload).length;
+        return `
+            <tr>
+                <td>${mv.timeHtml(packet.import_time_us)}</td>
+                <td>${mv.packetIdHtml(packet)}</td>
+                <td>${mv.nodeLinkHtml(packet.from_node_id, from)}</td>
+                <td>${mv.nodeLinkHtml(packet.to_node_id, to)}</td>
+                <td>${mv.portHtml(packet)}</td>
+                <td>${size.toLocaleString()} B</td>
+            </tr>
+            <tr class="payload-row">
+                <td colspan="6" class="payload-cell">${escapeHtml(packet.payload)}</td>
+            </tr>`;
     }
 
-    const rows = [
-        ["Time", "Packet ID", "From Node", "To Node", "Port", "Port Name", "Payload"]
-    ];
-
-    for (const pkt of currentPacketRows) {
-        const time = pkt.import_time_us
-            ? new Date(pkt.import_time_us / 1000).toISOString()
-            : "";
-
-        const portName = PORT_LABEL_MAP[pkt.portnum] || `Port ${pkt.portnum}`;
-        const displayPacketId = pkt.packet_id || (pkt.portnum === 73 ? "Not a Packet" : "");
-
-        // Keep each packet on one line; csvFromRows() does the quoting.
-        const payload = (pkt.payload || "").replace(/\r?\n/g, " ");
-
-        rows.push([
-            time,
-            displayPacketId,
-            pkt.from_node_id,
-            pkt.to_node_id,
-            pkt.portnum,
-            portName,
-            payload
+    function exportPackets(event) {
+        if (!shownPackets.length) {
+            mv.note(event.currentTarget, mv.t("no_packets_to_export", "No packets to export."));
+            return;
+        }
+        // Oldest first, and in English.
+        const rows = [...shownPackets].reverse().map(packet => [
+            packet.import_time_us ? new Date(packet.import_time_us / 1000).toISOString() : "",
+            packet.packet_id || (packet.portnum === 73 ? "Not a Packet" : ""),
+            packet.from_node_id,
+            packet.to_node_id,
+            packet.portnum,
+            window.PORT_LABEL_MAP[packet.portnum] || `Port ${packet.portnum}`,
+            packet.payload.replace(/\r?\n/g, " "),
+        ]);
+        saveCsv(`packets_${nodeId}_${Date.now()}.csv`, [
+            ["Time", "Packet ID", "From Node", "To Node", "Port", "Port Name", "Payload"],
+            ...rows,
         ]);
     }
 
-    const csv = csvFromRows(rows);
-    const blob = new Blob([csv], { type: "text/csv" });
+    /* ---------- Controls ---------- */
 
-     const link = document.createElement("a");
-    link.href = URL.createObjectURL(blob);
-    link.download = `packets_${fromNodeId}_${Date.now()}.csv`;
-    link.click();
-}
+    byId("reliability").href = `/reliability?node_id=${encodeURIComponent(nodeId)}`;
+    byId("coverage").addEventListener("click", toggleCoverage);
+    byId("apply").addEventListener("click", loadPackets);
+    byId("export-packets").addEventListener("click", exportPackets);
 
-/* ======================================================
-    QR CODE & IMPORT URL
-    ====================================================== */
+    const ports = Object.entries(window.PORT_LABEL_MAP);
+    for (const [port, name] of ports) byId("packet-port").add(new Option(`${name} (${port})`, port));
 
-let currentMeshtasticUrl = "";
-
-async function loadNodeQr() {
-    const actionsDiv = document.getElementById("nodeActions");
-
-    try {
-        const qrRes = await fetch(`/api/node/${fromNodeId}/qr`);
-        const qrData = await qrRes.json();
-        if (qrRes.ok) {
-            // No URL means no usable public key: none is known, or the node reported several.
-            currentMeshtasticUrl = qrData.meshtastic_url || "";
-            const canShare = Boolean(currentMeshtasticUrl);
-            const keyConflict = Boolean(qrData.public_key_conflict);
-            document.getElementById("copyUrlBtn").style.display = canShare ? "" : "none";
-            document.getElementById("showQrBtn").style.display = canShare ? "" : "none";
-            document.getElementById("qrUnavailable").style.display =
-                canShare || keyConflict ? "none" : "";
-            document.getElementById("qrKeyConflict").style.display = keyConflict ? "" : "none";
-            actionsDiv.style.display = "flex";
-        } else {
-            actionsDiv.style.display = "none";
-        }
-    } catch (err) {
-        console.error("Failed to load QR data:", err);
-        actionsDiv.style.display = "none";
-    }
-}
-
-function copyImportUrl() {
-    if (!currentMeshtasticUrl) return;
-
-    navigator.clipboard.writeText(currentMeshtasticUrl).then(() => {
-        const btn = document.getElementById("copyUrlBtn");
-        const originalText = btn.innerHTML;
-        btn.innerHTML = '<span>✅</span> <span data-translate-lang="copied">Copied!</span>';
-        btn.classList.add("copy-success");
-        setTimeout(() => {
-            btn.innerHTML = originalText;
-            btn.classList.remove("copy-success");
-        }, 2000);
-    }).catch(err => {
-        console.error("Failed to copy:", err);
-        alert("Failed to copy URL to clipboard");
-    });
-}
-
-function showQrCode() {
-    if (!currentMeshtasticUrl) return;
-
-    const node = currentNode;
-    document.getElementById("qrNodeName").textContent =
-        node && node.long_name ? node.long_name : `Node ${fromNodeId}`;
-    document.getElementById("qrUrl").textContent = currentMeshtasticUrl;
-
-    generateQrCode(currentMeshtasticUrl);
-
-    document.getElementById("qrModal").style.display = "flex";
-}
-
-function openReachReport() {
-    if (!fromNodeId) return;
-    window.location.href = `/reliability?node_id=${encodeURIComponent(fromNodeId)}`;
-}
-
-function closeQrModal() {
-    document.getElementById("qrModal").style.display = "none";
-}
-
-function copyQrUrl() {
-    navigator.clipboard.writeText(currentMeshtasticUrl).then(() => {
-        const btn = document.getElementById("copyQrBtn");
-        const originalHTML = btn.innerHTML;
-        btn.innerHTML = '<span>✅</span> <span data-translate-lang="copied">Copied!</span>';
-        btn.classList.add("copied");
-        setTimeout(() => {
-            btn.innerHTML = originalHTML;
-            btn.classList.remove("copied");
-        }, 2000);
-    }).catch(err => {
-        console.error("Failed to copy:", err);
-    });
-}
-
-function generateQrCode(text) {
-    const container = document.getElementById("qrCodeContainer");
-    if (!container) return;
-
-    container.innerHTML = "";
-
-    try {
-        new QRCode(container, {
-            text: text,
-            width: 200,
-            height: 200,
-            colorDark: "#000000",
-            colorLight: "#ffffff",
-            correctLevel: QRCode.CorrectLevel.M
+    const phone = matchMedia("(max-width: 768px)").matches; // as in the styles
+    for (const card of document.querySelectorAll(".chart")) {
+        const id = card.dataset.chart;
+        card.open = !phone;
+        // A chart drawn while closed has no size yet.
+        card.addEventListener("toggle", () => {
+            if (card.open) chartIn(card)?.resize();
         });
-    } catch (e) {
-        console.error("QR Code generation error:", e);
-        container.innerHTML = '<div style="padding:20px;color:#f87171;">Failed to generate QR code</div>';
+        // The buttons are part of the header, but do not open or close the chart.
+        card.querySelector(".mv-tools").addEventListener("click", event => event.preventDefault());
+        card.querySelector("[data-expand]").addEventListener("click", () => {
+            const chart = chartIn(card);
+            const title = card.querySelector("h2 [data-translate-lang]").textContent;
+            if (chart) mv.expandChart(chart, title);
+        });
+        card.querySelector("[data-export]").addEventListener("click", () =>
+            saveCsv(`${id}_${nodeId}.csv`, csvRows[id])
+        );
     }
-}
+    window.addEventListener("resize", () => {
+        for (const card of document.querySelectorAll(".chart[open]")) chartIn(card)?.resize();
+    });
 
-/* ======================================================
-    END QR CODE & IMPORT URL
-    ====================================================== */
+    /* ---------- Load ---------- */
 
+    mv.setTitle(nodeId); // until the name arrives, and without one
+    await mv.ready;
 
-
+    initMap();
+    loadCharts(["battery_voltage", "air_channel", "environment"], loadTelemetry);
+    loadCharts(["neighbors"], loadNeighborChart);
+    loadCharts(["packet_histogram"], loadPacketsPerDay);
+    loadPackets();
+    loadMap(await loadNode()); // its pop-ups show the details
+});
 </script>
 {% endblock %}

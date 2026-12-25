@@ -278,7 +278,34 @@
         (event.shiftKey ? controls.at(-1) : controls[0]).focus();
     }
 
-    /* ---------- Expanded charts, for pages that load ECharts ---------- */
+    /* ---------- Charts, for pages that load ECharts ---------- */
+
+    // The `media` of a chart with so many dates below it. A narrow chart cuts off slanted or centred
+    // dates at its edges. There it shows the first and the last one, which start and end at their mark
+    // unless there are so few that the edges are far away.
+    mv.dateLabels = function (count, rotate = 0) {
+        const axisLabel = options => ({ xAxis: { axisLabel: options } });
+        const aligned = count > 5;
+        return [
+            {
+                query: { maxWidth: 600 },
+                option: axisLabel({
+                    rotate: 0,
+                    interval: index => index === 0 || index === count - 1,
+                    alignMinLabel: aligned ? "left" : null,
+                    alignMaxLabel: aligned ? "right" : null,
+                }),
+            },
+            {
+                option: axisLabel({
+                    rotate,
+                    interval: "auto",
+                    alignMinLabel: null,
+                    alignMaxLabel: null,
+                }),
+            },
+        ];
+    };
 
     let expanded = null;
 
