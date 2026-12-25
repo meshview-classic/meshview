@@ -1,28 +1,42 @@
 {% extends "base.html" %}
 
+{% block page_key %}map{% endblock %}
+{% block page_icon %}🗺️{% endblock %}
+{% block page_class %}map-page{% endblock %}
+{% block lang_section %}map{% endblock %}
+
+{% block page_tools %}
+<button type="button" class="btn btn-sm btn-success" onclick="shareCurrentView(this)" data-translate-lang="share_view">Share This View</button>
+<button type="button" class="btn btn-sm btn-danger" onclick="resetFiltersToDefaults()" data-translate-lang="reset_filters">Reset Filters To Defaults</button>
+{% endblock %}
+
+{% block head %}
+<script src="/static/portmaps.js"></script>
+{% endblock %}
+
 {% block css %}
 <style>
-<link rel="stylesheet" href="/static/vendor/leaflet-1.9.4/dist/leaflet.css"
-      integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
-      crossorigin=""/>
-<style>
-    .legend { background:white;padding:8px;line-height:1.5;border-radius:5px;box-shadow:0 0 10px rgba(0,0,0,0.3);font-size:14px;color:black; }
-    .legend i { width:12px;height:12px;display:inline-block;margin-right:6px;border-radius:50%; }
+    /* The map is as wide as the window, so only the title keeps off the edges. */
+    .map-page .mv-title { padding: 0 12px; }
 
-    #filter-container { text-align:center;margin-top:10px; }
-    .filter-checkbox { margin:0 10px; }
-
-    #share-button,
-    #reset-filters-button {
-        padding:5px 15px;border:none;border-radius:4px;font-size:14px;cursor:pointer;color:white;
+    /* In the map's bottom left corner, above the scale. Clicks go through to the map. */
+    #map-legend {
+        pointer-events: none;
+        padding: 8px;
+        line-height: 1.4;
+        border-radius: 5px;
+        box-shadow: 0 0 10px rgba(0,0,0,0.3);
+        background: #fff;
+        color: #000;
+        font-size: 14px;
     }
-    #share-button { margin-left:20px; background-color:#4CAF50; }
-    #share-button:hover { background-color:#45a049; }
-    #share-button:active { background-color:#3d8b40; }
+    #map-legend div { display: flex; align-items: center; gap: 6px; }
+    #map-legend div + div { margin-top: 6px; }
+    #map-legend i { flex: none; width: 15px; height: 3px; }
 
-    #reset-filters-button { margin-left:10px; background-color:#f44336; }
-    #reset-filters-button:hover { background-color:#da190b; }
-    #reset-filters-button:active { background-color:#c41e0d; }
+    #filter-container { justify-content: center; column-gap: 20px; margin: 8px 12px 0; }
+    .map-filter { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+    .map-filter .form-check-input { margin: 0; }
 
     .blinking-tooltip {
         background: white;
@@ -74,7 +88,7 @@
     #map-wrapper {
         position: relative;
         width: 100%;
-        height: calc(100vh - 270px);
+        height: 50vh; /* until fitMapHeight() knows the space left */
     }
     #map {
         width: 100%;
@@ -117,7 +131,12 @@
     #unmapped-list li:last-child { border-bottom: none; }
     .unmapped-node { font-weight: 400; color: #000; }
     .unmapped-empty { color: #666; font-style: italic; }
-</style>
+
+    /* Narrow enough to leave room for the legend beside it. */
+    @media (max-width: 768px) {
+        #unmapped-packets { width: 180px; }
+        #map-legend { max-width: calc(100vw - 215px); font-size: 12px; }
+    }
 </style>
 {% endblock %}
 
@@ -127,52 +146,35 @@
     <div id="map"></div>
 
     <div id="unmapped-packets">
-        <h3 data-translate-lang="unmapped_packets_title">Unmapped Packets</h3>  
+        <h3 data-translate-lang="unmapped_packets_title">Unmapped Packets</h3>
         <ul id="unmapped-list">
-            <li class="unmapped-empty" data-translate-lang="unmapped_packets_empty">
-                No recent unmapped packets.
-            </li>
+            <li class="unmapped-empty" data-translate-lang="unmapped_packets_empty">No recent unmapped packets.</li>
         </ul>
     </div>
-</div>
 
-<div id="map-legend"
-     class="legend"
-     style="position:absolute;
-            bottom:30px;
-            right:15px;
-            z-index:500;
-            pointer-events:none;">
-    <div>
-        <i style="background:orange; width:15px; height:3px; border-radius:0;"></i>
-        <span data-translate-lang="legend_traceroute">Traceroute Path (arrowed)</span>
-    </div>
-
-    <div style="margin-top:6px;">
-        <i style="background:gray; width:15px; height:3px; border-radius:0;"></i>
-        <span data-translate-lang="legend_neighbor">Neighbor Link</span>
+    <!-- Becomes a map control, see startMap(). -->
+    <div id="map-legend">
+        <div>
+            <i style="background:orange;"></i>
+            <span data-translate-lang="legend_traceroute">Traceroute (with arrows)</span>
+        </div>
+        <div>
+            <i style="background:#049acd;"></i>
+            <span data-translate-lang="legend_neighbor">Neighbor</span>
+        </div>
     </div>
 </div>
 
-<div id="filter-container">
-    <input type="checkbox" class="filter-checkbox" id="filter-routers-only">
-    <span data-translate-lang="show_routers_only">Show Routers Only</span>
-    <input type="checkbox" class="filter-checkbox" id="filter-mqtt-only">
-    <span data-translate-lang="show_mqtt_only">Show MQTT Gateways Only</span>
+<div id="filter-container" class="mv-tools">
+    <label class="map-filter">
+        <input type="checkbox" class="form-check-input" id="filter-routers-only">
+        <span data-translate-lang="show_routers_only">Show Routers Only</span>
+    </label>
+    <label class="map-filter">
+        <input type="checkbox" class="form-check-input" id="filter-mqtt-only">
+        <span data-translate-lang="show_mqtt_only">Show MQTT Gateways Only</span>
+    </label>
 </div>
-
-<div style="text-align:center;margin-top:5px;">
-    <button id="share-button" onclick="shareCurrentView()" data-translate-lang="share_view">
-        🔗 Share This View
-    </button>
-    <button id="reset-filters-button" onclick="resetFiltersToDefaults()" data-translate-lang="reset_filters">
-        ↺ Reset Filters To Defaults
-    </button>
-</div>
-
-<script src="/static/vendor/leaflet-1.9.4/dist/leaflet.js"
-        integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
-        crossorigin=""></script>
 
 <script src="/static/vendor/leaflet-polylinedecorator-1.6.0/dist/leaflet.polylineDecorator.js"
         integrity="sha384-FhPn/2P/fJGhQLeNWDn9B/2Gml2bPOrKJwFqJXgR3xOPYxWg5mYQ5XZdhUSugZT0"
@@ -180,45 +182,7 @@
 <script src="/static/vendor/leaflet.heat-0.2.0/dist/leaflet-heat.js"
         integrity="sha384-mFKkGiGvT5vo1fEyGCD3hshDdKmW3wzXW/x+fWriYJArD0R3gawT6lMvLboM22c0"
         crossorigin="anonymous"></script>
-<script src="/static/portmaps.js"></script>
-
 <script>
-/* ======================================================
-   MAP PAGE TRANSLATION SYSTEM
-   ====================================================== */
-
-let mapTranslations = {};
-
-async function loadTranslationsMap() {
-    try {
-        const cfg = await window._siteConfigPromise;
-        const lang = cfg?.site?.language || "en";
-        const res  = await fetch(`/api/lang?lang=${lang}&section=map`);
-        mapTranslations = await res.json();
-        applyTranslationsMap();
-    } catch (err) {
-        console.error("Map translation load failed:", err);
-    }
-}
-
-function applyTranslationsMap(root = document) {
-    root.querySelectorAll("[data-translate-lang]").forEach(el => {
-        const key = el.dataset.translateLang;
-        const val = mapTranslations[key];
-        if (!val) return;
-
-        if (el.tagName === "INPUT" && el.placeholder !== undefined) {
-            el.placeholder = val;
-        } else {
-            el.textContent = val;
-        }
-    });
-}
-
-/* ======================================================
-   EXISTING MAP LOGIC
-   ====================================================== */
-
 var map = L.map('map');
 var baseLayers = {
     "OpenStreetMap": L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -251,15 +215,9 @@ var trafficHeatLayer = L.heatLayer([], {
         1.0: "#4d0000"
     }
 });
-var overlayLayers = {
-    "Nodes": nodeLayer,
-    "Packets Reach": packetSeenLayer,
-    "Traffic HeatMap": trafficHeatLayer
-};
-L.control.layers(baseLayers, overlayLayers, { collapsed: false }).addTo(map);
-
 // Data structures
-var nodes = [], markers = {}, markerById = {}, nodeMap = new Map();
+var nodes = [], markerById = {}, nodeMap = new Map();
+var nodesLoaded = false, nodesLoading = false;
 var selectedNodeId = null;
 var activeBlinks = new Map(), lastImportTime = null;
 var activePacketSeenHighlights = [];
@@ -285,18 +243,9 @@ const channelColorOverrides = new Map();
 
 const colorMap = new Map();
 const channelSet = new Set();
-
-map.on("popupopen", function (e) {
-    const popupEl = e.popup.getElement();
-    if (popupEl) applyTranslationsMap(popupEl);
-});
-
-function timeAgoFromUs(us){
-    const diff = Date.now() - (us / 1000);
-    const s = Math.floor(diff/1000), m = Math.floor(s/60),
-          h = Math.floor(m/60),       d = Math.floor(h/24);
-    return d>0?d+"d":h>0?h+"h":m>0?m+"m":s+"s";
-}
+const channelBoxes = new Map(); // channel name -> its checkbox
+const routerOnlyBox = document.getElementById("filter-routers-only");
+const mqttOnlyBox = document.getElementById("filter-mqtt-only");
 
 function normalizeChannelName(str){
     return String(str || "Unknown").toLowerCase().replace(/[\s_-]+/g, "");
@@ -312,46 +261,22 @@ function hashToColor(str){
     return c;
 }
 
-function labelFor(key, fallback){
-    return mapTranslations[key] || fallback;
-}
-
 function buildNodePopup(node){
-    const labels = {
-        channel: labelFor("channel_label", "Channel"),
-        nodeId: labelFor("node_id", "Node ID"),
-        model: labelFor("model_label", "Model"),
-        role: labelFor("role_label", "Role"),
-        mqtt: labelFor("mqtt_gateway", "MQTT Gateway"),
-        lastSeen: labelFor("last_seen", "Last Seen"),
-        firmware: labelFor("firmware", "Firmware"),
-        yes: mapTranslations.yes || "Yes",
-        no: mapTranslations.no || "No"
-    };
-    const displayName = node.long_name || node.short_name || `Node ${node.node_id}`;
+    const displayName = node.long_name || node.short_name || mv.nodeName("", node.node_id);
     const shortName = node.short_name ? ` (${escapeHtml(node.short_name)})` : "";
+    const line = (label, value) => `<b>${escapeHtml(label)}</b> ${escapeHtml(value || "—")}<br>`;
 
-    return `
+    // Leaflet's pop-ups are white.
+    return `<div data-bs-theme="light">
         <b><a href="/node/${node.node_id}">${escapeHtml(displayName)}</a>${shortName}</b><br>
-
-        <b>${labels.nodeId}</b> ${node.node_id}<br>
-        <b>${labels.channel}</b> ${escapeHtml(node.channel || "N/A")}<br>
-        <b>${labels.model}</b> ${escapeHtml(node.hw_model || "N/A")}<br>
-        <b>${labels.role}</b> ${escapeHtml(node.role || "N/A")}<br>
-        <b>${labels.mqtt}</b> ${node.is_mqtt_gateway ? labels.yes : labels.no}<br>
-
-        ${
-            node.last_seen_us
-                ? `<b>${labels.lastSeen}</b> ${timeAgoFromUs(node.last_seen_us)}<br>`
-                : ""
-        }
-
-        ${
-            node.firmware
-                ? `<b>${labels.firmware}</b> ${escapeHtml(node.firmware)}<br>`
-                : ""
-        }
-    `;
+        ${line(mv.t("node_id", "Node ID:"), node.node_id)}
+        ${line(mv.t("channel_label", "Channel:"), node.channel)}
+        ${line(mv.t("model_label", "Model:"), node.hw_model)}
+        ${line(mv.t("role_label", "Role:"), node.role)}
+        ${line(mv.t("mqtt_gateway", "MQTT Gateway:"), node.is_mqtt_gateway ? mv.t("yes", "Yes") : mv.t("no", "No"))}
+        ${line(mv.t("last_seen", "Last seen:"), mv.timeAgo(node.last_seen_us))}
+        ${line(mv.t("firmware", "Firmware:"), node.firmware)}
+    </div>`;
 }
 
 function hashToUnit(str){
@@ -386,15 +311,11 @@ function getNodeLatLng(n){
 }
 
 /* ======================================================
-   PACKET FETCHING (unchanged)
+   PACKET FETCHING
    ====================================================== */
 
 function fetchLatestPacket(){
-    fetch(`/api/packets?limit=1`)
-      .then(r=>{
-          if(!r.ok) throw new Error(`HTTP ${r.status}`);
-          return r.json();
-      })
+    mv.fetchJson(`/api/packets?limit=1`)
       .then(data=>{
           lastImportTime=data.packets?.[0]?.import_time_us||0;
       })
@@ -403,6 +324,8 @@ function fetchLatestPacket(){
 
 function fetchNewPackets(){
     if(mapInterval <= 0) return;
+    // The nodes are still missing: ask again.
+    loadNodes();
     // The first request failed or is still running: ask again.
     if(lastImportTime===null) return fetchLatestPacket();
 
@@ -410,14 +333,15 @@ function fetchNewPackets(){
     url.searchParams.set("since", lastImportTime);
     url.searchParams.set("limit", 50);
 
-    fetch(url)
-      .then(r=>r.json())
+    mv.fetchJson(url)
       .then(data=>{
           if(!data.packets || data.packets.length===0) return;
           let latest = lastImportTime;
 
           data.packets.forEach(pkt=>{
               if(pkt.import_time_us > latest) latest = pkt.import_time_us;
+              // Without the nodes, every packet would look unmapped.
+              if(!nodesLoaded) return;
 
               const marker = markerById[pkt.from_node_id];
               const nodeData = nodeMap.get(pkt.from_node_id);
@@ -437,7 +361,7 @@ function fetchNewPackets(){
 let packetInterval=null;
 
 function startPacketFetcher(){
-    if(mapInterval<=0) return;
+    if(mapInterval<=0 || document.hidden) return;
     if(!packetInterval){
         fetchLatestPacket();
         packetInterval=setInterval(fetchNewPackets,mapInterval*1000);
@@ -465,68 +389,76 @@ map.on("overlayremove", e => {
     if(e.layer === packetSeenLayer) clearPacketSeenHighlights();
 });
 
-async function waitForConfig() {
-    while (typeof window._siteConfigPromise === "undefined") {
-        await new Promise(r => setTimeout(r, 100));
-    }
-    try {
-        const cfg = await window._siteConfigPromise;
-        for(const [channel, color] of Object.entries(cfg.site?.map_channel_colors || {})){
-            channelColorOverrides.set(normalizeChannelName(channel), color);
-        }
-        return cfg.site || {};
-    } catch (err) {
-        console.error("Error loading site config:", err);
-        return {};
+function fitMapHeight(){
+    const wrapper = document.getElementById("map-wrapper");
+    const screen = document.documentElement.clientHeight;
+    const top = wrapper.getBoundingClientRect().top + window.scrollY;
+    // Room below the map for one row of filters and the space around it.
+    const row = document.querySelector("#filter-container label").offsetHeight + 16;
+    const height = `${Math.round(Math.max(screen / 2, screen - top - row))}px`;
+    if(wrapper.style.height === height) return;
+    wrapper.style.height = height;
+    map.invalidateSize();
+}
+
+function setStartView(site){
+    const params = new URLSearchParams(window.location.search);
+    const lat  = parseFloat(params.get('lat'));
+    const lng  = parseFloat(params.get('lng'));
+    const zoom = parseInt(params.get('zoom'), 10);
+    const tl = [parseFloat(site.map_top_left_lat), parseFloat(site.map_top_left_lon)];
+    const br = [parseFloat(site.map_bottom_right_lat), parseFloat(site.map_bottom_right_lon)];
+
+    if (!isNaN(lat) && !isNaN(lng) && !isNaN(zoom)) {
+        map.setView([lat, lng], zoom);
+    } else if (tl.every(isFinite) && br.every(isFinite)) {
+        map.fitBounds([tl, br]);
+    } else {
+        map.setView([0, 0], 2); // no config: show the world rather than nothing
     }
 }
 
-async function initMapPolling() {
-    try {
-        const site = await waitForConfig();
-        mapInterval = parseInt(site.map_interval, 10) || 0;
-
-        const params = new URLSearchParams(window.location.search);
-        const lat  = parseFloat(params.get('lat'));
-        const lng  = parseFloat(params.get('lng'));
-        const zoom = parseInt(params.get('zoom'), 10);
-
-        if (!isNaN(lat) && !isNaN(lng) && !isNaN(zoom)) {
-            map.setView([lat, lng], zoom);
-            window.configBoundsApplied = true;
-            setTimeout(() => map.invalidateSize(), 100);
-        }
-        else {
-            const tl = [parseFloat(site.map_top_left_lat), parseFloat(site.map_top_left_lon)];
-            const br = [parseFloat(site.map_bottom_right_lat), parseFloat(site.map_bottom_right_lon)];
-
-            if (tl.every(isFinite) && br.every(isFinite)) {
-                map.fitBounds([tl, br]);
-                window.configBoundsApplied = true;
-                setTimeout(() => map.invalidateSize(), 100);
-            }
-        }
-
-        if (mapInterval > 0) startPacketFetcher();
-
-    } catch (err) {
-        console.error("Failed to load /api/config:", err);
+// What waits for the config and the texts.
+async function startMap(){
+    await mv.ready;
+    const site = mv.config.site;
+    for(const [channel, color] of Object.entries(site.map_channel_colors || {})){
+        channelColorOverrides.set(normalizeChannelName(channel), color);
     }
-}
 
-initMapPolling();
+    L.control.layers(baseLayers, {
+        [mv.t("layer_nodes", "Nodes")]: nodeLayer,
+        [mv.t("layer_reach", "Packets Reach")]: packetSeenLayer,
+        [mv.t("layer_heat", "Traffic HeatMap")]: trafficHeatLayer
+    }, { collapsed: false }).addTo(map);
+    // Added after the scale, so it sits above it.
+    const legend = L.control({ position: "bottomleft" });
+    legend.onAdd = () => document.getElementById("map-legend");
+    legend.addTo(map);
+
+    fitMapHeight();
+    setStartView(site);
+    // The header, the title row and the error line move the map's top.
+    new ResizeObserver(() => requestAnimationFrame(fitMapHeight)).observe(document.body);
+    window.addEventListener("resize", fitMapHeight);
+
+    mapInterval = parseInt(site.map_interval, 10) || 0;
+    startPacketFetcher();
+}
 
 /* ======================================================
    LOAD NODES
    ====================================================== */
 
-fetch('/api/nodes?days_active=3')
-    .then(r=>r.json())
-    .then(async data=>{
-        await waitForConfig();
-        if(!data.nodes) return;
+// The page's main content. While it fails, every poll asks again.
+async function loadNodes(){
+    if(nodesLoaded || nodesLoading) return;
+    nodesLoading = true;
 
-        nodes = data.nodes.map(n=>({
+    let loaded;
+    try {
+        const data = await mv.fetchJson('/api/nodes?days_active=3');
+        loaded = data.nodes.map(n=>({
             key: n.node_id ?? n.id,
             id: n.id,
             node_id: n.node_id,
@@ -542,19 +474,35 @@ fetch('/api/nodes?days_active=3')
             is_mqtt_gateway: n.is_mqtt_gateway === true,
             isRouter: (n.role||"").toLowerCase().includes("router")
         }));
+    } catch(err) {
+        console.error("Failed to load the nodes:", err);
+        mv.loadError("nodes", true);
+        nodesLoading = false;
+        return;
+    }
+    await mapStarted;
+    showNodes(loaded); // from here on nodesLoaded stops any further request
+    mv.loadError("nodes", false);
+}
 
-        nodes.forEach(n=>{
-            nodeMap.set(n.key, n);
-            if(n.channel) channelSet.add(n.channel);
-        });
+function showNodes(loaded){
+    nodes = loaded;
+    nodesLoaded = true;
+    nodes.forEach(n=>{
+        nodeMap.set(n.key, n);
+        if(n.channel) channelSet.add(n.channel);
+    });
 
-        renderNodesOnMap();
-        createChannelFilters();
-        if(map.hasLayer(trafficHeatLayer)){
-            loadTrafficHeat();
-        }
-    })
-    .catch(console.error);
+    renderNodesOnMap();
+    createChannelFilters();
+    if(map.hasLayer(trafficHeatLayer)){
+        loadTrafficHeat();
+    }
+}
+
+restoreSwitches();
+const mapStarted = startMap();
+loadNodes();
 
 /* ======================================================
    RENDER NODES
@@ -578,7 +526,8 @@ function renderNodesOnMap(){
         marker.nodeId = node.key;
         marker.originalColor = color;
         markerById[node.key] = marker;
-        marker.bindPopup(buildNodePopup(node), {
+        // Built when opened, so "8 min ago" is current.
+        marker.bindPopup(() => buildNodePopup(node), {
             autoPan: true,
             closeButton: true
         });
@@ -587,13 +536,10 @@ function renderNodesOnMap(){
             if(e.originalEvent){
                 L.DomEvent.stopPropagation(e.originalEvent);
             }
-            marker.setPopupContent(buildNodePopup(node));
             marker.openPopup();
             onNodeClick(node);
         });
     });
-
-    setTimeout(() => applyTranslationsMap(), 50);
 }
 
 /* ======================================================
@@ -690,8 +636,7 @@ function renderUnmappedPackets(){
     if(unmappedPackets.length === 0){
         const empty = document.createElement("li");
         empty.className = "unmapped-empty";
-        empty.dataset.translateLang = "unmapped_packets_empty";
-        empty.textContent = "No recent unmapped packets.";
+        empty.textContent = mv.t("unmapped_packets_empty", "No recent unmapped packets.");
         list.appendChild(empty);
         return;
     }
@@ -702,7 +647,7 @@ function renderUnmappedPackets(){
         const node = document.createElement("span");
         node.className = "unmapped-node";
         const type = portMap[p.portnum] || `Port ${p.portnum ?? "?"}`;
-        const name = p.long_name || `Node ${p.from_node_id ?? "?"}`;
+        const name = mv.nodeName(p.long_name, p.from_node_id ?? "?");
         node.textContent = `${name} (${type})`;
 
         li.appendChild(node);
@@ -719,8 +664,7 @@ async function onNodeClick(node){
     edgeLayer.clearLayers();
 
     try {
-        const res = await fetch(`/api/edges?node_id=${node.key}`);
-        const data = await res.json();
+        const data = await mv.fetchJson(`/api/edges?node_id=${node.key}`);
         const edges = data.edges || [];
 
         edges.forEach(edge=>{
@@ -729,7 +673,7 @@ async function onNodeClick(node){
 
             if(!f || !t || isInvalidCoord(f) || isInvalidCoord(t)) return;
 
-            const color = edge.type === "neighbor" ? "gray" : "orange";
+            const color = edge.type === "neighbor" ? "#049acd" : "orange";
             const fLatLng = getNodeLatLng(f);
             const tLatLng = getNodeLatLng(t);
             const line  = L.polyline([[fLatLng.lat, fLatLng.lng], [tLatLng.lat, tLatLng.lng]], {
@@ -770,15 +714,6 @@ map.on('click', e=>{
 /* ======================================================
    BLINKING
    ====================================================== */
-
-function escapeHtml(value){
-    return String(value)
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;")
-        .replace(/'/g, "&#39;");
-}
 
 function isTextPort(portnum){
     return portnum === 1 || portnum === 7;
@@ -909,7 +844,7 @@ function blinkNode(marker,longName,portnum,payload){
     const blinkDurationMs = map.hasLayer(packetSeenLayer) ? 15000 : tooltipDurationMs;
     const fastBlinkStartMs = blinkDurationMs - 3000;
     const blinkColor = "yellow";
-    const safeName = escapeHtml(longName);
+    const safeName = escapeHtml(mv.nodeName(longName, marker.nodeId));
     const portLabel = portMap[portnum] || `Port ${portnum ?? "?"}`;
     const payloadText = (payload || "").trim();
     const showPayload = isTextPort(portnum) && payloadText && payloadText !== "Did not decode";
@@ -968,49 +903,59 @@ function blinkNode(marker,longName,portnum,payload){
    CHANNEL FILTERS
    ====================================================== */
 
+function savedFilters(){
+    try {
+        return JSON.parse(localStorage.getItem("mapFilters")) || {};
+    } catch {
+        return {};
+    }
+}
+
+function onFilterChange(){
+    saveFiltersToLocalStorage();
+    updateNodeVisibility();
+}
+
+// The two switches work before the nodes arrive; the channels come with them.
+function restoreSwitches(){
+    const saved = savedFilters();
+    routerOnlyBox.checked = saved.routersOnly || false;
+    mqttOnlyBox.checked = saved.mqttOnly || false;
+    routerOnlyBox.addEventListener("change", onFilterChange);
+    mqttOnlyBox.addEventListener("change", onFilterChange);
+}
+
 function createChannelFilters(){
     const filterContainer = document.getElementById("filter-container");
-    const saved = JSON.parse(localStorage.getItem("mapFilters") || "{}");
+    const saved = savedFilters();
 
     [...channelSet].sort((a, b) => a.localeCompare(b)).forEach(channel=>{
         const cb=document.createElement("input");
         cb.type="checkbox";
-        cb.className="filter-checkbox";
-        cb.id=`filter-channel-${channel}`;
+        cb.className="form-check-input";
         cb.checked = saved[channel] !== false;
+        cb.addEventListener("change", onFilterChange);
+        channelBoxes.set(channel, cb);
 
-        cb.addEventListener("change", saveFiltersToLocalStorage);
-        cb.addEventListener("change", updateNodeVisibility);
-
-        filterContainer.appendChild(cb);
+        const name=document.createElement("span");
+        name.textContent=channel;
+        name.style.color = hashToColor(channel);
 
         const label=document.createElement("label");
-        label.htmlFor=cb.id;
-        label.innerText=channel;
-        label.style.color = hashToColor(channel);
+        label.className="map-filter";
+        label.append(cb, name);
         filterContainer.appendChild(label);
     });
-
-    const routerOnly=document.getElementById("filter-routers-only");
-    const mqttOnly=document.getElementById("filter-mqtt-only");
-    routerOnly.checked = saved["routersOnly"] || false;
-    mqttOnly.checked = saved["mqttOnly"] || false;
-
-    routerOnly.addEventListener("change", saveFiltersToLocalStorage);
-    routerOnly.addEventListener("change", updateNodeVisibility);
-    mqttOnly.addEventListener("change", saveFiltersToLocalStorage);
-    mqttOnly.addEventListener("change", updateNodeVisibility);
 
     updateNodeVisibility();
 }
 
 function saveFiltersToLocalStorage(){
-    const state = {};
-    channelSet.forEach(ch=>{
-        state[ch] = document.getElementById(`filter-channel-${ch}`).checked;
-    });
-    state["routersOnly"] = document.getElementById("filter-routers-only").checked;
-    state["mqttOnly"] = document.getElementById("filter-mqtt-only").checked;
+    // Without the channels on the page, keep what is remembered about them.
+    const state = nodesLoaded ? {} : savedFilters();
+    channelBoxes.forEach((cb, channel) => state[channel] = cb.checked);
+    state["routersOnly"] = routerOnlyBox.checked;
+    state["mqttOnly"] = mqttOnlyBox.checked;
 
     localStorage.setItem("mapFilters", JSON.stringify(state));
 }
@@ -1018,11 +963,8 @@ function saveFiltersToLocalStorage(){
 function updateNodeVisibility(){
     if(!map.hasLayer(nodeLayer)) return;
 
-    const routerOnly = document.getElementById("filter-routers-only").checked;
-    const mqttOnly = document.getElementById("filter-mqtt-only").checked;
-    const activeChannels = [...channelSet].filter(ch =>
-        document.getElementById(`filter-channel-${ch}`).checked
-    );
+    const routerOnly = routerOnlyBox.checked;
+    const mqttOnly = mqttOnlyBox.checked;
 
     nodes.forEach(n=>{
         const marker = markerById[n.key];
@@ -1030,7 +972,7 @@ function updateNodeVisibility(){
             const visible =
                 (!routerOnly || n.isRouter) &&
                 (!mqttOnly || n.is_mqtt_gateway) &&
-                activeChannels.includes(n.channel);
+                channelBoxes.get(n.channel)?.checked;
 
             if(visible){
                 nodeLayer.addLayer(marker);
@@ -1046,40 +988,21 @@ function updateNodeVisibility(){
    SHARE / RESET
    ====================================================== */
 
-function shareCurrentView() {
+function shareCurrentView(button) {
     const c = map.getCenter();
-    const url = `${window.location.origin}/map?lat=${c.lat.toFixed(6)}&lng=${c.lng.toFixed(6)}&zoom=${map.getZoom()}`;
-
-    navigator.clipboard.writeText(url).then(()=>{
-        const btn = document.getElementById('share-button');
-        const old = btn.textContent;
-        btn.textContent = '✓ ' + (mapTranslations.link_copied || 'Link Copied!');
-        btn.style.backgroundColor = '#2196F3';
-
-        setTimeout(()=>{
-            btn.textContent = old;
-            btn.style.backgroundColor = '#4CAF50';
-        }, 2000);
-    });
+    mv.copyText(
+        `${window.location.origin}/map?lat=${c.lat.toFixed(6)}&lng=${c.lng.toFixed(6)}&zoom=${map.getZoom()}`,
+        button
+    );
 }
 
 function resetFiltersToDefaults(){
-    document.getElementById("filter-routers-only").checked = false;
-    document.getElementById("filter-mqtt-only").checked = false;
-    channelSet.forEach(ch => {
-        document.getElementById(`filter-channel-${ch}`).checked = true;
-    });
-    saveFiltersToLocalStorage();
-    updateNodeVisibility();
+    localStorage.removeItem("mapFilters");
+    routerOnlyBox.checked = false;
+    mqttOnlyBox.checked = false;
+    channelBoxes.forEach(cb => cb.checked = true);
+    onFilterChange();
 }
-
-/* ======================================================
-   TRANSLATION LOAD
-   ====================================================== */
-
-document.addEventListener("DOMContentLoaded", () => {
-    loadTranslationsMap();
-});
 </script>
 
 {% endblock %}

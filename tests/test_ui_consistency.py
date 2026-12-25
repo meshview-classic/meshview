@@ -17,6 +17,7 @@ LANGUAGES = {
 CONVERTED = [
     "chat.html",
     "firehose.html",
+    "map.html",
     "net.html",
     "node.html",
     "nodelist.html",

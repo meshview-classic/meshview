@@ -128,9 +128,12 @@
     "firmware": "Firmware:",
     "yes": "Sí",
     "no": "No",
-    "link_copied": "¡Enlace copiado!",
     "legend_traceroute": "Ruta de traceroute (flechas de dirección)",
-    "legend_neighbor": "Vínculo de vecinos"
+    "legend_neighbor": "Vínculo de vecinos",
+    "node_id": "ID de Nodo:",
+    "layer_nodes": "Nodos",
+    "layer_reach": "Alcance de paquetes",
+    "layer_heat": "Mapa de calor del tráfico"
   },
 
   "stats": {
