@@ -137,7 +137,6 @@
 
     "stats":
     {
-      "mesh_stats_summary": "Mesh Statistics - Summary (all available in Database)",
       "total_nodes": "Total Nodes",
       "total_gateways": "Total Gateways",
       "total_packets": "Total Packets",
@@ -159,10 +158,22 @@
       "expand_chart": "Expand Chart",
       "export_csv": "Export CSV",
       "all_channels": "All Channels",
-      "node_id": "Node ID"
+      "node_id": "Node ID",
+      "all_in_database": "All available in database",
+      "range_7_days": "7 days",
+      "range_14_days": "14 days",
+      "range_1_month": "1 month",
+      "range_6_months": "6 months",
+      "range_1_year": "1 year",
+      "range_all": "All",
+      "total": "Total",
+      "series_packets": "Packets",
+      "series_nodes": "Nodes",
+      "series_gateways": "Gateways",
+      "other": "Other",
+      "unknown": "Unknown"
     },
       "top": {
-      "top_traffic_nodes": "Top Nodes Traffic",
       "channel": "Channel",
       "search": "Search",
       "search_placeholder": "Search nodes...",
@@ -171,9 +182,12 @@
       "packets_sent": "Sent (24h)",
       "times_seen": "Seen (24h)",
       "avg_gateways": "Avg Gateways",
-      "showing_nodes": "Showing",
       "all_channels": "All Channels",
-      "nodes_suffix": "nodes"
+      "showing_count": "Showing {count} nodes",
+      "prev": "Prev",
+      "next": "Next",
+      "page_of": "Page {page} / {pages}",
+      "no_nodes_found": "No nodes found"
     },
 
     "nodegraph":

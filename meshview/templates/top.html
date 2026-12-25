@@ -1,88 +1,30 @@
 {% extends "base.html" %}
 
+{% block page_key %}top{% endblock %}
+{% block page_icon %}📊{% endblock %}
+{% block lang_section %}top{% endblock %}
+
 {% block css %}
 <style>
-    body { background-color: #121212; color: #ddd; }
-    h1 { text-align: center; margin-top: 20px; color: #fff; }
-
-    .top-container {
-        max-width: 1100px;
-        margin: 25px auto;
-        padding: 0 15px;
-    }
-
-    .filter-bar {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 20px;
-        margin-bottom: 15px;
-    }
-
-    .filter-bar select {
-        background-color: #1f2327;
-        border: 1px solid #444;
-        color: #ddd;
-    }
-
-    table {
-        width: 100%;
-        border-collapse: collapse;
-        margin-top: 10px;
-    }
-
-    table th, table td {
-        padding: 12px;
-        border: 1px solid #444;
-        text-align: left;
-        color: #ddd;
-    }
-
-    table th { background-color: #333; }
-
-    table tbody tr:nth-child(odd)  { background-color: #272b2f; }
-    table tbody tr:nth-child(even) { background-color: #212529; }
-    table tbody tr:hover { background-color: #555; cursor: pointer; }
-
-    .node-link {
-        color: #9fd4ff;
-        text-decoration: none;
-    }
-    .node-link:hover { text-decoration: underline; }
-
+    #top-rows tr { cursor: pointer; }
     .good-x { color: #81ff81; font-weight: bold; }
     .ok-x   { color: #e8e86d; font-weight: bold; }
     .bad-x  { color: #ff6464; font-weight: bold; }
-
-    .pagination {
-        display: flex;
-        justify-content: center;
-        gap: 12px;
-        margin-top: 15px;
-    }
 </style>
 {% endblock %}
 
+{% block page_tools %}
+<label class="small" for="channel-filter" data-translate-lang="channel">Channel</label>
+<select id="channel-filter" class="form-select form-select-sm">
+    <option value="" data-translate-lang="all_channels">All Channels</option>
+</select>
+{% endblock %}
+
 {% block body %}
+<p class="small fw-bold mb-2" id="node-count"></p>
 
-<h1 data-translate-lang="top_traffic_nodes">Top Nodes Traffic</h1>
-
-<div class="top-container">
-
-    <div class="filter-bar">
-        <div>
-            <label data-translate-lang="channel">Channel:</label>
-            <select id="channelFilter"></select>
-        </div>
-    </div>
-
-    <div style="margin-bottom:10px;font-weight:bold;">
-        <span data-translate-lang="showing_nodes">Showing</span>
-        <span id="node-count">0</span>
-        <span data-translate-lang="nodes_suffix">nodes</span>
-    </div>
-
-    <table id="nodesTable">
+<div class="mv-wrap">
+    <table class="mv-table">
         <thead>
             <tr>
                 <th data-translate-lang="long_name">Long Name</th>
@@ -93,154 +35,110 @@
                 <th data-translate-lang="avg_gateways">Avg Gateways</th>
             </tr>
         </thead>
-        <tbody></tbody>
+        <tbody id="top-rows"></tbody>
     </table>
+</div>
+<p class="mv-empty text-center" id="nodes-empty" data-translate-lang="no_nodes_found" hidden>No nodes found</p>
 
-    <div class="pagination">
-        <button id="prevPage" class="btn btn-sm btn-secondary">Prev</button>
-        <span id="pageInfo"></span>
-        <button id="nextPage" class="btn btn-sm btn-secondary">Next</button>
-    </div>
-
+<div class="d-flex justify-content-center align-items-center gap-3 mt-3" id="pages">
+    <button type="button" id="prev-page" class="btn btn-sm btn-outline-secondary text-light"
+            data-translate-lang="prev" disabled>Prev</button>
+    <span id="page-info"></span>
+    <button type="button" id="next-page" class="btn btn-sm btn-outline-secondary text-light"
+            data-translate-lang="next" disabled>Next</button>
 </div>
 
 <script>
-/* ======================================================
-   TRANSLATIONS
-   ====================================================== */
-let topTranslations = {};
-
-function applyTranslationsTop(dict, root=document) {
-    root.querySelectorAll("[data-translate-lang]").forEach(el => {
-        const key = el.dataset.translateLang;
-        if (!dict[key]) return;
-        el.textContent = dict[key];
-    });
-}
-
-async function loadTranslationsTop() {
-    const cfg = await window._siteConfigPromise;
-    const lang = cfg?.site?.language || "en";
-    const res = await fetch(`/api/lang?lang=${lang}&section=top`);
-    topTranslations = await res.json();
-    applyTranslationsTop(topTranslations);
-}
-
-/* ======================================================
-   CONFIG
-   ====================================================== */
-const PAGE_SIZE = 20;
-let currentPage = 0;
-let totalRows = 0;
-
-/* ======================================================
-   HELPERS
-   ====================================================== */
-function avgClass(v) {
-    if (v >= 10) return "good-x";
-    if (v >= 2)  return "ok-x";
-    return "bad-x";
-}
-
-/* ======================================================
-   LOAD CHANNELS
-   ====================================================== */
-async function loadChannels() {
-    const res = await fetch("/api/channels");
-    const data = await res.json();
-    const sel = document.getElementById("channelFilter");
-
-    sel.innerHTML = "";
-    const allOpt = document.createElement("option");
-    allOpt.value = "";
-    allOpt.textContent = topTranslations.all_channels || "All channels";
-    sel.appendChild(allOpt);
-
-    for (const ch of data.channels || []) {
-        const opt = document.createElement("option");
-        opt.value = ch;
-        opt.textContent = ch;
-        sel.appendChild(opt);
-    }
-
-    sel.value = "";
-}
-
-/* ======================================================
-   FETCH + RENDER
-   ====================================================== */
-async function renderTable() {
-    const tbody = document.querySelector("#nodesTable tbody");
-    tbody.innerHTML = "";
-
-    const channel = document.getElementById("channelFilter").value;
-    const offset  = currentPage * PAGE_SIZE;
-
-    const url = new URL("/api/stats/top", window.location.origin);
-    url.searchParams.set("limit", PAGE_SIZE);
-    url.searchParams.set("offset", offset);
-    if (channel) url.searchParams.set("channel", channel);
-
-    const res = await fetch(url);
-    const data = await res.json();
-
-    totalRows = data.total || 0;
-
-    for (const n of data.nodes || []) {
-        const tr = document.createElement("tr");
-        tr.onclick = () => location.href = `/node/${n.node_id}`;
-
-        tr.innerHTML = `
-            <td>
-                <a class="node-link" href="/node/${n.node_id}"
-                   onclick="event.stopPropagation()">
-                    ${escapeHtml(n.long_name || n.node_id)}
-                </a>
-            </td>
-            <td>${escapeHtml(n.short_name || "")}</td>
-            <td>${escapeHtml(n.channel || "")}</td>
-            <td>${n.sent}</td>
-            <td>${n.seen}</td>
-            <td><span class="${avgClass(n.avg)}">${n.avg.toFixed(1)}</span></td>
-        `;
-        tbody.appendChild(tr);
-    }
-
-    const totalPages = Math.max(1, Math.ceil(totalRows / PAGE_SIZE));
-
-    document.getElementById("node-count").textContent = totalRows;
-    document.getElementById("pageInfo").textContent =
-        `Page ${currentPage + 1} / ${totalPages}`;
-
-    document.getElementById("prevPage").disabled = currentPage === 0;
-    document.getElementById("nextPage").disabled = currentPage >= totalPages - 1;
-}
-
-/* ======================================================
-   INIT
-   ====================================================== */
 document.addEventListener("DOMContentLoaded", async () => {
-    await loadTranslationsTop();
-    await loadChannels();
-    await renderTable();
+    const PAGE_SIZE = 20;
 
-    channelFilter.onchange = () => {
-        currentPage = 0;
-        renderTable();
+    const tbody = document.getElementById("top-rows");
+    const channelFilter = document.getElementById("channel-filter");
+    const count = document.getElementById("node-count");
+    const empty = document.getElementById("nodes-empty");
+    const pageInfo = document.getElementById("page-info");
+    const prevButton = document.getElementById("prev-page");
+    const nextButton = document.getElementById("next-page");
+
+    let currentPage = 0; // the page asked for
+    let totalPages = 1;
+    let latestLoad = 0; // answers of older loads are dropped
+
+    const avgClass = avg => (avg >= 10 ? "good-x" : avg >= 2 ? "ok-x" : "bad-x");
+
+    const rowHtml = node => `
+        <tr data-node-id="${node.node_id}">
+            <td>${mv.nodeLinkHtml(node.node_id, mv.nodeName(node.long_name, node.node_id))}</td>
+            <td>${escapeHtml(node.short_name || "—")}</td>
+            <td>${escapeHtml(node.channel || "—")}</td>
+            <td>${node.sent}</td>
+            <td>${node.seen}</td>
+            <td><span class="${avgClass(node.avg)}">${node.avg.toFixed(1)}</span></td>
+        </tr>`;
+
+    const showCount = total => {
+        count.textContent = mv.t("showing_count", "Showing {count} nodes").replace("{count}", total);
     };
 
-    prevPage.onclick = () => {
-        if (currentPage > 0) {
-            currentPage--;
-            renderTable();
+    async function loadPage() {
+        const load = ++latestLoad;
+        const params = new URLSearchParams({ limit: PAGE_SIZE, offset: currentPage * PAGE_SIZE });
+        if (channelFilter.value) params.set("channel", channelFilter.value);
+
+        let data = null;
+        try {
+            data = await mv.fetchJson(`/api/stats/top?${params}`);
+        } catch (error) {
+            console.error("Failed to load the top nodes:", error);
         }
-    };
+        if (load !== latestLoad) return;
 
-    nextPage.onclick = () => {
-        currentPage++;
-        renderTable();
-    };
+        mv.loadError("top", !data);
+        tbody.innerHTML = data ? data.nodes.map(rowHtml).join("") : "";
+        empty.hidden = !data || data.nodes.length > 0;
+        showCount(data ? data.total : "—");
+        totalPages = data ? Math.max(1, Math.ceil(data.total / PAGE_SIZE)) : 1;
+        pageInfo.textContent = data
+            ? mv.t("page_of", "Page {page} / {pages}")
+                  .replace("{page}", currentPage + 1)
+                  .replace("{pages}", totalPages)
+            : "";
+        prevButton.disabled = currentPage === 0;
+        nextButton.disabled = currentPage >= totalPages - 1;
+    }
+
+    function goToPage(page) {
+        currentPage = page;
+        loadPage();
+    }
+
+    prevButton.addEventListener("click", () => goToPage(Math.max(currentPage - 1, 0)));
+    // Clicks that come before the answer must not run past the last page.
+    nextButton.addEventListener("click", () => goToPage(Math.min(currentPage + 1, totalPages - 1)));
+    channelFilter.addEventListener("change", () => {
+        // The new channel's number of pages is not known yet.
+        totalPages = 1;
+        prevButton.disabled = nextButton.disabled = true;
+        goToPage(0);
+    });
+
+    // The whole row opens the node. The name stays a link of its own.
+    tbody.addEventListener("click", event => {
+        const row = event.target.closest("tr");
+        if (row && !event.target.closest("a")) location.href = `/node/${row.dataset.nodeId}`;
+    });
+
+    await mv.ready;
+    showCount("—");
+
+    // Without the channels, only the filter is missing.
+    mv.fetchJson("/api/channels").then(
+        ({ channels = [] }) => {
+            for (const channel of channels) channelFilter.add(new Option(channel, channel));
+        },
+        error => console.error("Failed to load the channels:", error)
+    );
+    loadPage();
 });
 </script>
-
 {% endblock %}

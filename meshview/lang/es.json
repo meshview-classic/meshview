@@ -134,7 +134,6 @@
   },
 
   "stats": {
-    "mesh_stats_summary": "Estadísticas de la Malla - Resumen (completas en la base de datos)",
     "total_nodes": "Nodos Totales",
     "total_gateways": "Gateways Totales",
     "total_packets": "Paquetes Totales",
@@ -155,11 +154,23 @@
     "no_gateways": "No se encontraron gateways",
     "expand_chart": "Ampliar Gráfico",
     "export_csv": "Exportar CSV",
-    "all_channels": "Todos los Canales"
+    "all_channels": "Todos los Canales",
+    "all_in_database": "Todo lo disponible en la base de datos",
+    "range_7_days": "7 días",
+    "range_14_days": "14 días",
+    "range_1_month": "1 mes",
+    "range_6_months": "6 meses",
+    "range_1_year": "1 año",
+    "range_all": "Todo",
+    "total": "Total",
+    "series_packets": "Paquetes",
+    "series_nodes": "Nodos",
+    "series_gateways": "Gateways",
+    "other": "Otros",
+    "unknown": "Desconocido"
   },
 
   "top": {
-    "top_traffic_nodes": "Tráfico de Nodos (24h)",
     "channel": "Canal",
     "search": "Buscar",
     "search_placeholder": "Buscar nodos...",
@@ -168,9 +179,12 @@
     "packets_sent": "Enviados (24h)",
     "times_seen": "Visto (24h)",
     "avg_gateways": "Promedio de Gateways",
-    "showing_nodes": "Mostrando",
     "all_channels": "Todos los Canales",
-    "nodes_suffix": "nodos"
+    "showing_count": "Mostrando {count} nodos",
+    "prev": "Anterior",
+    "next": "Siguiente",
+    "page_of": "Página {page} / {pages}",
+    "no_nodes_found": "No se encontraron nodos"
   },
 
   "nodegraph": {

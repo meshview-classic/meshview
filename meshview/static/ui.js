@@ -264,6 +264,33 @@
         (event.shiftKey ? controls.at(-1) : controls[0]).focus();
     }
 
+    /* ---------- Expanded charts, for pages that load ECharts ---------- */
+
+    let expanded = null;
+
+    // A copy of an ECharts chart in a pop-up of its own.
+    mv.expandChart = function (chart, title) {
+        let pop = document.getElementById("mv-chart-pop");
+        if (!pop) {
+            pop = document.createElement("div");
+            pop.id = "mv-chart-pop";
+            pop.className = "mv-pop";
+            pop.hidden = true;
+            pop.innerHTML = '<div class="mv-card"><div class="mv-chart"></div></div>';
+            pop.addEventListener("mv:close", () => {
+                expanded.dispose();
+                expanded = null;
+            });
+            document.body.append(pop);
+        }
+        mv.openPopup(pop, title);
+        expanded?.dispose();
+        expanded = echarts.init(pop.querySelector(".mv-chart"));
+        expanded.setOption(chart.getOption());
+    };
+
+    window.addEventListener("resize", () => expanded?.resize());
+
     /* ---------- Notes and copying ---------- */
 
     function addNote(button, ...content) {

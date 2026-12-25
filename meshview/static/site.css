@@ -176,6 +176,14 @@ body.ready {
     overflow-wrap: anywhere;
 }
 
+/* The pop-up of mv.expandChart. */
+#mv-chart-pop > .mv-card {
+    max-width: 1000px;
+}
+#mv-chart-pop .mv-chart {
+    height: min(75vh, 640px);
+}
+
 .mv-note {
     margin-left: 8px;
     font-size: 0.875rem;

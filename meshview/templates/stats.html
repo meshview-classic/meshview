@@ -1,100 +1,48 @@
 {% extends "base.html" %}
 
+{% block page_key %}stats{% endblock %}
+{% block page_icon %}📊{% endblock %}
+{% block page_class %}container stats-page{% endblock %}
+{% block lang_section %}stats{% endblock %}
+
 {% block css %}
 <style>
-#packet_details {
-    height: 95vh;
-    overflow: auto;
-}
+    .stats-page { max-width: 900px; }
 
-.main-container, .container {
-    max-width: 900px;
-    margin: 0 auto;
-    text-align: center;
-}
+    .summary-cards {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 10px;
+        margin-bottom: 20px;
+        text-align: center;
+    }
+    @media (max-width: 768px) {
+        .summary-cards { grid-template-columns: repeat(2, 1fr); }
+    }
+    .summary-count {
+        font-size: 1.125rem;
+        font-weight: bold;
+        color: #66bb6a;
+    }
 
-.card-section {
-    background-color: #272b2f;
-    border: 1px solid #474b4e;
-    padding: 15px 20px;
-    margin-bottom: 20px;
-    border-radius: 10px;
-    transition: background-color 0.2s ease;
-}
-
-.card-section:hover {
-    background-color: #2f3338;
-}
-
-.section-header {
-    font-size: 16px;
-    margin: 0 0 6px 0;
-    font-weight: 500;
-    color: #fff;
-}
-
-.main-header {
-    font-size: 22px;
-    margin-bottom: 20px;
-    font-weight: 600;
-}
-
-.chart {
-    height: 400px;
-    margin-top: 10px;
-}
-
-.total-count {
-    color: #ccc;
-    font-size: 14px;
-    margin-bottom: 8px;
-}
-
-.expand-btn, .export-btn {
-    margin-bottom: 8px;
-    padding: 4px 8px;
-    cursor: pointer;
-    background-color: #444;
-    color: #fff;
-    border: none;
-    border-radius: 4px;
-    font-size: 12px;
-}
-
-.expand-btn:hover { background-color: #666; }
-.export-btn:hover { background-color: #777; }
-
-/* Summary cards at top */
-.summary-card {
-    background-color: #1f2124;
-    border: 1px solid #474b4e;
-    padding: 10px 15px;
-    margin-bottom: 15px;
-    border-radius: 8px;
-}
-.summary-count {
-    font-size: 18px;
-    color: #66bb6a;
-    font-weight: bold;
-}
-
-#channelSelect {
-    margin-bottom: 8px;
-    padding: 4px 6px;
-    background:#444;
-    color:#fff;
-    border:none;
-    border-radius:4px;
-}
-
-.chart-filter {
-    margin-bottom: 8px;
-    padding: 4px 6px;
-    background: #444;
-    color: #fff;
-    border: none;
-    border-radius: 4px;
-}
+    .chart-card {
+        margin-bottom: 20px;
+        text-align: center;
+    }
+    .chart-card h2 {
+        font-size: 1rem;
+        margin-bottom: 8px;
+    }
+    .chart-card .mv-tools { justify-content: center; }
+    .total-count {
+        margin-bottom: 8px;
+        font-size: 0.875rem;
+        color: #ccc;
+    }
+    .chart-card .mv-chart {
+        height: 400px;
+        margin-top: 10px;
+    }
 </style>
 {% endblock %}
 
@@ -104,731 +52,469 @@
 {% endblock %}
 
 {% block body %}
-<div class="main-container">
-    <h2 class="main-header" data-translate-lang="mesh_stats_summary">
-        Mesh Statistics - Summary (all available in Database)
-    </h2>
+{#- Enabled once the chart is drawn. #}
+{%- macro chart_buttons(chart) %}
+<button type="button" class="btn btn-sm btn-outline-secondary text-light" data-expand="{{ chart }}"
+        data-translate-lang="expand_chart" disabled>Expand Chart</button>
+<button type="button" class="btn btn-sm btn-success" data-export="{{ chart }}"
+        data-translate-lang="export_csv" disabled>Export CSV</button>
+{%- endmacro %}
 
-    <!-- Summary cards now fully driven by API + JS -->
-    <div class="summary-container" style="display:flex; justify-content:space-between; gap:10px; margin-bottom:20px;">
-        <div class="summary-card" style="flex:1;">
-            <p data-translate-lang="total_nodes">Total Nodes</p>
-            <div class="summary-count" id="summary_nodes">0</div>
-        </div>
-        <div class="summary-card" style="flex:1;">
-            <p data-translate-lang="total_packets">Total Packets</p>
-            <div class="summary-count" id="summary_packets">0</div>
-        </div>
-        <div class="summary-card" style="flex:1;">
-            <p data-translate-lang="total_packets_seen">Total Packets Seen</p>
-            <div class="summary-count" id="summary_seen">0</div>
-        </div>
-        <div class="summary-card" style="flex:1;">
-            <p data-translate-lang="total_gateways">Total Gateways</p>
-            <div class="summary-count" id="summary_gateways">0</div>
-        </div>
+{%- macro range_select(id, heading) %}
+<select id="{{ id }}" class="form-select form-select-sm" aria-labelledby="{{ heading }}">
+    <option value="7" data-translate-lang="range_7_days">7 days</option>
+    <option value="14" data-translate-lang="range_14_days">14 days</option>
+    <option value="30" data-translate-lang="range_1_month">1 month</option>
+    <option value="183" data-translate-lang="range_6_months">6 months</option>
+    <option value="365" data-translate-lang="range_1_year">1 year</option>
+    <option value="all" data-translate-lang="range_all" selected>All</option>
+</select>
+{%- endmacro %}
+
+<p class="small text-body-secondary" data-translate-lang="all_in_database">All available in database</p>
+
+<div class="summary-cards">
+    <div class="mv-card">
+        <p class="mb-1" data-translate-lang="total_nodes">Total Nodes</p>
+        <div class="summary-count" id="summary_nodes">—</div>
     </div>
-
-    <div class="card-section">
-        <p class="section-header" data-translate-lang="daily_snapshot_packets_history">
-            Daily Packet Snapshot History
-        </p>
-        <select id="snapshotPacketsRange" class="chart-filter" aria-label="Snapshot packet timeframe">
-            <option value="7">7 days</option>
-            <option value="14">14 days</option>
-            <option value="30">1 month</option>
-            <option value="183">6 months</option>
-            <option value="365">1 year</option>
-            <option value="all" selected>All</option>
-        </select>
-        <button class="expand-btn" data-chart="chart_daily_snapshot_packets" data-translate-lang="expand_chart">Expand Chart</button>
-        <button class="export-btn" data-chart="chart_daily_snapshot_packets" data-translate-lang="export_csv">Export CSV</button>
-        <div id="chart_daily_snapshot_packets" class="chart"></div>
+    <div class="mv-card">
+        <p class="mb-1" data-translate-lang="total_packets">Total Packets</p>
+        <div class="summary-count" id="summary_packets">—</div>
     </div>
-
-    <div class="card-section">
-        <p class="section-header" data-translate-lang="daily_snapshot_nodes_gateways_history">
-            Daily Node/Gateway Snapshot History
-        </p>
-        <select id="snapshotNodesGatewaysRange" class="chart-filter" aria-label="Snapshot node and gateway timeframe">
-            <option value="7">7 days</option>
-            <option value="14">14 days</option>
-            <option value="30">1 month</option>
-            <option value="183">6 months</option>
-            <option value="365">1 year</option>
-            <option value="all" selected>All</option>
-        </select>
-        <button class="expand-btn" data-chart="chart_daily_snapshot_nodes_gateways" data-translate-lang="expand_chart">Expand Chart</button>
-        <button class="export-btn" data-chart="chart_daily_snapshot_nodes_gateways" data-translate-lang="export_csv">Export CSV</button>
-        <div id="chart_daily_snapshot_nodes_gateways" class="chart"></div>
+    <div class="mv-card">
+        <p class="mb-1" data-translate-lang="total_packets_seen">Total Packets Seen</p>
+        <div class="summary-count" id="summary_seen">—</div>
     </div>
-
-    <!-- Packet Types Pie Chart with Channel Selector -->
-    <div class="card-section">
-        <p class="section-header" data-translate-lang="packet_types_last_24h">
-            Packet Types - Last 24 Hours
-        </p>
-        <select id="channelSelect">
-            <option value="" data-translate-lang="all_channels">All Channels</option>
-        </select>
-        <button class="expand-btn" data-chart="chart_packet_types" data-translate-lang="expand_chart">Expand Chart</button>
-        <button class="export-btn" data-chart="chart_packet_types" data-translate-lang="export_csv">Export CSV</button>
-        <div id="chart_packet_types" class="chart"></div>
-    </div>
-
-    <div class="card-section">
-        <p class="section-header" data-translate-lang="packets_per_day_text">
-            Packets per Day - Text Messages (Port 1, Last 14 Days)
-        </p>
-        <div id="total_daily_portnum_1" class="total-count">Total: 0</div>
-        <button class="expand-btn" data-chart="chart_daily_portnum_1" data-translate-lang="expand_chart">Expand Chart</button>
-        <button class="export-btn" data-chart="chart_daily_portnum_1" data-translate-lang="export_csv">Export CSV</button>
-        <div id="chart_daily_portnum_1" class="chart"></div>
-    </div>
-
-    <!-- Hourly Charts -->
-    <div class="card-section">
-        <p class="section-header" data-translate-lang="packets_per_hour_all">
-            Packets per Hour - All Ports
-        </p>
-        <div id="total_hourly_all" class="total-count">Total: 0</div>
-        <button class="expand-btn" data-chart="chart_hourly_all" data-translate-lang="expand_chart">Expand Chart</button>
-        <button class="export-btn" data-chart="chart_hourly_all" data-translate-lang="export_csv">Export CSV</button>
-        <div id="chart_hourly_all" class="chart"></div>
-    </div>
-
-    <div class="card-section">
-        <p class="section-header" data-translate-lang="packets_per_hour_text">
-            Packets per Hour - Text Messages (Port 1)
-        </p>
-        <div id="total_portnum_1" class="total-count">Total: 0</div>
-        <button class="expand-btn" data-chart="chart_portnum_1" data-translate-lang="expand_chart">Expand Chart</button>
-        <button class="export-btn" data-chart="chart_portnum_1" data-translate-lang="export_csv">Export CSV</button>
-        <div id="chart_portnum_1" class="chart"></div>
-    </div>
-
-    <!-- Node breakdown charts -->
-    <div class="card-section">
-        <p class="section-header" data-translate-lang="hardware_breakdown">Hardware Breakdown</p>
-        <button class="expand-btn" data-chart="chart_hw_model" data-translate-lang="expand_chart">Expand Chart</button>
-        <button class="export-btn" data-chart="chart_hw_model" data-translate-lang="export_csv">Export CSV</button>
-        <div id="chart_hw_model" class="chart"></div>
-    </div>
-
-    <div class="card-section">
-        <p class="section-header" data-translate-lang="role_breakdown">Role Breakdown</p>
-        <button class="expand-btn" data-chart="chart_role" data-translate-lang="expand_chart">Expand Chart</button>
-        <button class="export-btn" data-chart="chart_role" data-translate-lang="export_csv">Export CSV</button>
-        <div id="chart_role" class="chart"></div>
-    </div>
-
-    <div class="card-section">
-        <p class="section-header" data-translate-lang="channel_breakdown">Channel Breakdown</p>
-        <button class="expand-btn" data-chart="chart_channel" data-translate-lang="expand_chart">Expand Chart</button>
-        <button class="export-btn" data-chart="chart_channel" data-translate-lang="export_csv">Export CSV</button>
-        <div id="chart_channel" class="chart"></div>
-    </div>
-
-    <!-- Gateway breakdown charts -->
-    <div class="card-section">
-        <p class="section-header" data-translate-lang="gateway_channel_breakdown">Gateway Channel Breakdown</p>
-        <button class="expand-btn" data-chart="chart_gateway_channel" data-translate-lang="expand_chart">Expand Chart</button>
-        <button class="export-btn" data-chart="chart_gateway_channel" data-translate-lang="export_csv">Export CSV</button>
-        <div id="chart_gateway_channel" class="chart"></div>
-    </div>
-
-    <div class="card-section">
-        <p class="section-header" data-translate-lang="gateway_role_breakdown">Gateway Role Breakdown</p>
-        <button class="expand-btn" data-chart="chart_gateway_role" data-translate-lang="expand_chart">Expand Chart</button>
-        <button class="export-btn" data-chart="chart_gateway_role" data-translate-lang="export_csv">Export CSV</button>
-        <div id="chart_gateway_role" class="chart"></div>
-    </div>
-
-    <div class="card-section">
-        <p class="section-header" data-translate-lang="gateway_firmware_breakdown">Gateway Firmware Breakdown</p>
-        <button class="expand-btn" data-chart="chart_gateway_firmware" data-translate-lang="expand_chart">Expand Chart</button>
-        <button class="export-btn" data-chart="chart_gateway_firmware" data-translate-lang="export_csv">Export CSV</button>
-        <div id="chart_gateway_firmware" class="chart"></div>
+    <div class="mv-card">
+        <p class="mb-1" data-translate-lang="total_gateways">Total Gateways</p>
+        <div class="summary-count" id="summary_gateways">—</div>
     </div>
 </div>
 
-<!-- Modal for expanded charts -->
-<div id="chartModal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%;
-    background:rgba(0,0,0,0.7); z-index:1000; justify-content:center; align-items:center;">
-    <div style="position:relative; width:80%; max-width:1000px; height:80%;
-        background:#272b2f; border-radius:10px; padding:10px; display:flex; flex-direction:column;">
-
-        <button id="closeModal" style="position:absolute; top:10px; right:10px; z-index:1010;
-            background:#ff4c4c; border:none; color:white; font-size:24px; width:36px; height:36px;
-            border-radius:50%; cursor:pointer;">&times;</button>
-        <div id="modalChart" style="flex:1; width:100%; height:100%;"></div>
+<div class="mv-card chart-card">
+    <h2 id="packets-history" data-translate-lang="daily_snapshot_packets_history">Daily Packet Snapshot History</h2>
+    <div class="mv-tools">
+        {{ range_select("snapshot-packets-range", "packets-history") }}
+        {{ chart_buttons("chart_daily_snapshot_packets") }}
     </div>
+    <div id="chart_daily_snapshot_packets" class="mv-chart"></div>
+</div>
+
+<div class="mv-card chart-card">
+    <h2 id="nodes-history" data-translate-lang="daily_snapshot_nodes_gateways_history">Daily Node/Gateway Snapshot History</h2>
+    <div class="mv-tools">
+        {{ range_select("snapshot-nodes-range", "nodes-history") }}
+        {{ chart_buttons("chart_daily_snapshot_nodes_gateways") }}
+    </div>
+    <div id="chart_daily_snapshot_nodes_gateways" class="mv-chart"></div>
+</div>
+
+<div class="mv-card chart-card">
+    <h2 data-translate-lang="packet_types_last_24h">Packet Types - Last 24 Hours</h2>
+    <div class="mv-tools">
+        <label class="small" for="channel-select" data-translate-lang="channel">Channel</label>
+        <select id="channel-select" class="form-select form-select-sm">
+            <option value="" data-translate-lang="all_channels">All Channels</option>
+        </select>
+        {{ chart_buttons("chart_packet_types") }}
+    </div>
+    <div id="chart_packet_types" class="mv-chart"></div>
+</div>
+
+<div class="mv-card chart-card">
+    <h2 data-translate-lang="packets_per_day_text">Packets per Day - Text Messages (Port 1, Last 14 Days)</h2>
+    <div class="total-count"><span data-translate-lang="total">Total</span>: <span id="total_daily_portnum_1">—</span></div>
+    <div class="mv-tools">{{ chart_buttons("chart_daily_portnum_1") }}</div>
+    <div id="chart_daily_portnum_1" class="mv-chart"></div>
+</div>
+
+<div class="mv-card chart-card">
+    <h2 data-translate-lang="packets_per_hour_all">Packets per Hour - All Ports</h2>
+    <div class="total-count"><span data-translate-lang="total">Total</span>: <span id="total_hourly_all">—</span></div>
+    <div class="mv-tools">{{ chart_buttons("chart_hourly_all") }}</div>
+    <div id="chart_hourly_all" class="mv-chart"></div>
+</div>
+
+<div class="mv-card chart-card">
+    <h2 data-translate-lang="packets_per_hour_text">Packets per Hour - Text Messages (Port 1)</h2>
+    <div class="total-count"><span data-translate-lang="total">Total</span>: <span id="total_portnum_1">—</span></div>
+    <div class="mv-tools">{{ chart_buttons("chart_portnum_1") }}</div>
+    <div id="chart_portnum_1" class="mv-chart"></div>
+</div>
+
+<div class="mv-card chart-card">
+    <h2 data-translate-lang="hardware_breakdown">Hardware Breakdown</h2>
+    <div class="mv-tools">{{ chart_buttons("chart_hw_model") }}</div>
+    <div id="chart_hw_model" class="mv-chart"></div>
+</div>
+
+<div class="mv-card chart-card">
+    <h2 data-translate-lang="role_breakdown">Role Breakdown</h2>
+    <div class="mv-tools">{{ chart_buttons("chart_role") }}</div>
+    <div id="chart_role" class="mv-chart"></div>
+</div>
+
+<div class="mv-card chart-card">
+    <h2 data-translate-lang="channel_breakdown">Channel Breakdown</h2>
+    <div class="mv-tools">{{ chart_buttons("chart_channel") }}</div>
+    <div id="chart_channel" class="mv-chart"></div>
+</div>
+
+<div class="mv-card chart-card">
+    <h2 data-translate-lang="gateway_channel_breakdown">Gateway Channel Breakdown</h2>
+    <div class="mv-tools">{{ chart_buttons("chart_gateway_channel") }}</div>
+    <div id="chart_gateway_channel" class="mv-chart"></div>
+</div>
+
+<div class="mv-card chart-card">
+    <h2 data-translate-lang="gateway_role_breakdown">Gateway Role Breakdown</h2>
+    <div class="mv-tools">{{ chart_buttons("chart_gateway_role") }}</div>
+    <div id="chart_gateway_role" class="mv-chart"></div>
+</div>
+
+<div class="mv-card chart-card">
+    <h2 data-translate-lang="gateway_firmware_breakdown">Gateway Firmware Breakdown</h2>
+    <div class="mv-tools">{{ chart_buttons("chart_gateway_firmware") }}</div>
+    <div id="chart_gateway_firmware" class="mv-chart"></div>
 </div>
 
 <script>
-const PORTNUM_LABELS = window.PORT_LABEL_MAP;
+document.addEventListener("DOMContentLoaded", async () => {
+    // Port numbers with a slice of their own in the packet types chart; the rest is "Other".
+    const PORTNUMS = [1, 3, 4, 67, 70, 71];
+    const channelSelect = document.getElementById("channel-select");
+    const packetsRange = document.getElementById("snapshot-packets-range");
+    const nodesRange = document.getElementById("snapshot-nodes-range");
 
-// --- Fetch & Processing ---
-async function fetchStats(period_type,length,portnum=null,channel=null){
-    try{
-        let url=`/api/stats?period_type=${period_type}&length=${length}`;
-        if(portnum!==null) url+=`&portnum=${portnum}`;
-        if(channel) url+=`&channel=${channel}`;
-        const res=await fetch(url);
-        if(!res.ok) return [];
-        const json=await res.json();
-        return json.data||[];
-    }catch{return [];}
-}
+    const csvRows = {}; // chart id -> the rows of its CSV file, in English
+    let snapshots = null; // null until loaded
+    let latestTypes = 0; // answers for an earlier channel are dropped
+    let allChannelTypes = null; // the slices for "All Channels", once loaded
 
-async function fetchDailySnapshots(){
-    try{
-        const res=await fetch("/api/snapshots/daily");
-        if(!res.ok) return [];
-        const json=await res.json();
-        return json.data||[];
-    }catch{return [];}
-}
+    /* ---------- Data ---------- */
 
-async function fetchNodes(){
-    try{
-        const res=await fetch("/api/nodes");
-        const json=await res.json();
-        return json.nodes||[];
-    }catch{
-        return [];
-    }
-}
-
-async function fetchChannels(){
-    try{
-        const res = await fetch("/api/channels");
-        const json = await res.json();
-        return json.channels || [];
-    }catch{
-        return [];
-    }
-}
-
-function buildPacketTypeBreakdownFromSeries(allData, perPortSeries){
-    const totalAll = (allData || []).reduce((sum,d)=>sum+(d.count??d.packet_count??0),0);
-    const results = perPortSeries.map(({portnum, data}) => ({
-        portnum,
-        count: (data || []).reduce((sum,d)=>sum+(d.count??d.packet_count??0),0),
-    }));
-    const trackedTotal = results.reduce((sum,d)=>sum+d.count,0);
-    const other = Math.max(totalAll - trackedTotal,0);
-    if(other>0) results.push({portnum:"other", count:other});
-    return results;
-}
-
-function processCountField(nodes,field){
-    const counts=new Map();  // keys are mesh-provided strings, e.g. a channel called "constructor"
-    nodes.forEach(n=>{
-        const key=n[field]||"Unknown";
-        counts.set(key,(counts.get(key)||0)+1);
-    });
-    return Array.from(counts,([name,value])=>({name,value}));
-}
-
-function updateTotalCount(domId,data){
-    const el=document.getElementById(domId);
-    if(!el||!data.length) return;
-    const total=data.reduce((acc,d)=>acc+(d.count??d.packet_count??0),0);
-    el.textContent=`Total: ${total.toLocaleString()}`;
-}
-
-function prepareTopN(data,n=20){
-    data.sort((a,b)=>b.value-a.value);
-    let top=data.slice(0,n);
-    if(data.length>n){
-        const otherValue=data.slice(n).reduce((sum,item)=>sum+item.value,0);
-        top.push({name:"Other", value:otherValue});
-    }
-    return top;
-}
-
-function filterSnapshotsByRange(data, rangeValue){
-    if(rangeValue === "all") return data;
-    const days = Number.parseInt(rangeValue, 10);
-    if(Number.isNaN(days) || days <= 0 || !data.length) return data;
-
-    const latest = data.reduce((maxDate, item) => {
-        const itemDate = new Date(`${item.date}T00:00:00Z`);
-        return itemDate > maxDate ? itemDate : maxDate;
-    }, new Date(`${data[0].date}T00:00:00Z`));
-
-    const cutoff = new Date(latest);
-    cutoff.setUTCDate(cutoff.getUTCDate() - (days - 1));
-
-    return data.filter(item => new Date(`${item.date}T00:00:00Z`) >= cutoff);
-}
-
-// --- Chart Rendering ---
-function renderChart(domId,data,type,color){
-    const el=document.getElementById(domId);
-    if(!el) return;
-    const chart=echarts.init(el);
-    const periods=data.map(d=>(d.period??d.period===0)?d.period.toString():'');
-    const counts=data.map(d=>d.count??d.packet_count??0);
-    chart.setOption({
-        backgroundColor:'#272b2f',
-        tooltip:{trigger:'axis'},
-        grid:{left:'6%', right:'6%', bottom:'18%'},
-        xAxis:{
-            type:'category',
-            data:periods,
-            axisLine:{lineStyle:{color:'#aaa'}},
-            axisLabel:{rotate:45,color:'#ccc'}
-        },
-        yAxis:{
-            type:'value',
-            axisLine:{lineStyle:{color:'#aaa'}},
-            axisLabel:{color:'#ccc'}
-        },
-        series:[{
-            data:counts,
-            type:type,
-            smooth:type==='line',
-            itemStyle:{color:color},
-            areaStyle:type==='line'?{}:undefined
-        }]
-    });
-    return chart;
-}
-
-function renderPieChart(elId,data,name){
-    const el=document.getElementById(elId);
-    if(!el) return;
-    const chart=echarts.init(el);
-    const top20=prepareTopN(data,20);
-    chart.setOption({
-        backgroundColor:"#272b2f",
-        tooltip:{
-            trigger:"item",
-            formatter: params=>`${escapeHtml(params.name)}: ${Math.round(params.percent)}% (${params.value})`
-        },
-        series:[{
-            name:name,
-            type:"pie",
-            radius:["30%","70%"],
-            center:["50%","50%"],
-            avoidLabelOverlap:true,
-            itemStyle:{
-                borderRadius:6,
-                borderColor:"#272b2f",
-                borderWidth:2
-            },
-            label:{
-                show:true,
-                formatter:"{b}\n{d}%",
-                color:"#ccc",
-                fontSize:10
-            },
-            labelLine:{
-                show:true,
-                length:10,
-                length2:6
-            },
-            data:top20
-        }]
-    });
-    return chart;
-}
-
-function makeTelemetryLine(name, color, seriesData) {
-    return {
-        name,
-        type: "line",
-        smooth: true,
-        connectNulls: true,
-        showSymbol: true,
-        symbol: "circle",
-        symbolSize: 7,
-        lineStyle: {
-            width: 2,
-            color,
-            shadowColor: color.replace("1)", "0.35)"),
-            shadowBlur: 8,
-            shadowOffsetY: 3
-        },
-        itemStyle: {
-            color,
-            borderColor: "#000",
-            borderWidth: 1
-        },
-        areaStyle: {
-            color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-                { offset: 0, color: color.replace("1)", "0.5)") },
-                { offset: 0.6, color: color.replace("1)", "0.2)") },
-                { offset: 1, color: "rgba(0,0,0,0)" }
-            ])
-        },
-        data: seriesData
-    };
-}
-
-function renderDailySnapshotPacketsChart(domId,data){
-    const el=document.getElementById(domId);
-    if(!el) return;
-    const chart=echarts.getInstanceByDom(el) || echarts.init(el);
-    const labels=data.map(d=>d.date||"");
-    const packetCounts=data.map(d=>d.packet_count??0);
-
-    chart.setOption({
-        backgroundColor:'#272b2f',
-        tooltip:{trigger:'axis'},
-        legend:{
-            data:['Packets'],
-            textStyle:{color:'#ccc'}
-        },
-        grid:{left:'6%', right:'6%', bottom:'18%'},
-        xAxis:{
-            type:'category',
-            data:labels,
-            axisLine:{lineStyle:{color:'#aaa'}},
-            axisLabel:{rotate:45,color:'#ccc'}
-        },
-        yAxis:{
-            type:'value',
-            axisLine:{lineStyle:{color:'#aaa'}},
-            axisLabel:{color:'#ccc'}
-        },
-        series:[
-            makeTelemetryLine("Packets", "rgba(255,214,82,1)", packetCounts)
-        ]
-    });
-    return chart;
-}
-
-function renderDailySnapshotNodesGatewaysChart(domId,data){
-    const el=document.getElementById(domId);
-    if(!el) return;
-    const chart=echarts.getInstanceByDom(el) || echarts.init(el);
-    const labels=data.map(d=>d.date||"");
-    const nodeCounts=data.map(d=>d.node_count??0);
-    const gatewayCounts=data.map(d=>d.gateway_count??0);
-
-    chart.setOption({
-        backgroundColor:'#272b2f',
-        tooltip:{trigger:'axis'},
-        legend:{
-            data:['Nodes','Gateways'],
-            textStyle:{color:'#ccc'}
-        },
-        grid:{left:'6%', right:'6%', bottom:'18%'},
-        xAxis:{
-            type:'category',
-            data:labels,
-            axisLine:{lineStyle:{color:'#aaa'}},
-            axisLabel:{rotate:45,color:'#ccc'}
-        },
-        yAxis:{
-            type:'value',
-            axisLine:{lineStyle:{color:'#aaa'}},
-            axisLabel:{color:'#ccc'}
-        },
-        series:[
-            makeTelemetryLine("Nodes", "rgba(79,155,255,1)", nodeCounts),
-            makeTelemetryLine("Gateways", "rgba(138,255,108,1)", gatewayCounts)
-        ]
-    });
-    return chart;
-}
-
-
-// --- Packet Type Pie Chart ---
-async function fetchPacketTypeBreakdown(channel=null) {
-    const portnums = [1,3,4,67,70,71];
-    const requests = portnums.map(async pn => {
-        const data = await fetchStats('hour',24,pn,channel);
-        const total = (data || []).reduce((sum,d)=>sum+(d.count??d.packet_count??0),0);
-        return {portnum: pn, count: total};
-    });
-
-    const allData = await fetchStats('hour',24,null,channel);
-    const totalAll = allData.reduce((sum,d)=>sum+(d.count??d.packet_count??0),0);
-
-    const results = await Promise.all(requests);
-    const trackedTotal = results.reduce((sum,d)=>sum+d.count,0);
-    const other = Math.max(totalAll - trackedTotal,0);
-    if(other>0) results.push({portnum:"other", count:other});
-    return results;
-}
-
-// --- Init ---
-let chartHourlyAll, chartPortnum1, chartPortnum3, chartPortnum4, chartPortnum67, chartPortnum70, chartPortnum71;
-let chartDailyAll, chartDailyPortnum1;
-let chartDailySnapshotPackets, chartDailySnapshotNodesGateways;
-let chartHwModel, chartRole, chartChannel;
-let chartGatewayChannel, chartGatewayRole, chartGatewayFirmware;
-let chartPacketTypes;
-let defaultPacketTypesData = [];
-let dailySnapshots = [];
-
-function renderSnapshotCharts(){
-    const packetsRange = document.getElementById("snapshotPacketsRange")?.value || "all";
-    const nodesGatewaysRange = document.getElementById("snapshotNodesGatewaysRange")?.value || "all";
-    chartDailySnapshotPackets = renderDailySnapshotPacketsChart(
-        "chart_daily_snapshot_packets",
-        filterSnapshotsByRange(dailySnapshots, packetsRange)
-    );
-    chartDailySnapshotNodesGateways = renderDailySnapshotNodesGatewaysChart(
-        "chart_daily_snapshot_nodes_gateways",
-        filterSnapshotsByRange(dailySnapshots, nodesGatewaysRange)
-    );
-}
-
-async function init(){
-    // Channel selector
-    const channels = await fetchChannels();
-    const select = document.getElementById("channelSelect");
-    channels.forEach(ch=>{
-        const opt = document.createElement("option");
-        opt.value = ch;
-        opt.textContent = ch;
-        select.appendChild(opt);
-    });
-
-    // Daily snapshot histogram
-    dailySnapshots = await fetchDailySnapshots();
-    renderSnapshotCharts();
-
-    // Daily port 1
-    const dailyPort1Data=await fetchStats('day',14,1);
-    updateTotalCount('total_daily_portnum_1',dailyPort1Data);
-    chartDailyPortnum1=renderChart('chart_daily_portnum_1',dailyPort1Data,'bar','#ff5722');
-
-    // Hourly all ports
-    const hourlyAllData=await fetchStats('hour',24);
-    updateTotalCount('total_hourly_all',hourlyAllData);
-    chartHourlyAll=renderChart('chart_hourly_all',hourlyAllData,'bar','#03dac6');
-
-    // Hourly per port
-    const portnums=[1,3,4,67,70,71];
-    const colors=['#ff5722','#2196f3','#9c27b0','#ffeb3b','#795548','#4caf50'];
-    const domIds=['chart_portnum_1','chart_portnum_3','chart_portnum_4','chart_portnum_67','chart_portnum_70','chart_portnum_71'];
-    const totalIds=['total_portnum_1','total_portnum_3','total_portnum_4','total_portnum_67','total_portnum_70','total_portnum_71'];
-
-    const allData=await Promise.all(portnums.map(pn=>fetchStats('hour',24,pn)));
-    for(let i=0;i<portnums.length;i++){
-        updateTotalCount(totalIds[i],allData[i]);
-        window['chartPortnum'+portnums[i]]=renderChart(domIds[i],allData[i],'bar',colors[i]);
+    async function fetchStats(periodType, length, filters = {}) {
+        const params = new URLSearchParams({ period_type: periodType, length, ...filters });
+        return (await mv.fetchJson(`/api/stats?${params}`)).data;
     }
 
-    // Nodes for breakdown + summary node count
-    const nodes=await fetchNodes();
-    chartHwModel=renderPieChart("chart_hw_model",processCountField(nodes,"hw_model"),"Hardware");
-    chartRole=renderPieChart("chart_role",processCountField(nodes,"role"),"Role");
-    chartChannel=renderPieChart("chart_channel",processCountField(nodes,"channel"),"Channel");
+    const sum = data => data.reduce((total, d) => total + d.count, 0);
 
-    const gateways = nodes.filter(n => n.is_mqtt_gateway);
-    chartGatewayChannel = renderPieChart(
-        "chart_gateway_channel",
-        processCountField(gateways, "channel"),
-        "Gateway Channel"
-    );
-    chartGatewayRole = renderPieChart(
-        "chart_gateway_role",
-        processCountField(gateways, "role"),
-        "Gateway Role"
-    );
-    chartGatewayFirmware = renderPieChart(
-        "chart_gateway_firmware",
-        processCountField(gateways, "firmware"),
-        "Gateway Firmware"
-    );
-
-    const summaryNodesEl = document.getElementById("summary_nodes");
-    if (summaryNodesEl) {
-        summaryNodesEl.textContent = nodes.length.toLocaleString();
-    }
-    const summaryGatewaysEl = document.getElementById("summary_gateways");
-    if (summaryGatewaysEl) {
-        summaryGatewaysEl.textContent = gateways.length.toLocaleString();
+    // One failed request leaves its own charts undrawn and the others alone.
+    async function load(source, request, draw) {
+        try {
+            draw(await request);
+            mv.loadError(source, false);
+        } catch (error) {
+            console.error(`Failed to load the ${source}:`, error);
+            mv.loadError(source, true);
+        }
     }
 
-    // Packet types pie
-    const packetSeries = portnums.map((pn, i) => ({ portnum: pn, data: allData[i] }));
-    const packetTypesData = buildPacketTypeBreakdownFromSeries(hourlyAllData, packetSeries);
-    defaultPacketTypesData = packetTypesData;
-    const formatted = packetTypesData
-        .filter(d=>d.count>0)
-        .map(d=>({
-            name: d.portnum==="other"
-                ? "Other"
-                : (PORTNUM_LABELS[d.portnum]||`Port ${d.portnum}`),
-            value: d.count
+    // Counts of nodes by a field. The names come from the mesh, so a Map holds them.
+    function countBy(nodes, field) {
+        const counts = new Map();
+        for (const node of nodes) {
+            const key = node[field] || "Unknown";
+            counts.set(key, (counts.get(key) || 0) + 1);
+        }
+        return Array.from(counts, ([name, value]) => ({
+            name,
+            label: name === "Unknown" ? mv.t("unknown", "Unknown") : name,
+            value,
         }));
-    chartPacketTypes = renderPieChart("chart_packet_types",formatted,"Packet Types (Last 24h)");
-
-    // Total packet + total seen from /api/stats/count
-    try {
-        const countsRes = await fetch("/api/stats/count");
-        if (countsRes.ok) {
-            const countsJson = await countsRes.json();
-            const elPackets = document.getElementById("summary_packets");
-            const elSeen = document.getElementById("summary_seen");
-            if (elPackets) {
-                elPackets.textContent = (countsJson.total_packets || 0).toLocaleString();
-            }
-            if (elSeen) {
-                elSeen.textContent = (countsJson.total_seen || 0).toLocaleString();
-            }
-        }
-    } catch (err) {
-        console.error("Failed to load /api/stats/count:", err);
     }
-}
 
-window.addEventListener('resize',()=>{
-    [
-        chartHourlyAll,
-        chartPortnum1,
-        chartPortnum3,
-        chartPortnum4,
-        chartPortnum67,
-        chartPortnum70,
-        chartPortnum71,
-        chartDailySnapshotPackets,
-        chartDailySnapshotNodesGateways,
-        chartDailyAll,
-        chartDailyPortnum1,
-        chartHwModel,
-        chartRole,
-        chartChannel,
-        chartGatewayChannel,
-        chartGatewayRole,
-        chartGatewayFirmware,
-        chartPacketTypes
-    ].forEach(c=>c?.resize());
-});
+    /* ---------- Charts ---------- */
 
-const modal=document.getElementById("chartModal");
-const modalChartEl=document.getElementById("modalChart");
-let modalChart=null;
+    // Draws into the box of that id, and keeps what Export CSV saves.
+    function draw(id, option, rows) {
+        const el = document.getElementById(id);
+        const chart = echarts.getInstanceByDom(el) || echarts.init(el);
+        chart.setOption({ backgroundColor: "transparent", ...option });
+        csvRows[id] = rows;
+        setDrawn(id, true);
+    }
 
-document.querySelectorAll(".expand-btn").forEach(btn=>{
-    btn.addEventListener("click",()=>{
-        const chartId=btn.getAttribute("data-chart");
-        const sourceChart=echarts.getInstanceByDom(document.getElementById(chartId));
-        if(!sourceChart)return;
-        modal.style.display="flex";
-        modalChart=echarts.init(modalChartEl);
-        modalChart.setOption(sourceChart.getOption());
-    });
-});
-
-document.getElementById("closeModal").addEventListener("click",()=>{
-    modal.style.display="none";
-    modalChart?.dispose();
-    modalChart=null;
-});
-
-function downloadCSV(filename,rows){
-    const csvContent=csvFromRows(rows);
-    const blob=new Blob([csvContent],{type:"text/csv;charset=utf-8;"});
-    const link=document.createElement("a");
-    link.href=URL.createObjectURL(blob);
-    link.setAttribute("download",filename);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-}
-
-document.querySelectorAll(".export-btn").forEach(btn=>{
-    btn.addEventListener("click",()=>{
-        const chartId=btn.getAttribute("data-chart");
-        const chart=echarts.getInstanceByDom(document.getElementById(chartId));
-        if(!chart)return;
-        const option=chart.getOption();
-        let rows=[];
-        if(option.series[0].type==="bar"||option.series[0].type==="line"){
-            const xData=option.xAxis[0].data;
-            const series = option.series || [];
-            if(series.length > 1){
-                const headers = ["Period", ...series.map(s => s.name || "Series")];
-                rows.push(headers);
-                for(let i=0;i<xData.length;i++){
-                    const row=[xData[i]];
-                    series.forEach(s=>{
-                        row.push((s.data && s.data[i]!==undefined) ? s.data[i] : "");
-                    });
-                    rows.push(row);
-                }
-            }else{
-                rows.push(["Period","Count"]);
-                const yData=series[0].data;
-                for(let i=0;i<xData.length;i++) rows.push([xData[i],yData[i]]);
-            }
+    function setDrawn(id, drawn) {
+        for (const button of document.querySelectorAll(`[data-expand="${id}"], [data-export="${id}"]`)) {
+            button.disabled = !drawn;
         }
-        if(option.series[0].type==="pie"){
-            rows.push(["Name","Value","Percentage"]);
-            const total=option.series[0].data.reduce((sum,d)=>sum+d.value,0);
-            option.series[0].data.forEach(d=>{
-                const percent=Math.round((d.value/total)*100);
-                rows.push([d.name,d.value,percent+"%"]);
-            });
-        }
-        downloadCSV(chartId+".csv",rows);
+    }
+
+    const axes = labels => ({
+        // containLabel keeps the numbers whole on narrow screens.
+        grid: { left: "3%", right: "6%", bottom: 10, containLabel: true },
+        xAxis: {
+            type: "category",
+            data: labels,
+            axisLine: { lineStyle: { color: "#aaa" } },
+            axisLabel: { rotate: 45, color: "#ccc" },
+        },
+        yAxis: {
+            type: "value",
+            axisLine: { lineStyle: { color: "#aaa" } },
+            axisLabel: { color: "#ccc" },
+        },
     });
-});
 
-document.getElementById("channelSelect").addEventListener("change", async (e)=>{
-    const channel = e.target.value;
-    const packetTypesData = channel ? await fetchPacketTypeBreakdown(channel) : defaultPacketTypesData;
-    const formatted = packetTypesData
-        .filter(d=>d.count>0)
-        .map(d=>({
-            name: d.portnum==="other"
-                ? "Other"
-                : (PORTNUM_LABELS[d.portnum]||`Port ${d.portnum}`),
-            value: d.count
-        }));
-    chartPacketTypes?.dispose();
-    chartPacketTypes = renderPieChart("chart_packet_types",formatted,"Packet Types (Last 24h)");
-});
+    function drawBars(id, totalId, data, color) {
+        const periods = data.map(d => String(d.period ?? ""));
+        const counts = data.map(d => d.count);
+        document.getElementById(totalId).textContent = sum(data).toLocaleString();
+        draw(
+            id,
+            {
+                tooltip: { trigger: "axis" },
+                ...axes(periods),
+                series: [{ type: "bar", data: counts, itemStyle: { color } }],
+            },
+            [["Period", "Count"], ...periods.map((period, i) => [period, counts[i]])]
+        );
+    }
 
-document.getElementById("snapshotPacketsRange")?.addEventListener("change", renderSnapshotCharts);
-document.getElementById("snapshotNodesGatewaysRange")?.addEventListener("change", renderSnapshotCharts);
+    function makeLine(name, color, data) {
+        return {
+            name,
+            type: "line",
+            smooth: true,
+            connectNulls: true,
+            showSymbol: true,
+            symbol: "circle",
+            symbolSize: 7,
+            lineStyle: {
+                width: 2,
+                color,
+                shadowColor: color.replace("1)", "0.35)"),
+                shadowBlur: 8,
+                shadowOffsetY: 3,
+            },
+            itemStyle: { color, borderColor: "#000", borderWidth: 1 },
+            areaStyle: {
+                color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                    { offset: 0, color: color.replace("1)", "0.5)") },
+                    { offset: 0.6, color: color.replace("1)", "0.2)") },
+                    { offset: 1, color: "rgba(0,0,0,0)" },
+                ]),
+            },
+            data,
+        };
+    }
 
-// Kick everything off
-init();
+    function drawLines(id, dates, series, rows) {
+        draw(
+            id,
+            {
+                tooltip: { trigger: "axis" },
+                legend: { data: series.map(s => s.name), textStyle: { color: "#ccc" } },
+                ...axes(dates),
+                series,
+            },
+            rows
+        );
+    }
 
-// --- Load config and translations ---
-async function loadConfigAndTranslations() {
-    let langCode = "en";
-    try {
-        if (window.site_config?.site) {
-            langCode = window.site_config.site.language || "en";
+    // The 20 largest slices and "Other". Slices have an English name for the file and a label.
+    function drawPie(id, data) {
+        const sorted = [...data].sort((a, b) => b.value - a.value);
+        const slices = sorted.slice(0, 20);
+        if (sorted.length > 20) {
+            const value = sorted.slice(20).reduce((total, d) => total + d.value, 0);
+            slices.push({ name: "Other", label: mv.t("other", "Other"), value });
+        }
+        const total = slices.reduce((all, d) => all + d.value, 0);
+        draw(
+            id,
+            {
+                tooltip: {
+                    trigger: "item",
+                    formatter: p => `${escapeHtml(p.name)}: ${Math.round(p.percent)}% (${p.value})`,
+                },
+                series: [
+                    {
+                        type: "pie",
+                        radius: ["30%", "70%"],
+                        center: ["50%", "50%"],
+                        avoidLabelOverlap: true,
+                        itemStyle: { borderRadius: 6, borderColor: "#181818", borderWidth: 2 },
+                        label: { show: true, formatter: "{b}\n{d}%", color: "#ccc", fontSize: 10 },
+                        labelLine: { show: true, length: 10, length2: 6 },
+                        data: slices.map(d => ({ name: d.label, value: d.value })),
+                    },
+                ],
+            },
+            [
+                ["Name", "Value", "Percentage"],
+                ...slices.map(d => [d.name, d.value, Math.round((d.value / total) * 100) + "%"]),
+            ]
+        );
+    }
+
+    // The snapshots of the last so many days, counted back from the newest one.
+    function inRange(range) {
+        if (range === "all" || !snapshots.length) return snapshots;
+        const time = d => Date.parse(`${d.date}T00:00:00Z`);
+        const cutoff = Math.max(...snapshots.map(time)) - (Number(range) - 1) * 86400000;
+        return snapshots.filter(d => time(d) >= cutoff);
+    }
+
+    function drawPacketHistory() {
+        if (!snapshots) return;
+        const data = inRange(packetsRange.value);
+        const dates = data.map(d => d.date || "");
+        const packets = data.map(d => d.packet_count ?? 0);
+        drawLines(
+            "chart_daily_snapshot_packets",
+            dates,
+            [makeLine(mv.t("series_packets", "Packets"), "rgba(255,214,82,1)", packets)],
+            [["Period", "Count"], ...dates.map((date, i) => [date, packets[i]])]
+        );
+    }
+
+    function drawNodeHistory() {
+        if (!snapshots) return;
+        const data = inRange(nodesRange.value);
+        const dates = data.map(d => d.date || "");
+        const nodes = data.map(d => d.node_count ?? 0);
+        const gateways = data.map(d => d.gateway_count ?? 0);
+        drawLines(
+            "chart_daily_snapshot_nodes_gateways",
+            dates,
+            [
+                makeLine(mv.t("series_nodes", "Nodes"), "rgba(79,155,255,1)", nodes),
+                makeLine(mv.t("series_gateways", "Gateways"), "rgba(138,255,108,1)", gateways),
+            ],
+            [["Period", "Nodes", "Gateways"], ...dates.map((date, i) => [date, nodes[i], gateways[i]])]
+        );
+    }
+
+    // All ports of the last 24 hours, split into the known ones and "Other".
+    async function fetchPacketTypes(all, perPort) {
+        const [allData, ...ports] = await Promise.all([all, ...perPort]);
+        const slices = ports.map((data, i) => {
+            const name = window.PORT_LABEL_MAP[PORTNUMS[i]];
+            return { name, label: name, value: sum(data) };
+        });
+        const other = sum(allData) - slices.reduce((total, d) => total + d.value, 0);
+        if (other > 0) slices.push({ name: "Other", label: mv.t("other", "Other"), value: other });
+        return slices.filter(d => d.value > 0);
+    }
+
+    async function showPacketTypes(request) {
+        const id = "chart_packet_types";
+        const number = ++latestTypes;
+        let slices = null;
+        try {
+            slices = await request;
+        } catch (error) {
+            console.error("Failed to load the packet types:", error);
+        }
+        if (number !== latestTypes) return;
+        mv.loadError("packet types", !slices);
+        if (slices) {
+            drawPie(id, slices);
         } else {
-            const resConfig = await fetch("/api/config");
-            const cfg = await resConfig.json();
-            window.site_config = cfg;
-            langCode = cfg?.site?.language || "en";
+            // The chart of another channel would pass for this one's.
+            echarts.getInstanceByDom(document.getElementById(id))?.dispose();
+            setDrawn(id, false);
         }
-    } catch(err) {
-        console.error("Failed to load /api/config:", err);
-        window.site_config = { site: { language: "en" } };
     }
 
-    try {
-        const resLang = await fetch(`/api/lang?lang=${langCode}&section=stats`);
-        window.statsTranslations = await resLang.json();
-    } catch(err) {
-        console.error("Stats translation load failed:", err);
-        window.statsTranslations = {};
+    function loadPacketTypes(filters) {
+        return fetchPacketTypes(
+            fetchStats("hour", 24, filters),
+            PORTNUMS.map(portnum => fetchStats("hour", 24, { portnum, ...filters }))
+        );
     }
 
-    // Apply translations
-    const t = window.statsTranslations || {};
-    document.querySelectorAll("[data-translate-lang]").forEach(el=>{
-        const key = el.getAttribute("data-translate-lang");
-        if(t[key]) el.textContent = t[key];
+    /* ---------- Controls ---------- */
+
+    packetsRange.addEventListener("change", drawPacketHistory);
+    nodesRange.addEventListener("change", drawNodeHistory);
+
+    for (const button of document.querySelectorAll("[data-expand]")) {
+        button.addEventListener("click", () => {
+            const chart = echarts.getInstanceByDom(document.getElementById(button.dataset.expand));
+            const title = button.closest(".mv-card").querySelector("h2").textContent;
+            mv.expandChart(chart, title.trim());
+        });
+    }
+
+    for (const button of document.querySelectorAll("[data-export]")) {
+        button.addEventListener("click", () => {
+            const id = button.dataset.export;
+            const link = document.createElement("a");
+            const csv = new Blob([csvFromRows(csvRows[id])], { type: "text/csv;charset=utf-8;" });
+            link.href = URL.createObjectURL(csv);
+            link.download = `${id}.csv`;
+            document.body.append(link);
+            link.click();
+            link.remove();
+        });
+    }
+
+    window.addEventListener("resize", () => {
+        for (const el of document.querySelectorAll(".chart-card .mv-chart")) {
+            echarts.getInstanceByDom(el)?.resize();
+        }
     });
-}
 
-// Call after init
-loadConfigAndTranslations();
+    /* ---------- Load ---------- */
+
+    await mv.ready;
+
+    // The first packet types chart shares its requests with the two hourly charts.
+    const hourlyAll = fetchStats("hour", 24);
+    const hourlyPorts = PORTNUMS.map(portnum => fetchStats("hour", 24, { portnum }));
+    const hourlyText = hourlyPorts[0];
+    const firstTypes = fetchPacketTypes(hourlyAll, hourlyPorts);
+    firstTypes.then(slices => (allChannelTypes = slices), () => {});
+    showPacketTypes(firstTypes);
+
+    channelSelect.addEventListener("change", () => {
+        const channel = channelSelect.value;
+        if (channel) showPacketTypes(loadPacketTypes({ channel }));
+        else showPacketTypes(allChannelTypes ?? loadPacketTypes({}));
+    });
+
+    load("snapshots", mv.fetchJson("/api/snapshots/daily"), ({ data }) => {
+        snapshots = data;
+        drawPacketHistory();
+        drawNodeHistory();
+    });
+    load("daily text packets", fetchStats("day", 14, { portnum: 1 }), data =>
+        drawBars("chart_daily_portnum_1", "total_daily_portnum_1", data, "#ff5722")
+    );
+    load("hourly packets", hourlyAll, data =>
+        drawBars("chart_hourly_all", "total_hourly_all", data, "#03dac6")
+    );
+    load("hourly text packets", hourlyText, data =>
+        drawBars("chart_portnum_1", "total_portnum_1", data, "#ff5722")
+    );
+    load("nodes", mv.fetchJson("/api/nodes"), ({ nodes }) => {
+        const gateways = nodes.filter(node => node.is_mqtt_gateway);
+        document.getElementById("summary_nodes").textContent = nodes.length.toLocaleString();
+        document.getElementById("summary_gateways").textContent = gateways.length.toLocaleString();
+        drawPie("chart_hw_model", countBy(nodes, "hw_model"));
+        drawPie("chart_role", countBy(nodes, "role"));
+        drawPie("chart_channel", countBy(nodes, "channel"));
+        drawPie("chart_gateway_channel", countBy(gateways, "channel"));
+        drawPie("chart_gateway_role", countBy(gateways, "role"));
+        drawPie("chart_gateway_firmware", countBy(gateways, "firmware"));
+    });
+    load("packet totals", mv.fetchJson("/api/stats/count"), totals => {
+        document.getElementById("summary_packets").textContent = totals.total_packets.toLocaleString();
+        document.getElementById("summary_seen").textContent = totals.total_seen.toLocaleString();
+    });
+
+    // Without the channels, only that choice is missing.
+    mv.fetchJson("/api/channels").then(
+        ({ channels = [] }) => {
+            for (const channel of channels) channelSelect.add(new Option(channel, channel));
+        },
+        error => console.error("Failed to load the channels:", error)
+    );
+});
 </script>
 {% endblock %}
