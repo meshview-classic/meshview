@@ -306,9 +306,9 @@
         (longName || "").trim() || `${mv.t("node_fallback", "Node")} ${nodeId}`;
 
     // A packet from /api/packets as a row. Its link to the packet shows the icon.
+    // Pages rely on this: the last child is the message cell, and data-time is import_time_us.
     mv.messageRow = function (packet, icon) {
         const row = document.createElement("div");
-        row.dataset.packetId = packet.id;
         row.dataset.time = packet.import_time_us || 0;
         const details = mv.t("view_packet_details", "View packet details");
         row.innerHTML = `
@@ -322,7 +322,7 @@
         return row;
     };
 
-    // Newest on top, in whatever order the answers arrive.
+    // Newest on top, in whatever order the answers arrive. For rows made by mv.messageRow.
     mv.addMessage = function (list, row) {
         const older = [...list.children].find(
             other => Number(other.dataset.time) < Number(row.dataset.time)

@@ -32,21 +32,31 @@ document.addEventListener("DOMContentLoaded", async () => {
     const list = document.getElementById("chat-log");
     const empty = document.getElementById("net-empty");
     const total = document.getElementById("total-count");
-    const listedNodes = new Set();
+    const listed = new Map(); // node id -> its row
 
     function showList() {
         total.hidden = false;
-        document.getElementById("total-count-value").textContent = listedNodes.size;
-        empty.hidden = listedNodes.size > 0;
+        document.getElementById("total-count-value").textContent = listed.size;
+        empty.hidden = listed.size > 0;
+    }
+
+    // A report that has left the six days goes, so that its device can be listed again.
+    function removeExpired(since) {
+        for (const [nodeId, row] of listed) {
+            if (Number(row.dataset.time) > since) continue;
+            row.remove();
+            listed.delete(nodeId);
+        }
     }
 
     // One row per device, for its earliest report.
     function addPackets(packets) {
         const oldestFirst = [...packets].sort((a, b) => a.import_time_us - b.import_time_us);
         for (const packet of oldestFirst) {
-            if (listedNodes.has(packet.from_node_id)) continue;
-            listedNodes.add(packet.from_node_id);
-            mv.addMessage(list, mv.messageRow(packet, "✉️"));
+            if (listed.has(packet.from_node_id)) continue;
+            const row = mv.messageRow(packet, "✉️");
+            listed.set(packet.from_node_id, row);
+            mv.addMessage(list, row);
         }
     }
 
@@ -55,7 +65,9 @@ document.addEventListener("DOMContentLoaded", async () => {
         const url =
             `/api/packets?portnum=1&contains=${encodeURIComponent(tag)}&since=${since}&limit=1000`;
         try {
-            addPackets((await mv.fetchJson(url)).packets);
+            const { packets } = await mv.fetchJson(url);
+            removeExpired(since);
+            addPackets(packets);
             mv.loadError("net", false);
             showList();
         } catch (error) {
