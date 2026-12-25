@@ -1,0 +1,38 @@
+name: Checks
+
+# container.yml runs these on every push, before it builds the image
+on:
+  workflow_call:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      # The traceroute graph tests are skipped without Graphviz
+      - name: Install Graphviz
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends graphviz
+
+      - name: Install packages
+        run: |
+          pip install uv "ruff==0.17.8"
+          uv pip install --system -r requirements.txt -r pyproject.toml --extra dev
+
+      - name: Ruff check
+        run: ruff check --output-format=github .
+
+      - name: Ruff format (check-only)
+        run: ruff format --check .
+
+      - name: Tests
+        run: python -m pytest
