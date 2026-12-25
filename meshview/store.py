@@ -64,19 +64,20 @@ async def get_packets(
         # Text messages are compared here: SQL would stop at the first zero byte of the packet.
         # The packet around the text can match too, so the caller checks the decoded text.
         if contains and portnum == PortNum.TEXT_MESSAGE_APP:
-            # Direct messages stay out, as below.
-            conditions.append(models.Packet.to_node_id == BROADCAST_NODE_ID)
+            # Direct messages stay out, as below. The "+ 0" keeps SQLite from using the index on
+            # to_node_id: most packets are broadcasts, so it would read nearly all of them.
+            conditions.append(models.Packet.to_node_id + 0 == BROADCAST_NODE_ID)
             texts = await session.execute(
                 select(models.Packet.id, models.Packet.payload)
                 .where(*conditions)
                 .order_by(models.Packet.import_time_us.desc())
                 .limit(MAX_SEARCHED_TEXTS)
             )
-            wanted = contains.lower()
+            wanted = contains.casefold()  # unlike lower(), gives Σ one form
             found = (
                 packet_id
                 for packet_id, payload in texts
-                if payload and wanted in payload.decode("utf-8", errors="replace").lower()
+                if payload and wanted in payload.decode("utf-8", errors="replace").casefold()
             )
             conditions = [models.Packet.id.in_(list(islice(found, limit)))]
 

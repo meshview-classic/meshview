@@ -31,7 +31,7 @@ menu are the same as before, and so is `config.ini`.
 - Temperatures below zero are in the Environment chart on the node page and in its CSV file.
 - The CSV file of the "Packets per Day" chart holds the counts. Before, it had only a header.
 - A node with a known location has a map on its page, also when none of its position packets are stored. Predicted Coverage works there too, and says when there is nothing to draw.
-- Weekly Net finds all check-ins on a busy mesh. Before, it only searched the newest 1,000 text messages.
+- Weekly Net finds early check-ins on a busy mesh too. It searches the newest 20,000 text messages instead of 1,000.
 - `/node/` or `/api/packets` with an invalid node number no longer lists everyone's packets.
 - The map on a packet's page no longer zooms in all the way when only the sender's position is known.
 - Copy and share buttons show the link to copy by hand when the browser blocks copying, as it does on sites without HTTPS.

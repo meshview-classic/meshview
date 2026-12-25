@@ -5,6 +5,7 @@ import time
 import pytest
 import pytest_asyncio
 from aiohttp.test_utils import TestClient, TestServer
+from sqlalchemy import event
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from meshtastic.protobuf.mesh_pb2 import MeshPacket
@@ -16,11 +17,13 @@ BROADCAST = 0xFFFFFFFF
 NOW = int(time.time() * 1_000_000)
 
 
-def text(packet_id, words, *, to=BROADCAST, sender=5):
+def text(packet_id, words, *, to=BROADCAST, sender=5, bitfield=None):
     """A text message; a higher id is newer."""
     message = MeshPacket(id=packet_id, to=to)
     message.decoded.portnum = PortNum.TEXT_MESSAGE_APP
     message.decoded.payload = words.encode()
+    if bitfield is not None:
+        message.decoded.bitfield = bitfield  # follows the text in the stored packet
     return Packet(
         id=packet_id,
         portnum=PortNum.TEXT_MESSAGE_APP,
@@ -98,3 +101,36 @@ async def test_a_text_search_reads_a_limited_number_of_messages(search, monkeypa
     await search([text(n, "tag" if n < 3 else "other") for n in range(1, 6)])
     assert await search(portnum="1", contains="tag") == []
     assert await search(portnum="1", contains="other") == [5, 4, 3]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("tag", ["#ΑΘΗΝΑΣ", "#αθηνας", "#Αθήνας"])
+async def test_a_text_search_finds_words_ending_in_sigma(search, tag):
+    # Lower case of Σ depends on what follows it, here the "H" of the bitfield.
+    words = "#ΑΘΉΝΑΣ" if "ή" in tag else "#ΑΘΗΝΑΣ"
+    await search([text(1, words, bitfield=1), text(2, words), text(3, f"{words} 73")])
+    assert await search(portnum="1", contains=tag) == [3, 2, 1]
+
+
+@pytest.mark.asyncio
+async def test_a_text_search_reads_only_its_time_range(monkeypatch):
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    monkeypatch.setattr(database, "async_session", async_sessionmaker(engine))
+    asked = []
+    event.listen(
+        engine.sync_engine,
+        "before_cursor_execute",
+        lambda conn, cursor, statement, parameters, *rest: asked.append((statement, parameters)),
+    )
+    try:
+        async with engine.begin() as conn:
+            await conn.run_sync(Base.metadata.create_all)
+        asked.clear()
+        await store.get_packets(portnum=PortNum.TEXT_MESSAGE_APP, contains="x", after=NOW)
+        statement, parameters = asked[0]
+        async with engine.connect() as conn:
+            plan = await conn.exec_driver_sql(f"EXPLAIN QUERY PLAN {statement}", parameters)
+            steps = [row[-1] for row in plan]
+        assert len(steps) == 1 and "idx_packet_import_time_us" in steps[0], steps
+    finally:
+        await engine.dispose()

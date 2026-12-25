@@ -378,7 +378,8 @@ async def api_packets(request):
         if portnum == PortNum.TEXT_MESSAGE_APP:
             ui_packets = [p for p in ui_packets if p.payload and not SEQ_REGEX.fullmatch(p.payload)]
             if contains:
-                ui_packets = [p for p in ui_packets if contains.lower() in p.payload.lower()]
+                wanted = contains.casefold()
+                ui_packets = [p for p in ui_packets if wanted in p.payload.casefold()]
 
         # --- Sort descending by import_time_us ---
         ui_packets.sort(
