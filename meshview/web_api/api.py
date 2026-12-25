@@ -245,6 +245,15 @@ async def api_nodes(request):
             except ValueError:
                 days_active = None
 
+        # No node has a value that does not fit its column, and PostgreSQL refuses such values.
+        try:
+            if node_id is not None:
+                node_id = parse_db_int(node_id)
+            if days_active is not None:
+                parse_db_int(str(days_active), bits=27)  # its microseconds then fit 64 bits
+        except ValueError:
+            return web.json_response({"nodes": []})
+
         # Fetch nodes from database
         nodes = await store.get_nodes(
             node_id=node_id, role=role, channel=channel, hw_model=hw_model, days_active=days_active

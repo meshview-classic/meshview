@@ -9,7 +9,7 @@ menu are the same as before, and so is `config.ini`.
 - Mesh Graphs is dark, like the other pages. It starts with a new "All Channels" choice that shows every channel at once. You can drag nodes, and a search moves the view to the node it finds.
 - Every page has its title in the same place, and the menu marks the page you are on. "Live Feed" is now called "See Everything", like its menu entry.
 - Button colors have a meaning: blue runs something, green exports or shares, red clears, yellow is for favorites, and everything else is grey.
-- Tables, filters and links look the same on every page. Missing values show as "—" instead of "N/A" or an empty cell.
+- Tables, filters and links look the same on every page. Missing values show as "—" instead of "N/A" or an empty cell, and the Nodes page lists a node without a name as "Node" with its number.
 - Times follow your browser's language and time zone. Only the dates on the Stats charts still come from the server, normally in UTC. Lists of packets and messages show the date too; point at a time to see it in full.
 - On Live Map and Mesh Graphs, traceroute links are orange and neighbor links are blue.
 - Expanded charts, QR codes and the packet list in Reliability open in the same kind of pop-up. Close it with ✕, Esc or a click outside.
@@ -27,8 +27,11 @@ menu are the same as before, and so is `config.ini`.
 - The legend on Live Map is on the map again, with a background.
 - Reliability starts with an empty search instead of a node from another mesh. Packets whose reports could not be loaded no longer count as missed.
 - Weekly Net shows new check-ins without a reload, and nodes without a name no longer appear as "undefined".
+- See Everything also shows the names of nodes that joined after you opened the page.
+- Predicted Coverage on the node page says when there is nothing to draw, and is hidden when the page has no map.
+- The map on a packet's page no longer zooms in all the way when only the sender's position is known.
 - Copy and share buttons show the link to copy by hand when the browser blocks copying, as it does on sites without HTTPS.
-- Mesh Graphs, Reliability and Traceroute are translated into Spanish and Russian, and missing texts on other pages are filled in. No native speaker has checked the new texts yet, so corrections are welcome.
+- Mesh Graphs, Reliability and Traceroute are translated into Spanish and Russian, and missing texts on other pages are filled in. No native speaker has checked the new texts yet, so corrections are welcome. Browsers and screen readers are now told which language a page is in.
 - `/api/nodes` returns HTTP 500 when the database fails, instead of an empty list. If you have tools that read it, check that they handle this.
 
 ### Other changes

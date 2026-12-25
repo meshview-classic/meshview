@@ -131,6 +131,8 @@ meshview/
 
 ### Adding a New Web Page
 
+Follow `docs/UI_Guidelines.md`, and use the shared `base.html`, `static/site.css` and `static/ui.js` instead of copies.
+
 1. Create template in `meshview/templates/`
 2. Add route in `meshview/web.py`
 3. Add navigation link if needed (check existing templates for pattern)

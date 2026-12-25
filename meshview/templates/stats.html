@@ -245,9 +245,17 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
     }
 
+    // Only slanted dates need space left of the numbers, and narrow charts have none.
+    function dateMedia(count) {
+        const [narrow, wide] = mv.dateLabels(count, 45);
+        narrow.option.grid = { left: 10 };
+        wide.option.grid = { left: 48 };
+        return [narrow, wide];
+    }
+
     const axes = labels => ({
-        // containLabel keeps the numbers whole on narrow screens. The first slanted date needs the 48 px.
-        grid: { left: 48, right: "6%", bottom: 10, containLabel: true },
+        // containLabel keeps the numbers whole on narrow screens.
+        grid: { right: "6%", bottom: 10, containLabel: true },
         xAxis: {
             type: "category",
             data: labels,
@@ -259,7 +267,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             axisLine: { lineStyle: { color: "#aaa" } },
             axisLabel: { color: "#ccc" },
         },
-        media: mv.dateLabels(labels.length, 45),
+        media: dateMedia(labels.length),
     });
 
     function drawBars(id, totalId, data, color) {

@@ -249,7 +249,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     const rowHtml = node => `
         <tr>
             <td>${orDash(node.short_name)}</td>
-            <td><a href="/node/${node.node_id}">${orDash(node.long_name)}</a></td>
+            <td><a href="/node/${node.node_id}">${escapeHtml(
+                mv.nodeName(node.long_name, node.node_id)
+            )}</a></td>
             <td>${orDash(node.hw_model)}</td>
             <td>${orDash(node.firmware)}</td>
             <td>${orDash(node.role)}</td>

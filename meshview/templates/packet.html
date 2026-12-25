@@ -306,7 +306,7 @@
         section.hidden = false;
     }
 
-    if (bounds.length) map.fitBounds(bounds, { padding: [40, 40] });
+    if (bounds.length) map.fitBounds(bounds, { padding: [40, 40], maxZoom: 13 });
 })();
 </script>
 {% endblock %}

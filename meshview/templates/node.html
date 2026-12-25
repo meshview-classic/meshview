@@ -3,7 +3,7 @@
 {% block page_icon %}📡{% endblock %}
 {% block lang_section %}node{% endblock %}
 
-{#- The hidden ones need the node's details, or its public key. #}
+{#- The hidden ones need the node's public key, or its details and the map. #}
 {% block page_tools %}
 <button type="button" id="copy-url" class="btn btn-sm btn-success" hidden>
     📋 <span data-translate-lang="copy_import_url">Copy Import URL</span>
@@ -294,7 +294,6 @@ document.addEventListener("DOMContentLoaded", async () => {
         };
         for (const [name, text] of Object.entries(texts)) byId(`info-${name}`).textContent = text || "—";
         byId("node-info").hidden = false;
-        byId("coverage").hidden = byId("coverage-help").hidden = !position;
         loadCounts(node);
         loadContact(node);
     }
@@ -418,6 +417,8 @@ document.addEventListener("DOMContentLoaded", async () => {
             byId("map").hidden = true;
             return;
         }
+        // The coverage is drawn on the map, around where the node says it is.
+        byId("coverage").hidden = byId("coverage-help").hidden = !(node && positionOf(node));
         const popupHtml = node && mapPopupHtml(node);
         const latest = track.at(-1);
         L.polyline(track, { color: "#052152", weight: 2 }).addTo(map);
@@ -464,7 +465,7 @@ document.addEventListener("DOMContentLoaded", async () => {
                 `/api/coverage/${encodeURIComponent(nodeId)}?mode=perimeter`
             );
             if (!perimeter || perimeter.length < 3) {
-                console.warn("Coverage perimeter missing or too small");
+                mv.note(button, mv.t("coverage_none", "No coverage predicted for this node."));
                 return;
             }
             coverage = L.polygon(perimeter, {
@@ -478,6 +479,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             map.invalidateSize();
         } catch (error) {
             console.error("Failed to load the coverage:", error);
+            mv.note(button, mv.t("coverage_failed", "Couldn't load the coverage."));
         } finally {
             button.disabled = false;
         }

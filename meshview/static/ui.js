@@ -71,7 +71,6 @@
             return mv.config;
         }
     );
-    window._siteConfigPromise = configLoaded; // for pages that do not use mv.ready yet
 
     async function loadSection(section) {
         if (!section) return {};
@@ -476,6 +475,7 @@
     mv.ready = (async () => {
         try {
             await configLoaded;
+            document.documentElement.lang = mv.config.site.language || "en";
             const [base, page] = await Promise.all([loadSection("base"), loadSection(langSection)]);
             baseTexts = base;
             texts = { ...base, ...page };
