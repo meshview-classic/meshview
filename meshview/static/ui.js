@@ -330,6 +330,70 @@
         list.insertBefore(row, older || null);
     };
 
+    /* ---------- Packets in a .mv-table, as on See Everything ----------
+       A packet's row is followed by a row with its payload:
+         <tr>...<td>${mv.packetIdHtml(packet)}</td>...<td>${mv.portHtml(packet)}</td></tr>
+         <tr class="payload-row"><td class="payload-cell" colspan="6">escaped payload</td></tr>
+       The page loads portmaps.js for the port names. */
+
+    const notANode = text => `<span class="fst-italic text-body-secondary">${escapeHtml(text)}</span>`;
+
+    // A sender or receiver. Without a name, the link shows the id.
+    mv.nodeLinkHtml = function (nodeId, name) {
+        if (nodeId === 0xffffffff) return notANode(mv.t("all_broadcast", "All"));
+        if (nodeId === 1) return notANode(mv.t("direct_to_mqtt", "direct to MQTT"));
+        return `<a href="/node/${nodeId}">${escapeHtml(name || nodeId)}</a>`;
+    };
+
+    // The arrow that shows the payload row, and the Packet ID as a link to the packet.
+    mv.packetIdHtml = function (packet) {
+        const none = (title, text) =>
+            `<span class="text-secondary" title="${escapeHtml(title)}">${escapeHtml(text)}</span>`;
+        let id;
+        if (packet.packet_id) {
+            id = `<a href="/packet/${packet.storage_id || packet.id}">${packet.packet_id}</a>`;
+        } else if (packet.portnum === 73) {
+            id = none(
+                mv.t("mqtt_map_report", "MQTT map report"),
+                mv.t("not_at_packet", "Not at Packet")
+            );
+        } else {
+            id = none(mv.t("no_packet_id", "No Meshtastic packet ID"), "—");
+        }
+        return `<span class="toggle-btn">▶</span>${id}`;
+    };
+
+    // The port label, with a map pin for a position and a link for a traceroute.
+    mv.portHtml = function (packet) {
+        const { portnum } = packet;
+        const payload = packet.payload || "";
+        let html = `<span class="port-tag"
+            style="background-color:${window.PORT_COLOR_MAP[portnum] || "#6c757d"}"
+            title="${escapeHtml(payload)}">${window.PORT_LABEL_MAP[portnum] || "Unknown"}</span>
+            <span class="text-secondary">(${portnum})</span>`;
+        if (portnum === 3) {
+            const latitude = payload.match(/latitude_i:\s*(-?\d+)/);
+            const longitude = payload.match(/longitude_i:\s*(-?\d+)/);
+            if (latitude && longitude) {
+                const position = `${latitude[1] / 1e7},${longitude[1] / 1e7}`;
+                html += ` <a class="ms-1" href="https://www.google.com/maps?q=${position}"
+                    target="_blank" rel="noopener">📍</a>`;
+            }
+        }
+        if (portnum === 70) {
+            const traceId = payload.match(/ID:\s*(\d+)/i)?.[1] || packet.id;
+            html += ` <a class="ms-1" href="/traceroute/${traceId}">⮕</a>`;
+        }
+        return html;
+    };
+
+    document.addEventListener("click", event => {
+        const button = event.target.closest(".mv-table .toggle-btn");
+        if (!button) return;
+        const expanded = button.closest("tr").classList.toggle("expanded");
+        button.textContent = expanded ? "▼" : "▶";
+    });
+
     /* ---------- Start ---------- */
 
     const pageParsed = new Promise(resolve =>

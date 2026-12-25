@@ -19,6 +19,11 @@
     "copy_by_hand": "Copia este texto:",
     "node_fallback": "Nodo",
     "view_packet_details": "Ver detalles del paquete",
+    "all_broadcast": "Todos",
+    "direct_to_mqtt": "Directo a MQTT",
+    "mqtt_map_report": "Informe de mapa por MQTT",
+    "not_at_packet": "No es un paquete",
+    "no_packet_id": "Sin ID de paquete Meshtastic",
     "load_error": "No se pudieron cargar los datos. Intenta recargar la página.",
     "time_just_now": "justo ahora",
     "time_min_ago": "min atrás",
@@ -181,18 +186,14 @@
   },
 
   "firehose": {
-    "live_feed": "📡 Flujo en vivo",
+    "no_packets": "No se encontraron paquetes.",
     "pause": "Pausar",
     "resume": "Reanudar",
     "time": "Hora",
     "packet_id": "ID de paquete",
     "from": "De",
     "to": "A",
-    "channel": "Canal",
-    "all_channels": "Todos los canales",
-    "port": "Puerto",
-    "direct_to_mqtt": "Directo a MQTT",
-    "all_broadcast": "Todos"
+    "port": "Puerto"
   },
 
   "node": {

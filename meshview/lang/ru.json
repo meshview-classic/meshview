@@ -19,6 +19,11 @@
         "copy_by_hand": "Скопируйте этот текст:",
         "node_fallback": "Нода",
         "view_packet_details": "Просмотреть детали пакета",
+        "all_broadcast": "Все",
+        "direct_to_mqtt": "напрямую к MQTT",
+        "mqtt_map_report": "Отчёт карты по MQTT",
+        "not_at_packet": "Не пакет",
+        "no_packet_id": "Нет ID пакета Meshtastic",
         "load_error": "Не удалось загрузить данные. Попробуйте перезагрузить страницу.",
         "time_just_now": "только что",
         "time_min_ago": "мин назад",
@@ -167,7 +172,7 @@
         "node_not_found": "Узел не найден в текущем канале!"
     },
     "firehose": {
-        "live_feed": "📡 Прямой эфир",
+        "no_packets": "Пакеты не найдены.",
         "pause": "Пауза",
         "resume": "Продолжить",
         "time": "Время",
@@ -187,7 +192,6 @@
         "telemetry": "Телеметрия",
         "trace_route": "Трассировка маршрута",
         "neighbor_info": "Neighbor Info",
-        "direct_to_mqtt": "напрямую к MQTT",
         "all": "Все",
         "map": "Карта",
         "graph": "Диаграмма"
