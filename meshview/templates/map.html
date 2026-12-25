@@ -395,10 +395,7 @@ function fitMapHeight(){
     const top = wrapper.getBoundingClientRect().top + window.scrollY;
     // Room below the map for one row of filters and the space around it.
     const row = document.querySelector("#filter-container label").offsetHeight + 16;
-    const height = `${Math.round(Math.max(screen / 2, screen - top - row))}px`;
-    if(wrapper.style.height === height) return;
-    wrapper.style.height = height;
-    map.invalidateSize();
+    wrapper.style.height = `${Math.round(Math.max(screen / 2, screen - top - row))}px`;
 }
 
 function setStartView(site){
@@ -426,6 +423,8 @@ async function startMap(){
         channelColorOverrides.set(normalizeChannelName(channel), color);
     }
 
+    // First: the layer control makes Leaflet store the map's size.
+    fitMapHeight();
     L.control.layers(baseLayers, {
         [mv.t("layer_nodes", "Nodes")]: nodeLayer,
         [mv.t("layer_reach", "Packets Reach")]: packetSeenLayer,
@@ -436,11 +435,12 @@ async function startMap(){
     legend.onAdd = () => document.getElementById("map-legend");
     legend.addTo(map);
 
-    fitMapHeight();
     setStartView(site);
     // The header, the title row and the error line move the map's top.
     new ResizeObserver(() => requestAnimationFrame(fitMapHeight)).observe(document.body);
     window.addEventListener("resize", fitMapHeight);
+    // Leaflet keeps the size it last saw. Whenever the box changes, tell it; the middle stays put.
+    new ResizeObserver(() => map.invalidateSize()).observe(document.getElementById("map"));
 
     mapInterval = parseInt(site.map_interval, 10) || 0;
     startPacketFetcher();
@@ -455,10 +455,9 @@ async function loadNodes(){
     if(nodesLoaded || nodesLoading) return;
     nodesLoading = true;
 
-    let loaded;
     try {
         const data = await mv.fetchJson('/api/nodes?days_active=3');
-        loaded = data.nodes.map(n=>({
+        const loaded = data.nodes.map(n=>({
             key: n.node_id ?? n.id,
             id: n.id,
             node_id: n.node_id,
@@ -474,15 +473,15 @@ async function loadNodes(){
             is_mqtt_gateway: n.is_mqtt_gateway === true,
             isRouter: (n.role||"").toLowerCase().includes("router")
         }));
+        await mapStarted;
+        showNodes(loaded);
+        mv.loadError("nodes", false);
     } catch(err) {
         console.error("Failed to load the nodes:", err);
         mv.loadError("nodes", true);
+    } finally {
         nodesLoading = false;
-        return;
     }
-    await mapStarted;
-    showNodes(loaded); // from here on nodesLoaded stops any further request
-    mv.loadError("nodes", false);
 }
 
 function showNodes(loaded){
