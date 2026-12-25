@@ -1,4 +1,3 @@
-import logging
 from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import Text, and_, cast, func, or_, select
@@ -6,8 +5,6 @@ from sqlalchemy import Text, and_, cast, func, or_, select
 from meshtastic.protobuf.portnums_pb2 import PortNum
 from meshview import database, models
 from meshview.models import Node, Packet, PacketSeen, Traceroute
-
-logger = logging.getLogger(__name__)
 
 BROADCAST_NODE_ID = 0xFFFFFFFF
 
@@ -167,46 +164,41 @@ async def get_nodes(node_id=None, role=None, channel=None, hw_model=None, days_a
     Returns:
         list: A list of Node objects that match the given criteria.
     """
-    try:
-        async with database.async_session() as session:
-            # print(channel)  # Debugging output (consider replacing with logging)
+    async with database.async_session() as session:
+        # print(channel)  # Debugging output (consider replacing with logging)
 
-            # Start with a base query selecting all nodes
-            query = select(Node)
+        # Start with a base query selecting all nodes
+        query = select(Node)
 
-            # Apply filters based on provided parameters
-            if node_id is not None:
-                try:
-                    node_id_int = int(node_id)
-                except (TypeError, ValueError):
-                    node_id_int = node_id
-                query = query.where(Node.node_id == node_id_int)
-            if role is not None:
-                query = query.where(Node.role == role.upper())  # Ensure role is uppercase
-            if channel is not None:
-                query = query.where(Node.channel == channel)
-            if hw_model is not None:
-                query = query.where(Node.hw_model == hw_model)
+        # Apply filters based on provided parameters
+        if node_id is not None:
+            try:
+                node_id_int = int(node_id)
+            except (TypeError, ValueError):
+                node_id_int = node_id
+            query = query.where(Node.node_id == node_id_int)
+        if role is not None:
+            query = query.where(Node.role == role.upper())  # Ensure role is uppercase
+        if channel is not None:
+            query = query.where(Node.channel == channel)
+        if hw_model is not None:
+            query = query.where(Node.hw_model == hw_model)
 
-            if days_active is not None:
-                now_us = int(datetime.now(timezone.utc).timestamp() * 1_000_000)  # noqa: UP017
-                cutoff_us = now_us - int(timedelta(days_active).total_seconds() * 1_000_000)
-                query = query.where(Node.last_seen_us > cutoff_us)
+        if days_active is not None:
+            now_us = int(datetime.now(timezone.utc).timestamp() * 1_000_000)  # noqa: UP017
+            cutoff_us = now_us - int(timedelta(days_active).total_seconds() * 1_000_000)
+            query = query.where(Node.last_seen_us > cutoff_us)
 
-            # Exclude nodes with missing last_seen_us
-            query = query.where(Node.last_seen_us.is_not(None))
+        # Exclude nodes with missing last_seen_us
+        query = query.where(Node.last_seen_us.is_not(None))
 
-            # Order results by long_name in ascending order
-            query = query.order_by(Node.short_name.asc())
+        # Order results by long_name in ascending order
+        query = query.order_by(Node.short_name.asc())
 
-            # Execute the query and retrieve results
-            result = await session.execute(query)
-            nodes = result.scalars().all()
-            return nodes  # Return the list of nodes
-
-    except Exception:
-        logger.exception("error reading DB")
-        return []  # Return an empty list in case of failure
+        # Execute the query and retrieve results
+        result = await session.execute(query)
+        nodes = result.scalars().all()
+        return nodes  # Return the list of nodes
 
 
 async def get_packet_stats(

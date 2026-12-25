@@ -45,6 +45,14 @@ Position packets without altitude preserve the previous value. Map reports lack 
 field presence, so zero values in map reports also preserve the previous value.
 Existing nodes receive altitude as new reports arrive.
 
+A mesh without nodes, or filters that match none, give an empty list. When the database cannot be
+read, the answer has status 500:
+```json
+{
+  "error": "Failed to fetch nodes"
+}
+```
+
 ---
 
 ## 2. Packets API
