@@ -121,6 +121,7 @@ Response Example
 
 ### GET `/api/stats`
 Returns packet statistics aggregated by time periods, with optional filtering.
+The periods are in UTC.
 
 Query Parameters
 - `period_type` (optional, string): `hour` or `day`. Default: `hour`.
@@ -187,7 +188,8 @@ Response Example
 ---
 
 ### GET `/api/stats/top`
-Returns nodes sorted by packets seen, with pagination.
+Returns nodes sorted by packets seen, with pagination. Nodes with the same count are sorted by
+node ID.
 
 Query Parameters
 - `period_type` (optional, string): `hour` or `day`. Default: `day`.

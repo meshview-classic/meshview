@@ -1,7 +1,18 @@
+import re
 from datetime import datetime, timedelta, timezone
 from itertools import islice
 
-from sqlalchemy import Text, and_, cast, func, or_, select
+from sqlalchemy import (
+    LargeBinary,
+    Text,
+    and_,
+    case,
+    cast,
+    func,
+    literal,
+    or_,
+    select,
+)
 
 from meshtastic.protobuf.portnums_pb2 import PortNum
 from meshview import database, models
@@ -15,6 +26,24 @@ CONTAINS_WINDOW = timedelta(hours=24)
 
 # Text messages are few enough to search further back, but not without end.
 MAX_SEARCHED_TEXTS = 20_000
+
+
+def _payload_contains(dialect, contains):
+    """Case-insensitive substring search on the payload, with the same matches on both databases."""
+    if dialect != "postgresql":
+        return func.lower(cast(Packet.payload, Text)).like(f"%{contains.lower()}%")
+    # PostgreSQL casts bytes to hexadecimal. Read them as SQLite does: up to the first zero byte.
+    zero = func.position(literal(b"\0", LargeBinary).op("IN")(Packet.payload))
+    until_zero = case((zero > 0, func.substr(Packet.payload, 1, zero - 1)), else_=Packet.payload)
+    # LATIN1 takes any byte, so the UTF-8 bytes of the search text are compared one by one.
+    text = func.lower(func.convert_from(until_zero, "LATIN1").collate("C"))
+    wanted = contains.lower().encode().decode("latin-1")
+    if "_" in wanted:
+        # "_" is one character to SQLite, so here it takes a byte and its continuation bytes.
+        parts = {"%": ".*", "_": r"[^\x80-\xbf][\x80-\xbf]*"}
+        return text.op("~")("".join(parts.get(c) or re.escape(c) for c in wanted))
+    # SQLite has no escape character, so a backslash is searched as it is.
+    return text.like(f"%{wanted}%", escape="")
 
 
 async def get_node(node_id):
@@ -87,9 +116,7 @@ async def get_packets(
             conditions.append(
                 models.Packet.import_time_us > int(window_start.timestamp() * 1_000_000)
             )
-            contains_lower = f"%{contains.lower()}%"
-            payload_text = cast(models.Packet.payload, Text)
-            conditions.append(func.lower(payload_text).like(contains_lower))
+            conditions.append(_payload_contains(session.get_bind().dialect.name, contains))
             # Direct text messages are shown as "<redacted>" by the API, so they must not be
             # searchable either: a match would reveal their contents one substring at a time.
             conditions.append(
@@ -250,7 +277,8 @@ async def get_packet_stats(
         dialect = session.get_bind().dialect.name
         if dialect == "postgresql":
             period_expr = func.to_char(
-                func.to_timestamp(Packet.import_time_us / 1_000_000.0),
+                # to_char would otherwise use the time zone of the server.
+                func.timezone("UTC", func.to_timestamp(Packet.import_time_us / 1_000_000.0)),
                 time_format_pg,
             )
         else:

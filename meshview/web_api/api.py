@@ -1176,7 +1176,7 @@ async def api_stats_top(request):
         .select_from(Node)
         .outerjoin(sent_cte, sent_cte.c.node_id == Node.node_id)
         .outerjoin(seen_cte, seen_cte.c.node_id == Node.node_id)
-        .order_by(func.coalesce(seen_cte.c.seen, 0).desc())
+        .order_by(func.coalesce(seen_cte.c.seen, 0).desc(), Node.node_id)
         .limit(limit)
         .offset(offset)
     )

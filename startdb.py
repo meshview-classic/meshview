@@ -58,8 +58,8 @@ def _rowcount(value):
 async def _delete_rows(session, model, *conditions) -> int | None:
     """Delete once per condition and count the rows, or None when a count is unknown.
 
-    One delete with the conditions joined by OR does not finish on PostgreSQL when most of the
-    table is old.
+    One delete with the conditions joined by OR does not finish on PostgreSQL when many packets are
+    old.
     """
     counts = []
     for condition in conditions:

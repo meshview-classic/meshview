@@ -139,7 +139,7 @@
 <div class="endpoint">
     <span class="method get">GET</span>
     <span class="path">/api/stats</span>
-    <p>Returns aggregated packet statistics for a node or globally.</p>
+    <p>Returns aggregated packet statistics for a node or globally. The periods are in UTC.</p>
 
     <h3>Query Parameters</h3>
     <table>
@@ -191,6 +191,31 @@
     </div>
 </div>
 
+
+
+<!------------------------------ STATS TOP ------------------------------>
+<h2>/api/stats/top</h2>
+
+<div class="endpoint">
+    <span class="method get">GET</span>
+    <span class="path">/api/stats/top</span>
+    <p>Returns nodes sorted by packets seen. Nodes with the same count are sorted by node ID.</p>
+
+    <h3>Query Parameters</h3>
+    <table>
+        <tr><th>Parameter</th><th>Description</th></tr>
+        <tr><td>period_type</td><td>"hour" or "day" (default)</td></tr>
+        <tr><td>length</td><td>Number of hours or days, default 1</td></tr>
+        <tr><td>channel</td><td>Filter by channel</td></tr>
+        <tr><td>limit</td><td>Nodes to return, default 20, max 100</td></tr>
+        <tr><td>offset</td><td>Nodes to skip</td></tr>
+    </table>
+
+    <div class="example">
+        <b>Example:</b><br>
+        <code>/api/stats/top?period_type=day&length=1&limit=10</code>
+    </div>
+</div>
 
 
 <!------------------------------ EDGES ------------------------------>

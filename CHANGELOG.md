@@ -10,6 +10,8 @@ Existing links and bookmarks keep working.
 - "Share This View" on Live Map includes the filters. A shared link changes your saved filters only once you change a filter, which saves everything on screen. Your saved filters now show in the address too. An address that lists channels shows only those: a new channel is not ticked there, but it is when you open Live Map from the menu.
 - On Nodes, a chosen value that is no longer in its list stays selected, instead of going back to "All".
 - On PostgreSQL, the daily cleanup works. Before, it always failed and the database kept growing. No new packets are stored while a cleanup runs, and the first one after the update can take some minutes on a large database.
+- Top Traffic Nodes lists nodes with the same count by node ID. Before, a node could show on two pages or on none.
+- On PostgreSQL, statistics count days and hours in UTC, and searching packets by their content through the API finds readable text. Both now match SQLite.
 
 ## Meshview Classic 1.1.0 — December 26, 2026
 

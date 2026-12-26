@@ -2,8 +2,10 @@
 
 import asyncio
 import json
+import random
 import time
 import types
+from datetime import datetime, timezone
 
 import pytest
 from sqlalchemy import func, inspect, select
@@ -11,8 +13,9 @@ from sqlalchemy import func, inspect, select
 from meshtastic.protobuf.mesh_pb2 import Position, RouteDiscovery, User
 from meshtastic.protobuf.mqtt_pb2 import MapReport, ServiceEnvelope
 from meshtastic.protobuf.portnums_pb2 import PortNum
-from meshview import mqtt_database, mqtt_store
+from meshview import mqtt_database, mqtt_store, store
 from meshview.models import DailySnapshot, Node, Packet, PacketSeen, Traceroute
+from meshview.web_api import api
 
 TOPIC = "msh/x/2/e/LongFast/!a0000001"
 DAY_US = 24 * 3600 * 1_000_000
@@ -143,3 +146,113 @@ async def test_cleanup(real_database, monkeypatch, tmp_path):
     assert await left(PacketSeen.packet_id) == [4]
     assert await left(Traceroute.packet_id) == [4]
     assert await left(Node.node_id) == [2]
+
+
+async def add(*rows):
+    async with mqtt_database.async_session() as session:
+        for row in rows:
+            session.add(row)
+            await session.flush()  # PostgreSQL needs a packet before its reception
+        await session.commit()
+
+
+def hour_old_us():
+    return int((time.time() - 3600) * 1_000_000)
+
+
+async def get_json(handler, **query):
+    response = await handler(types.SimpleNamespace(query=query))
+    return json.loads(response.text)
+
+
+@pytest.mark.asyncio
+async def test_periods_are_utc(real_database):
+    sent_us = hour_old_us()
+    await add(Packet(id=1, import_time_us=sent_us))
+    sent = datetime.fromtimestamp(sent_us / 1_000_000, timezone.utc)  # noqa: UP017
+
+    hours = await store.get_packet_stats("hour", 24)
+    days = await store.get_packet_stats("day", 2)
+
+    assert hours["data"] == [{"period": sent.strftime("%Y-%m-%d %H:00"), "count": 1}]
+    assert days["data"] == [{"period": sent.strftime("%Y-%m-%d"), "count": 1}]
+
+
+@pytest.mark.asyncio
+async def test_contains(real_database):
+    payloads = {
+        1: b"\x0d\x00Needle",  # SQLite stops at a zero byte
+        2: b"\x0dNeedle\x00x",
+        3: "привет".encode(),
+        4: b"\xffback\\slash",
+        5: b"a%b",
+        6: "aяb".encode(),
+    }
+    sent_us = hour_old_us()
+    await add(
+        *(
+            Packet(id=i, portnum=PortNum.POSITION_APP, payload=payload, import_time_us=sent_us)
+            for i, payload in payloads.items()
+        ),
+        Packet(
+            id=7,
+            portnum=PortNum.TEXT_MESSAGE_APP,
+            to_node_id=5,
+            payload=b"secretneedle",
+            import_time_us=sent_us,
+        ),
+    )
+
+    async def found(search):
+        return sorted(packet.id for packet in await store.get_packets(contains=search))
+
+    assert await found("needle") == [2]
+    assert await found("NEEDLE") == [2]
+    assert await found("ПРИВЕТ") == [3]
+    assert await found("k\\s") == [4]
+    assert await found("a%b") == [5, 6]
+    # "_" stands for one character, also one of two bytes.
+    assert await found("a_b") == [5, 6]
+    assert await found("a__b") == []
+    assert await found("secretneedle") == []
+
+
+@pytest.mark.asyncio
+async def test_top_has_a_fixed_order(real_database):
+    node_ids = list(range(1, 31))
+    shuffled = random.Random(0).sample(node_ids, len(node_ids))
+    await add(*(Node(id=f"!{node_id:08x}", node_id=node_id) for node_id in shuffled))
+
+    listed = []
+    for offset in (0, 10, 20):
+        page = await get_json(api.api_stats_top, limit="10", offset=str(offset))
+        listed += [node["node_id"] for node in page["nodes"]]
+
+    assert listed == node_ids
+
+
+@pytest.mark.asyncio
+# get_channels_in_period still calls utcnow()
+@pytest.mark.filterwarnings("ignore:datetime.datetime.utcnow:DeprecationWarning")
+async def test_statistics_answer(real_database, monkeypatch):
+    monkeypatch.setattr(api, "STATS_TOTALS", api.TotalsCache(300))
+    sent_us = hour_old_us()
+    await add(
+        Packet(id=1, from_node_id=1, to_node_id=2, channel="LongFast", import_time_us=sent_us),
+        PacketSeen(packet_id=1, node_id=3, rx_time=0, import_time_us=sent_us),
+    )
+    one = {"total_packets": 1, "total_seen": 1}
+
+    assert await get_json(api.api_stats_count) == one
+    assert (
+        await get_json(
+            api.api_stats_count,
+            period_type="hour",
+            length="24",
+            channel="longfast",
+            from_node="1",
+            to_node="2",
+        )
+        == one
+    )
+    assert await store.get_channels_in_period("hour", 24) == ["LongFast"]
