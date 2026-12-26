@@ -55,6 +55,8 @@ def test_no_page_copies(page):
         "N/A",
         ".packet-table",
         ".port-tag {",
+        "history.replaceState",
+        "history.pushState",
     ):
         assert text not in source
     assert not re.search(r"/traceroute/[^>]*_blank", source)  # [^>] also spans line breaks

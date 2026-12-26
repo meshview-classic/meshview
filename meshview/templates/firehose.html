@@ -103,7 +103,12 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     await mv.ready;
 
+    const writeAddress = () => mv.setParams({ channel: select.value });
+    mv.readSelect(select, "channel");
+    writeAddress();
+
     select.addEventListener("change", () => {
+        writeAddress();
         round++;
         since = null;
         list.replaceChildren();

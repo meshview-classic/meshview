@@ -44,15 +44,71 @@
         showErrorLine();
     };
 
+    /* ---------- The address ---------- */
+
+    // Filters are kept in the address, so that a view can be shared. Parameter names and values must
+    // never change, because shared links use them. Only these functions call `history`.
+
+    // The first value, or null if the address does not have the parameter.
+    mv.param = name => new URLSearchParams(location.search).get(name);
+
+    mv.params = name => new URLSearchParams(location.search).getAll(name);
+
+    // Writes the values in the order given, without a new step for the Back button. A null or empty
+    // value and a default are left out. An array writes one parameter per entry, exactly as given.
+    mv.setParams = function (values, defaults = {}) {
+        const url = new URL(location.href);
+        for (const [name, value] of Object.entries(values)) {
+            url.searchParams.delete(name);
+            if (Array.isArray(value)) {
+                for (const entry of value) url.searchParams.append(name, entry);
+            } else if (value !== null && value !== undefined && value !== ""
+                && !(Object.hasOwn(defaults, name) && String(value) === String(defaults[name]))) {
+                url.searchParams.append(name, value);
+            }
+        }
+        if (url.href === location.href) return;
+        try {
+            history.replaceState(history.state, "", url);
+        } catch (error) {
+            console.error("Failed to update the address:", error); // Safari limits how often
+        }
+    };
+
+    // Sets a filter from the address, or to its default: what the HTML marks as selected, or else
+    // the first option. A value without an option gets one, unless the choices are fixed.
+    mv.readSelect = function (select, name, { fixed = false } = {}) {
+        const options = [...select.options];
+        const fallback = options.find(option => option.defaultSelected) || options[0];
+        let value = mv.param(name) ?? fallback.value;
+        if (!options.some(option => option.value === value)) {
+            if (fixed) value = fallback.value;
+            else select.add(new Option(value, value)); // as text, since anyone can write an address
+        }
+        select.value = value;
+    };
+
+    // Replaces the options after the first ("All"). The selected value stays selected, as the last
+    // option if it is not among them. Names come from the mesh, so they are set as text.
+    mv.fillSelect = function (select, values) {
+        const selected = select.value;
+        select.length = 1;
+        for (const value of values) select.add(new Option(value, value));
+        select.value = selected;
+        if (select.value !== selected) {
+            select.add(new Option(selected, selected));
+            select.value = selected;
+        }
+    };
+
     /* ---------- Channels ---------- */
 
-    // Adds the channels to a filter. A failure only leaves the choice out. Names come from the mesh,
-    // so they are set as text.
+    // Adds the channels to a filter. A failure only leaves the choice out.
     mv.loadChannels = async function (select) {
         try {
             const { channels = [], error } = await mv.fetchJson("/api/channels");
             if (error) console.error("Failed to load the channels:", error);
-            for (const channel of channels) select.add(new Option(channel, channel));
+            mv.fillSelect(select, channels);
         } catch (error) {
             console.error("Failed to load the channels:", error);
         }
