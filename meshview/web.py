@@ -65,6 +65,7 @@ class Packet:
     to_node_id: int
     to_node: models.Node
     channel: str
+    preset: str | None
     portnum: int
     data: str
     raw_mesh_packet: object
@@ -129,6 +130,7 @@ class Packet:
             to_node=packet.to_node,
             to_node_id=packet.to_node_id,
             channel=packet.channel,
+            preset=packet.preset,
             portnum=packet.portnum,
             data=text_mesh_packet,
             payload=text_payload,  # now always a string

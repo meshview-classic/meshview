@@ -1,5 +1,8 @@
 """The radio preset of a packet and of each of its reports, learned from the channel names."""
 
+import json
+import time
+import types
 import warnings
 from pathlib import Path
 
@@ -9,8 +12,9 @@ from sqlalchemy import inspect, select, text
 from alembic import command
 from meshtastic.protobuf.mqtt_pb2 import MapReport, ServiceEnvelope
 from meshtastic.protobuf.portnums_pb2 import PortNum
-from meshview import database, migrations, mqtt_database, mqtt_store
+from meshview import database, migrations, mqtt_database, mqtt_store, store, web  # noqa: F401
 from meshview.models import Packet, PacketSeen
+from meshview.web_api import api
 
 G1, G2, UNKNOWN = 0xA0000001, 0xA0000002, 0xA0000003
 START = 1_800_000_000
@@ -184,6 +188,77 @@ async def test_the_database_process_reads_the_presets_at_startup(
 
     await report(2, G1, "Test")
     assert await presets(2) == ("NarrowSlow", {G1: "NarrowSlow"})
+
+
+async def get_json(handler, match_info=None, **query):
+    """The answer of an API handler. Importing web gave the API what it needs."""
+    request = types.SimpleNamespace(query=query, match_info=match_info or {})
+    return json.loads((await handler(request)).text)
+
+
+@pytest.mark.asyncio
+async def test_the_packets_of_the_api_hold_the_preset(real_database):
+    await report(1, G1, "NarrowSlow")
+    await report(2, G1, "Test")
+    await report(3, UNKNOWN, "Test")
+
+    listed = (await get_json(api.api_packets))["packets"]
+    assert {p["id"]: p["preset"] for p in listed} == {1: "NarrowSlow", 2: "NarrowSlow", 3: None}
+    for packet_id, preset in ((2, "NarrowSlow"), (3, None)):
+        (packet,) = (await get_json(api.api_packets, packet_id=str(packet_id)))["packets"]
+        assert packet["preset"] == preset
+
+
+@pytest.mark.asyncio
+async def test_the_reports_of_the_api_hold_the_preset(real_database):
+    await report(1, G1, "NarrowSlow")
+    await report(2, UNKNOWN, "Test")
+    await report(2, G1, "Test")
+
+    seen = (await get_json(api.api_packets_seen, match_info={"packet_id": "2"}))["seen"]
+    assert {row["node_id"]: row["preset"] for row in seen} == {UNKNOWN: None, G1: "NarrowSlow"}
+
+
+@pytest.mark.asyncio
+async def test_the_channels_of_the_api_come_with_their_presets(real_database):
+    await report(1, UNKNOWN, "Test")
+    await report(2, G1, "NarrowSlow")
+    await report(3, G1, "Test")
+    await report(4, G1, "Test")
+    await report(5, G2, "LongFast")
+    await report(6, G2, "Test")
+
+    assert await get_json(api.api_channels) == {
+        "channels": ["LongFast", "NarrowSlow", "Test"],
+        "presets": [
+            {"channel": "LongFast", "preset": "LongFast"},
+            {"channel": "NarrowSlow", "preset": "NarrowSlow"},
+            {"channel": "Test", "preset": "LongFast"},
+            {"channel": "Test", "preset": "NarrowSlow"},
+            {"channel": "Test", "preset": None},
+        ],
+    }
+
+
+@pytest.mark.asyncio
+async def test_the_presets_of_a_channel_have_the_same_order_on_both_databases(real_database):
+    # A database that sorts by language puts VeryLongSlow before VLongSlow.
+    now_us = int(time.time() * 1_000_000)
+    stored = [None, "VeryLongSlow", "LongFast", "VLongSlow", "LongFast"]
+    async with mqtt_database.async_session() as session:
+        session.add_all(
+            Packet(id=i, channel="Bots", preset=preset, import_time_us=now_us)
+            for i, preset in enumerate(stored, 1)
+        )
+        session.add(Packet(id=10, preset="ShortFast", import_time_us=now_us))  # no channel
+        await session.commit()
+
+    assert await store.get_channel_presets_in_period("hour", 24) == [
+        ("Bots", "LongFast"),
+        ("Bots", "VLongSlow"),
+        ("Bots", "VeryLongSlow"),
+        ("Bots", None),
+    ]
 
 
 async def columns(table):

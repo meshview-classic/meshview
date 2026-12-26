@@ -27,11 +27,12 @@ def fail(*args, **kwargs):
 
 @pytest.mark.asyncio
 async def test_channels_error_is_not_quoted(monkeypatch, caplog):
-    monkeypatch.setattr(store, "get_channels_in_period", fail)
+    monkeypatch.setattr(store, "get_channel_presets_in_period", fail)
     async with TestClient(TestServer(web.create_app())) as client:
         body = await (await client.get("/api/channels")).text()
 
     assert json.loads(body)["channels"] == []
+    assert json.loads(body)["presets"] == []
     assert SECRET not in body
     assert SECRET in caplog.text
 

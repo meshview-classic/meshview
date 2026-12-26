@@ -80,6 +80,7 @@ Response Example
       "id": 123,
       "import_time_us": 1736370123456789,
       "channel": "main",
+      "preset": "LongFast",
       "from_node_id": 5678,
       "to_node_id": 91011,
       "portnum": 1,
@@ -94,6 +95,7 @@ Response Example
 ```
 
 Notes
+- `preset` is the radio preset that the packet was heard on, such as `LongFast`, or `null` when it is unknown.
 - For `portnum=1` (text messages), packets are filtered to remove sequence-only payloads.
 - `latest_import_time` is returned when available for incremental polling (microseconds).
 
@@ -111,9 +113,19 @@ Query Parameters
 Response Example
 ```json
 {
-  "channels": ["LongFast", "MediumFast", "ShortFast"]
+  "channels": ["LongFast", "Test"],
+  "presets": [
+    {"channel": "LongFast", "preset": "LongFast"},
+    {"channel": "Test", "preset": "NarrowSlow"},
+    {"channel": "Test", "preset": null}
+  ]
 }
 ```
+
+Notes
+- `presets` has one entry for each combination of channel and radio preset in the period, sorted by
+  channel and then by preset. `preset` is `null` when it is unknown.
+- A channel is spelled as it was received, in both lists.
 
 ---
 
@@ -382,6 +394,7 @@ Response Example
       "hop_limit": 7,
       "hop_start": 0,
       "channel": "main",
+      "preset": "LongFast",
       "rx_snr": 5.0,
       "rx_rssi": -90,
       "topic": "msh/region/#",
@@ -390,6 +403,9 @@ Response Example
   ]
 }
 ```
+
+Notes
+- `preset` is the radio preset that this gateway heard the packet on, or `null` when it is unknown.
 
 ---
 

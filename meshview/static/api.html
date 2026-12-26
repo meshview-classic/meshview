@@ -96,7 +96,8 @@
 <div class="endpoint">
     <span class="method get">GET</span>
     <span class="path">/api/packets</span>
-    <p>Fetch packets with many filters. Returns decoded packet data.</p>
+    <p>Fetch packets with many filters. Returns decoded packet data, with the channel and the
+    radio preset (null if unknown).</p>
 
     <h3>Query Parameters</h3>
     <table>
@@ -124,11 +125,36 @@
 <div class="endpoint">
     <span class="method get">GET</span>
     <span class="path">/api/packets_seen/&lt;packet_id&gt;</span>
-    <p>Returns list of gateways that heard the packet (RSSI/SNR/hops).</p>
+    <p>Returns list of gateways that heard the packet (RSSI/SNR/hops), with each one's channel
+    and radio preset (null if unknown).</p>
 
     <div class="example">
         <b>Example:</b><br>
         <code>/api/packets_seen/3314808102</code>
+    </div>
+</div>
+
+
+<!------------------------------ CHANNELS ------------------------------>
+<h2>/api/channels</h2>
+
+<div class="endpoint">
+    <span class="method get">GET</span>
+    <span class="path">/api/channels</span>
+    <p>Returns the channels seen in a time period. <code>channels</code> lists their names, and
+    <code>presets</code> has one entry for each combination of channel and radio preset
+    (null if unknown).</p>
+
+    <h3>Query Parameters</h3>
+    <table>
+        <tr><th>Parameter</th><th>Description</th></tr>
+        <tr><td>period_type</td><td>hour (default) or day</td></tr>
+        <tr><td>length</td><td>Number of periods to look back (default 24)</td></tr>
+    </table>
+
+    <div class="example">
+        <b>Example:</b><br>
+        <code>/api/channels?period_type=day&length=7</code>
     </div>
 </div>
 

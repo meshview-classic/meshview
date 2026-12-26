@@ -345,9 +345,12 @@ async def get_packet_stats(
         }
 
 
-async def get_channels_in_period(period_type: str = "hour", length: int = 24):
+async def get_channel_presets_in_period(
+    period_type: str = "hour", length: int = 24
+) -> list[tuple[str, str | None]]:
     """
-    Returns a sorted list of distinct channels used in packets over a given period.
+    Returns the distinct (channel, preset) pairs of packets over a given period, sorted by
+    channel, then by preset with the unknown (None) last.
     period_type: "hour" or "day"
     length: number of hours or days to look back
     """
@@ -364,7 +367,7 @@ async def get_channels_in_period(period_type: str = "hour", length: int = 24):
 
     async with database.async_session() as session:
         stmt = (
-            select(Packet.channel)
+            select(Packet.channel, Packet.preset)
             .where(Packet.import_time_us >= start_us)
             .distinct()
             .order_by(Packet.channel)
@@ -372,9 +375,12 @@ async def get_channels_in_period(period_type: str = "hour", length: int = 24):
 
         result = await session.execute(stmt)
 
-        channels = [ch for ch in result.scalars().all() if ch is not None]
+        pairs = [(channel, preset) for channel, preset in result if channel is not None]
+        # The presets are sorted here: the databases do not agree on the order of their names.
+        place = {channel: i for i, channel in enumerate(dict.fromkeys(c for c, _ in pairs))}
+        pairs.sort(key=lambda pair: (place[pair[0]], pair[1] is None, pair[1] or ""))
 
-        return channels
+        return pairs
 
 
 async def get_total_packet_count(

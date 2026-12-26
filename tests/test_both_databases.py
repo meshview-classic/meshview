@@ -263,7 +263,7 @@ async def test_statistics_answer(real_database, monkeypatch):
         )
         == one
     )
-    assert await store.get_channels_in_period("hour", 24) == ["LongFast"]
+    assert await store.get_channel_presets_in_period("hour", 24) == [("LongFast", None)]
 
 
 @pytest.mark.asyncio
@@ -337,4 +337,4 @@ async def test_channels_of_the_last_day(real_database, west_of_utc):
         Packet(id=2, channel="Old", import_time_us=now_us - 26 * hour_us),
     )
 
-    assert await store.get_channels_in_period("hour", 24) == ["Recent"]
+    assert await store.get_channel_presets_in_period("hour", 24) == [("Recent", None)]

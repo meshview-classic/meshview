@@ -225,11 +225,18 @@ async def api_channels(request: web.Request):
     length = _query_int(request, "length", 24, 1, MAX_PERIOD_LENGTH)
 
     try:
-        channels = await store.get_channels_in_period(period_type, length)
-        return web.json_response({"channels": channels})
+        pairs = await store.get_channel_presets_in_period(period_type, length)
+        return web.json_response(
+            {
+                "channels": list(dict.fromkeys(channel for channel, _ in pairs)),
+                "presets": [{"channel": c, "preset": p} for c, p in pairs],
+            }
+        )
     except Exception as e:
         logger.error(f"Error in /api/channels: {e}")
-        return web.json_response({"channels": [], "error": "Failed to fetch channels"})
+        return web.json_response(
+            {"channels": [], "presets": [], "error": "Failed to fetch channels"}
+        )
 
 
 @routes.get("/api/nodes")
@@ -329,6 +336,7 @@ async def api_packets(request):
                 "payload": (p.payload or "").strip(),
                 "import_time_us": p.import_time_us,
                 "channel": p.channel,
+                "preset": p.preset,
                 "long_name": getattr(p.from_node, "long_name", ""),
             }
             return web.json_response({"packets": [data]})
@@ -399,6 +407,7 @@ async def api_packets(request):
                 "packet_id": p.packet_id,
                 "import_time_us": p.import_time_us,
                 "channel": p.channel,
+                "preset": p.preset,
                 "from_node_id": p.from_node_id,
                 "to_node_id": p.to_node_id,
                 "portnum": int(p.portnum),
@@ -1003,6 +1012,7 @@ async def api_packets_seen(request):
                     "hop_limit": row.hop_limit,
                     "hop_start": row.hop_start,
                     "channel": row.channel,
+                    "preset": row.preset,
                     "rx_snr": finite_or_none(row.rx_snr),
                     "rx_rssi": row.rx_rssi,
                     "topic": row.topic,
