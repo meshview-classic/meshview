@@ -517,19 +517,26 @@ async def api_stats(request):
     return web.json_response(stats)
 
 
+# How long a request waits for new totals before it takes the old ones.
+TOTALS_WAIT_SECONDS = 1
+
+
 class TotalsCache:
     """
-    Unfiltered packet totals, refreshed in the background once they are older than ttl.
+    Unfiltered packet totals, fresh for 100 times as long as counting took, at most ttl.
 
     Exact counts scan the whole packet and packet_seen tables, which takes seconds on large
-    MySQL/PostgreSQL databases, and the stats page asks for them on every page load.
-    Only the first request waits for a count; later ones get the last value straight away.
+    MySQL/PostgreSQL databases, and the stats page asks for them on every page load. A small
+    database is counted again soon, so a new installation does not keep showing old totals.
+    The first request waits for its count; later ones wait at most TOTALS_WAIT_SECONDS and
+    then get the last value.
     """
 
     def __init__(self, ttl_seconds: float):
         self.ttl_seconds = ttl_seconds
         self.value = None
         self.updated = 0.0
+        self.fresh_for = 0.0
         self.task = None
         self.retry_at = 0.0
         self.warned = False
@@ -546,14 +553,14 @@ class TotalsCache:
                     text=json.dumps({"error": "Packet totals temporarily unavailable"}),
                     content_type="application/json",
                 )
-        elif now - self.updated >= self.ttl_seconds:
-            if not self.warned and now - self.updated >= 2 * self.ttl_seconds:
-                logger.warning(
-                    "Serving packet totals that are %.0f seconds old", now - self.updated
-                )
-                self.warned = True
+        elif now - self.updated >= self.fresh_for:
             if now >= self.retry_at:
-                self.start_refresh()
+                # Unlike wait_for, wait() leaves the count running when the time is up.
+                await asyncio.wait({self.start_refresh()}, timeout=TOTALS_WAIT_SECONDS)
+            age = time.monotonic() - self.updated
+            if not self.warned and age >= 2 * self.ttl_seconds:
+                logger.warning("Serving packet totals that are %.0f seconds old", age)
+                self.warned = True
         return self.value
 
     def start_refresh(self):
@@ -563,6 +570,7 @@ class TotalsCache:
         return self.task
 
     async def _refresh(self):
+        started = time.monotonic()
         try:
             total_packets = await store.get_total_packet_count()
             total_seen = await store.get_total_packet_seen_count()
@@ -572,6 +580,7 @@ class TotalsCache:
             return
         self.value = {"total_packets": total_packets, "total_seen": total_seen}
         self.updated = time.monotonic()
+        self.fresh_for = min(self.ttl_seconds, 100 * (self.updated - started))
         self.retry_at = 0.0
         self.warned = False
 

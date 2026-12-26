@@ -3,6 +3,8 @@
 import asyncio
 import json
 import time
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
 
 import pytest
 import pytest_asyncio
@@ -48,14 +50,13 @@ async def count(**query):
 @pytest.mark.asyncio
 async def test_unfiltered_totals_are_cached_until_they_expire(sessions):
     assert await count() == {"total_packets": 1, "total_seen": 1}
+    api.STATS_TOTALS.fresh_for = 300
 
     await add_packet(sessions, 2)
     assert await count() == {"total_packets": 1, "total_seen": 1}
 
-    # Once expired, the old totals are served while a refresh runs in the background.
+    # Once expired, a quick count is waited for.
     api.STATS_TOTALS.updated -= 301
-    assert await count() == {"total_packets": 1, "total_seen": 1}
-    await api.STATS_TOTALS.task
     assert await count() == {"total_packets": 2, "total_seen": 2}
 
 
@@ -127,8 +128,6 @@ def test_cache_interval(value, expected):
 
 @pytest.mark.asyncio
 async def test_startup_failure_and_retry(sessions, monkeypatch):
-    from unittest.mock import AsyncMock
-
     cache = api.STATS_TOTALS
     packets = AsyncMock(side_effect=[RuntimeError("offline"), 1])
     monkeypatch.setattr(store, "get_total_packet_count", packets)
@@ -145,10 +144,9 @@ async def test_startup_failure_and_retry(sessions, monkeypatch):
 
 @pytest.mark.asyncio
 async def test_stale_warning_and_refresh_backoff(sessions, monkeypatch, caplog):
-    from unittest.mock import AsyncMock
-
     cache = api.STATS_TOTALS
     original = await count()
+    cache.fresh_for = 300
     await add_packet(sessions, 2)
     packets = AsyncMock(side_effect=[RuntimeError("offline"), 2])
     monkeypatch.setattr(store, "get_total_packet_count", packets)
@@ -159,7 +157,80 @@ async def test_stale_warning_and_refresh_backoff(sessions, monkeypatch, caplog):
     assert packets.await_count == 1
     assert caplog.text.count("Serving packet totals") == 1
     cache.retry_at -= 61
-    assert await count() == original
-    await cache.task
     assert await count() == {"total_packets": 2, "total_seen": 2}
     assert not cache.warned
+
+
+def fake_clock(monkeypatch, count_seconds):
+    """Let each packet count take count_seconds on the cache's clock, however fast the machine."""
+    now = [1000.0]
+
+    async def counting():
+        now[0] += count_seconds
+        return 1
+
+    monkeypatch.setattr(api, "time", SimpleNamespace(monotonic=lambda: now[0]))
+    monkeypatch.setattr(store, "get_total_packet_count", counting)
+
+
+@pytest.mark.asyncio
+async def test_a_quick_count_is_repeated_soon(sessions, monkeypatch):
+    fake_clock(monkeypatch, 0.02)
+    await count()
+    assert api.STATS_TOTALS.fresh_for == pytest.approx(2)
+
+
+@pytest.mark.asyncio
+async def test_a_slow_count_uses_the_setting(sessions, monkeypatch):
+    monkeypatch.setattr(api, "STATS_TOTALS", api.TotalsCache(ttl_seconds=0.5))
+    fake_clock(monkeypatch, 0.02)
+    await count()
+    assert api.STATS_TOTALS.fresh_for == 0.5
+
+
+@pytest.mark.asyncio
+async def test_a_slow_refresh_gives_the_old_totals(sessions, monkeypatch):
+    monkeypatch.setattr(api, "TOTALS_WAIT_SECONDS", 0.05)
+    cache = api.STATS_TOTALS
+    original = await count()
+    release = asyncio.Event()
+    calls = 0
+
+    async def slow_count():
+        nonlocal calls
+        calls += 1
+        await release.wait()
+        return 2
+
+    monkeypatch.setattr(store, "get_total_packet_count", slow_count)
+    cache.updated -= 301
+    assert await asyncio.wait_for(count(), 5) == original
+    task = cache.task
+    assert not task.done()
+    release.set()
+    await task
+    assert await count() == {"total_packets": 2, "total_seen": 1}
+    assert calls == 1
+
+
+@pytest.mark.asyncio
+async def test_no_wait_after_a_failure(sessions, monkeypatch):
+    cache = api.STATS_TOTALS
+    original = await count()
+    packets = AsyncMock()
+    monkeypatch.setattr(store, "get_total_packet_count", packets)
+    cache.updated -= 301
+    cache.retry_at = time.monotonic() + 60
+    started = time.monotonic()
+    assert await count() == original
+    assert time.monotonic() - started < 0.5
+    assert packets.await_count == 0
+
+
+@pytest.mark.asyncio
+async def test_no_stale_warning_when_the_new_totals_arrive(sessions, caplog):
+    # Nobody asked for a long time: the old value is not served, so there is nothing to warn of.
+    await count()
+    api.STATS_TOTALS.updated -= 601
+    await count()
+    assert "Serving packet totals" not in caplog.text

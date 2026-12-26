@@ -164,9 +164,10 @@ Response Example (`node` totals)
 ### GET `/api/stats/count`
 Returns total packet counts, optionally filtered.
 
-Unfiltered totals are cached for five minutes by default (`stats_cache_seconds` under
-`[server]`). The first request after that starts a background refresh, and requests keep
-receiving the previous totals until it succeeds. If the initial count fails, the endpoint
+Unfiltered totals are cached for 100 times as long as counting them took, at most five minutes
+by default (`stats_cache_seconds` under `[server]`). A request after that waits up to one second
+for the new totals. If counting takes longer or fails, it receives the previous totals, and the
+count goes on in the background. If the initial count fails, the endpoint
 returns HTTP 503 with a `Retry-After` header until another attempt is allowed.
 
 Query Parameters
@@ -222,8 +223,8 @@ Response Example
 
 ### GET `/api/stats/ports`
 Counts the packets of each type that a node sent or that were addressed to it, in each period
-between neighboring times. A period includes its first time; the last one belongs to the next
-period. Ports without packets are left out, and so are packets without a type.
+between neighboring times. A period includes its first time, not its last one. Ports without
+packets are left out, and so are packets without a type.
 
 Query Parameters
 - `node_id` (required, int): Node ID.

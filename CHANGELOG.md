@@ -11,6 +11,7 @@ Existing links and bookmarks keep working.
 - On Nodes, a chosen value that is no longer in its list stays selected, instead of going back to "All".
 - On PostgreSQL, the daily cleanup works. Before, it always failed and the database kept growing. No new packets are stored while a cleanup runs, and the first one after the update can take some minutes on a large database.
 - Packets per Day on the node page counts every packet. Before, busy nodes showed too few, and the first day was incomplete.
+- On a new installation, Total Packets no longer shows an old number for minutes.
 - Top Traffic Nodes lists nodes with the same count by node ID. Before, a node could show on two pages or on none.
 - On PostgreSQL, statistics count days and hours in UTC, and searching packets by their content through the API finds readable text. Both now match SQLite.
 
