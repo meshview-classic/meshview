@@ -377,11 +377,19 @@ function updateChart(view) {
 // the nodes stay where they are. With 0 they could not be dragged.
 const friction = () => atRest ? 0.02 : 0.6;
 
-// Brings a node to the middle, keeping the zoom. ECharts has no public way to ask where a node
-// is, so without the answer the view just stays.
+// A node inside ECharts, which has no public way to ask for it. Empty when an upgrade changed that:
+// then the view just stays.
+function findInChart(id) {
+    const series = chart.getModel?.()?.getSeriesByIndex?.(0);
+    const data = series?.getData?.();
+    const index = data?.indexOfName?.(id) ?? -1;
+    return index >= 0 ? { series, data, index } : {};
+}
+
+// Brings a node to the middle, keeping the zoom.
 function centreOn(id) {
-    const data = chart.getModel?.().getSeriesByIndex(0)?.getData?.();
-    const position = data?.getItemLayout?.(data.indexOfName(id));
+    const { data, index } = findInChart(id);
+    const position = data?.getItemLayout?.(index);
     if (position) {
         chart.setOption({ series: [{ center: [...position], force: { friction: friction() } }] });
     }
@@ -414,14 +422,13 @@ function showNode(id) {
     centreOn(id);
 }
 
-// Lets the layout move the found node again. ECharts has no public way but setOption, which would
-// redraw under the visitor's drag.
+// Lets the layout move the found node again. Not with setOption, which would redraw under the
+// visitor's drag.
 function stopFollowing() {
     if (!following) return;
-    const series = chart.getModel?.().getSeriesByIndex(0);
-    const data = series?.getData?.();
-    const index = data?.indexOfName(following);
+    const id = following;
     following = null;
+    const { series, data, index } = findInChart(id);
     series?.forceLayout?.setUnfixed?.(index);
     const item = data?.getRawDataItem?.(index);
     if (item) item.fixed = false; // or a resize, which starts the layout anew, would hold it again
