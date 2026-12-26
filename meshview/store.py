@@ -351,7 +351,7 @@ async def get_channels_in_period(period_type: str = "hour", length: int = 24):
     period_type: "hour" or "day"
     length: number of hours or days to look back
     """
-    now_us = int(datetime.utcnow().timestamp() * 1_000_000)
+    now_us = int(datetime.now().timestamp() * 1_000_000)
 
     if period_type == "hour":
         delta_us = length * 3600 * 1_000_000

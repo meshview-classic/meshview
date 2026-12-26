@@ -214,6 +214,12 @@ async def serve_page(request):
         raise web.HTTPNotFound(text=f"Page '{page}' not found")
 
     content = html_file.read_text(encoding="utf-8")
+    # These pages are no templates, so their links to our own scripts get the version here.
+    content = re.sub(
+        r'(?<=")/static/(?!vendor/)([\w-]+\.(?:js|css))(?=")',
+        lambda link: static_url(link[1]),
+        content,
+    )
     return web.Response(text=content, content_type="text/html")
 
 

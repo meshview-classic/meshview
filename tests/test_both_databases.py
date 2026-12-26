@@ -100,8 +100,18 @@ async def test_traceroutes_are_indexed_by_packet(real_database):
     assert ["packet_id"] in [index["column_names"] for index in indexes]
 
 
+@pytest.fixture
+def west_of_utc():
+    """The computer's clock is eight hours behind UTC, or seven in summer."""
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setenv("TZ", "America/Los_Angeles")
+        time.tzset()
+        yield
+    time.tzset()
+
+
 @pytest.mark.asyncio
-async def test_cleanup(real_database, monkeypatch, tmp_path):
+async def test_cleanup(real_database, west_of_utc, monkeypatch, tmp_path):
     monkeypatch.chdir(tmp_path)  # importing startdb opens its log file
     import startdb
 
@@ -117,7 +127,8 @@ async def test_cleanup(real_database, monkeypatch, tmp_path):
 
     now_us = int(time.time() * 1_000_000)
     old = now_us - 20 * DAY_US
-    new = now_us - 3600 * 1_000_000
+    # Two hours before the limit of 14 days, which must not move with the computer's time zone.
+    new = now_us - 14 * DAY_US + 2 * 3600 * 1_000_000
     # packet id: (age of the packet, age of its reception and traceroute)
     ages = {1: (old, old), 2: (old, new), 3: (new, old), 4: (new, new)}
     async with mqtt_database.async_session() as session:
@@ -231,8 +242,6 @@ async def test_top_has_a_fixed_order(real_database):
 
 
 @pytest.mark.asyncio
-# get_channels_in_period still calls utcnow()
-@pytest.mark.filterwarnings("ignore:datetime.datetime.utcnow:DeprecationWarning")
 async def test_statistics_answer(real_database, monkeypatch):
     monkeypatch.setattr(api, "STATS_TOTALS", api.TotalsCache(300))
     sent_us = hour_old_us()
@@ -317,3 +326,15 @@ async def test_ports_endpoint_refuses_wrong_input(query):
 
     assert refused.value.content_type == "application/json"
     assert json.loads(refused.value.text)["error"]
+
+
+@pytest.mark.asyncio
+async def test_channels_of_the_last_day(real_database, west_of_utc):
+    hour_us = 3600 * 1_000_000
+    now_us = int(time.time() * 1_000_000)
+    await add(
+        Packet(id=1, channel="Recent", import_time_us=now_us - 20 * hour_us),
+        Packet(id=2, channel="Old", import_time_us=now_us - 26 * hour_us),
+    )
+
+    assert await store.get_channels_in_period("hour", 24) == ["Recent"]

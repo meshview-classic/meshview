@@ -253,9 +253,7 @@ async def daily_cleanup_at(
             cleanup_logger.info("Waiting 60 seconds for backup to complete...")
             await asyncio.sleep(60)
 
-        cutoff_dt = (
-            datetime.datetime.now(datetime.UTC) - datetime.timedelta(days=days_to_keep)
-        ).replace(tzinfo=None)
+        cutoff_dt = datetime.datetime.now(datetime.UTC) - datetime.timedelta(days=days_to_keep)
         cutoff_us = int(cutoff_dt.timestamp() * 1_000_000)
         cleanup_logger.info(f"Running cleanup for records older than {cutoff_dt.isoformat()}...")
         rows_deleted = {
@@ -268,7 +266,7 @@ async def daily_cleanup_at(
             "status": "running",
             "started_at": datetime.datetime.now(datetime.UTC).isoformat(),
             "completed_at": None,
-            "cutoff_at": cutoff_dt.replace(tzinfo=datetime.UTC).isoformat(),
+            "cutoff_at": cutoff_dt.isoformat(),
             "days_to_keep": days_to_keep,
             "vacuum_requested": vacuum_db,
             "vacuum_completed": False,

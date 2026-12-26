@@ -6,6 +6,7 @@ import pathlib
 import re
 
 import pytest
+from aiohttp.test_utils import TestClient, TestServer
 
 from meshview import web
 
@@ -76,6 +77,16 @@ def test_static_url_follows_the_content():
     version = hashlib.sha256(content).hexdigest()[:8]
     page = web.env.get_template("nodelist.html").render()
     assert f'src="/static/ui.js?v={version}"' in page
+
+
+@pytest.mark.asyncio
+async def test_kiosk_scripts_are_not_outdated():
+    async with TestClient(TestServer(web.create_app())) as client:
+        page = await (await client.get("/kiosk")).text()
+    own = re.findall(r'src="/static/(?!vendor/)([^"]+)"', page)
+    assert own == [
+        web.static_url(n).removeprefix("/static/") for n in ("portmaps.js", "html-escape.js")
+    ]
 
 
 @pytest.mark.parametrize("page", PAGES)
