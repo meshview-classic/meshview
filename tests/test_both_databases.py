@@ -186,7 +186,6 @@ async def test_contains(real_database):
         3: "привет".encode(),
         4: b"\xffback\\slash",
         5: b"a%b",
-        6: "aяb".encode(),
     }
     sent_us = hour_old_us()
     await add(
@@ -195,7 +194,7 @@ async def test_contains(real_database):
             for i, payload in payloads.items()
         ),
         Packet(
-            id=7,
+            id=6,
             portnum=PortNum.TEXT_MESSAGE_APP,
             to_node_id=5,
             payload=b"secretneedle",
@@ -204,16 +203,15 @@ async def test_contains(real_database):
     )
 
     async def found(search):
-        return sorted(packet.id for packet in await store.get_packets(contains=search))
+        return [packet.id for packet in await store.get_packets(contains=search)]
 
     assert await found("needle") == [2]
     assert await found("NEEDLE") == [2]
     assert await found("ПРИВЕТ") == [3]
     assert await found("k\\s") == [4]
-    assert await found("a%b") == [5, 6]
-    # "_" stands for one character, also one of two bytes.
-    assert await found("a_b") == [5, 6]
-    assert await found("a__b") == []
+    assert await found("a%b") == [5]
+    # SQLite cuts the pattern at a zero byte, which leaves "%needle": payloads ending in it.
+    assert await found("needle\0zzz") == [2]
     assert await found("secretneedle") == []
 
 

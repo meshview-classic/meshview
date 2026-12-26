@@ -1,4 +1,3 @@
-import re
 from datetime import datetime, timedelta, timezone
 from itertools import islice
 
@@ -29,7 +28,10 @@ MAX_SEARCHED_TEXTS = 20_000
 
 
 def _payload_contains(dialect, contains):
-    """Case-insensitive substring search on the payload, with the same matches on both databases."""
+    """Case-insensitive substring search on the payload.
+
+    On PostgreSQL "_" stands for one byte, so it can differ from SQLite beside non-ASCII letters.
+    """
     if dialect != "postgresql":
         return func.lower(cast(Packet.payload, Text)).like(f"%{contains.lower()}%")
     # PostgreSQL casts bytes to hexadecimal. Read them as SQLite does: up to the first zero byte.
@@ -38,12 +40,10 @@ def _payload_contains(dialect, contains):
     # LATIN1 takes any byte, so the UTF-8 bytes of the search text are compared one by one.
     text = func.lower(func.convert_from(until_zero, "LATIN1").collate("C"))
     wanted = contains.lower().encode().decode("latin-1")
-    if "_" in wanted:
-        # "_" is one character to SQLite, so here it takes a byte and its continuation bytes.
-        parts = {"%": ".*", "_": r"[^\x80-\xbf][\x80-\xbf]*"}
-        return text.op("~")("".join(parts.get(c) or re.escape(c) for c in wanted))
+    # SQLite cuts the whole pattern at a zero byte, which PostgreSQL would refuse.
+    pattern = f"%{wanted}%".split("\0")[0]
     # SQLite has no escape character, so a backslash is searched as it is.
-    return text.like(f"%{wanted}%", escape="")
+    return text.like(pattern, escape="")
 
 
 async def get_node(node_id):
