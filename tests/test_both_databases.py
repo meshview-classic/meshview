@@ -6,7 +6,7 @@ import time
 import types
 
 import pytest
-from sqlalchemy import func, select
+from sqlalchemy import func, inspect, select
 
 from meshtastic.protobuf.mesh_pb2 import Position, RouteDiscovery, User
 from meshtastic.protobuf.mqtt_pb2 import MapReport, ServiceEnvelope
@@ -85,6 +85,15 @@ async def test_storing_and_snapshot(real_database):
     await mqtt_store.capture_daily_snapshot()
 
     assert await count(DailySnapshot) == 1
+
+
+@pytest.mark.asyncio
+async def test_traceroutes_are_indexed_by_packet(real_database):
+    # Without it PostgreSQL reads every traceroute once for each packet the cleanup deletes.
+    async with mqtt_database.engine.connect() as connection:
+        indexes = await connection.run_sync(lambda c: inspect(c).get_indexes("traceroute"))
+
+    assert ["packet_id"] in [index["column_names"] for index in indexes]
 
 
 @pytest.mark.asyncio

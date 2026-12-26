@@ -6,7 +6,7 @@ import logging
 import shutil
 from pathlib import Path
 
-from sqlalchemy import delete, or_, select
+from sqlalchemy import delete, select
 from sqlalchemy.engine.url import make_url
 
 from meshview import migrations, models, mqtt_database, mqtt_reader, mqtt_store
@@ -53,6 +53,24 @@ def get_int(config, section, key, default=0):
 
 def _rowcount(value):
     return value if value is not None and value >= 0 else None
+
+
+async def _delete_rows(session, model, *conditions) -> int | None:
+    """Delete once per condition and count the rows, or None when a count is unknown.
+
+    One delete with the conditions joined by OR does not finish on PostgreSQL when most of the
+    table is old.
+    """
+    counts = []
+    for condition in conditions:
+        result = await session.execute(
+            delete(model).where(condition),
+            # Nothing is loaded in this session. By default SQLAlchemy would fetch every
+            # deleted key to keep it up to date.
+            execution_options={"synchronize_session": False},
+        )
+        counts.append(_rowcount(result.rowcount))
+    return None if None in counts else sum(counts)
 
 
 def write_cleanup_status(status: dict) -> None:
@@ -273,30 +291,28 @@ async def daily_cleanup_at(
                     # -------------------------
                     # PacketSeen
                     # -------------------------
-                    result = await session.execute(
-                        delete(models.PacketSeen).where(
-                            or_(
-                                models.PacketSeen.import_time_us < cutoff_us,
-                                models.PacketSeen.packet_id.in_(old_packets),
-                            )
-                        )
+                    rows_deleted["packet_seen"] = await _delete_rows(
+                        session,
+                        models.PacketSeen,
+                        models.PacketSeen.import_time_us < cutoff_us,
+                        models.PacketSeen.packet_id.in_(old_packets),
                     )
-                    rows_deleted["packet_seen"] = _rowcount(result.rowcount)
-                    cleanup_logger.info(f"Deleted {result.rowcount} rows from PacketSeen")
+                    cleanup_logger.info(
+                        f"Deleted {rows_deleted['packet_seen']} rows from PacketSeen"
+                    )
 
                     # -------------------------
                     # Traceroute
                     # -------------------------
-                    result = await session.execute(
-                        delete(models.Traceroute).where(
-                            or_(
-                                models.Traceroute.import_time_us < cutoff_us,
-                                models.Traceroute.packet_id.in_(old_packets),
-                            )
-                        )
+                    rows_deleted["traceroute"] = await _delete_rows(
+                        session,
+                        models.Traceroute,
+                        models.Traceroute.import_time_us < cutoff_us,
+                        models.Traceroute.packet_id.in_(old_packets),
                     )
-                    rows_deleted["traceroute"] = _rowcount(result.rowcount)
-                    cleanup_logger.info(f"Deleted {result.rowcount} rows from Traceroute")
+                    cleanup_logger.info(
+                        f"Deleted {rows_deleted['traceroute']} rows from Traceroute"
+                    )
 
                     # -------------------------
                     # Packet
