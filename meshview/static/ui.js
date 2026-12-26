@@ -290,6 +290,10 @@
                 query: { maxWidth: 600 },
                 option: axisLabel({
                     rotate: 0,
+                    // Two dates with a year just fit. ECharts would hide both if they touched.
+                    fontSize: 11,
+                    showMinLabel: true,
+                    showMaxLabel: true,
                     interval: index => index === 0 || index === count - 1,
                     alignMinLabel: aligned ? "left" : null,
                     alignMaxLabel: aligned ? "right" : null,
@@ -298,6 +302,9 @@
             {
                 option: axisLabel({
                     rotate,
+                    fontSize: 12,
+                    showMinLabel: null,
+                    showMaxLabel: null,
                     interval: "auto",
                     alignMinLabel: null,
                     alignMaxLabel: null,

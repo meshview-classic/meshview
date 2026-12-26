@@ -163,8 +163,9 @@ let edges = [];
 let filteredNodes = [];
 let filteredEdges = [];
 let lastSelectedNode = null;
-let centring = null; // the node a search found, until the view is centred on it for the last time
+let atRest = false; // the layout has stopped moving, and redrawing must not start it again
 let restTimer;
+let centring = null; // a node found before that, to centre on once more
 
 // -----------------------------------
 // LOAD NODES + EDGES FROM API
@@ -252,12 +253,13 @@ function createChart() {
         if (!event.target) selectNode(null);
     });
 
-    // The layout moves on after a search, so centre once more when nothing has been drawn for a
-    // while. A click, a drag or a zoom by the visitor calls that off.
+    // The layout is at rest when nothing has been drawn for a while. It has carried off a node found
+    // before that, so centre on it again. A click, a drag or a zoom by the visitor calls that off.
     chart.on("finished", () => {
-        if (!centring) return;
+        if (atRest) return;
         clearTimeout(restTimer);
         restTimer = setTimeout(() => {
+            atRest = true;
             if (centring) centreOn(centring);
             centring = null;
         }, 1000);
@@ -286,6 +288,8 @@ function filterByChannel() {
     const allowed = new Set(filteredNodes.map(n => n.name));
     filteredEdges = edges.filter(e => allowed.has(e.source) && allowed.has(e.target));
 
+    clearTimeout(restTimer);
+    atRest = false;
     lastSelectedNode = centring = null;
     document.getElementById("node-info").hidden = true;
     updateChart({ center: null, zoom: 1 }); // the default view, wherever the last one was
@@ -351,18 +355,24 @@ function updateChart(view) {
             draggable: true,
             data: updatedNodes,
             links: updatedEdges,
-            force: { repulsion: 200, edgeLength: [80, 120] },
+            force: { repulsion: 200, edgeLength: [80, 120], friction: friction() },
             ...view
         }]
     });
 }
+
+// ECharts starts the layout again whenever something changes. With 0.02 instead of its default 0.6
+// the nodes stay where they are. With 0 they could not be dragged.
+const friction = () => atRest ? 0.02 : 0.6;
 
 // Brings a node to the middle, keeping the zoom. ECharts has no public way to ask where a node
 // is, so without the answer the view just stays.
 function centreOn(id) {
     const data = chart.getModel?.().getSeriesByIndex(0)?.getData?.();
     const position = data?.getItemLayout?.(data.indexOfName(id));
-    if (position) chart.setOption({ series: [{ center: [...position] }] });
+    if (position) {
+        chart.setOption({ series: [{ center: [...position], force: { friction: friction() } }] });
+    }
 }
 
 // -----------------------------------
@@ -384,7 +394,7 @@ function searchNode(event) {
     if (found) {
         selectNode(found.name);
         centreOn(found.name);
-        centring = found.name;
+        if (!atRest) centring = found.name;
     } else mv.note(event.submitter || event.target.querySelector("button"),
         mv.t("node_not_found", "Node not found in this graph."));
 }
