@@ -37,13 +37,17 @@ document.addEventListener("DOMContentLoaded", async () => {
     const list = document.getElementById("chat-log");
     const empty = document.getElementById("chat-empty");
     const select = document.getElementById("channel-filter");
-    const packets = new Map(); // the listed ones, by id, for reply previews
-    let since = null;
+    const handled = new Map(); // packet id -> { packet, row }; the filter left it out if row is null
+    // A preset can arrive after its message, when another gateway reports it. Nearly always within
+    // this time, so each refresh asks for the last messages again.
+    const LATE_PRESET_US = 30 * 1e6;
+    let latest = null; // the time of the newest known message
     let loaded = false; // messages that arrive after the first load flash
     let filterChanges = 0;
 
     function replyLine(replyId) {
-        const parent = packets.get(replyId);
+        const answered = handled.get(replyId);
+        const parent = answered?.row && answered.packet;
         const line = document.createElement("div");
         line.className = "replying-to";
         const quoted = parent
@@ -55,11 +59,23 @@ document.addEventListener("DOMContentLoaded", async () => {
         return line;
     }
 
-    function addPacket(packet, flash) {
-        if (packets.has(packet.id) || !filter.matches(packet)) return;
-        packets.set(packet.id, packet);
+    // Lists a new message. If its preset has arrived since, updates, adds or removes it.
+    function handlePacket(packet, flash) {
+        const before = handled.get(packet.id);
+        // A preset never changes, so an answer without it is just older.
+        if (before && (before.packet.preset || !packet.preset)) return;
 
-        const row = mv.messageRow(packet, "🔎");
+        const row = filter.matches(packet) ? mv.messageRow(packet, "🔎") : null;
+        handled.set(packet.id, { packet, row });
+        if (!row) {
+            before?.row?.remove();
+            return;
+        }
+        if (before?.row) {
+            row.lastElementChild.replaceWith(before.row.lastElementChild); // with its reply line
+            before.row.replaceWith(row);
+            return;
+        }
         if (packet.reply_id) row.lastElementChild.append(replyLine(packet.reply_id));
         if (flash) {
             row.classList.add("flash");
@@ -71,14 +87,15 @@ document.addEventListener("DOMContentLoaded", async () => {
     // The first load and every refresh. They may overlap: each packet is listed once, by time.
     async function load() {
         const asked = filterChanges;
-        const url = "/api/packets?portnum=1&limit=100" + (since ? `&since=${since}` : "");
+        const url = "/api/packets?portnum=1&limit=100"
+            + (latest ? `&since=${latest - LATE_PRESET_US}` : "");
         const flash = loaded;
         try {
             const data = await mv.fetchJson(url);
             if (asked !== filterChanges) return; // the list was emptied since we asked
             // Oldest first, so that a reply finds the message it answers.
-            for (const packet of [...data.packets].reverse()) addPacket(packet, flash);
-            since = Math.max(since || 0, data.latest_import_time || 0) || null;
+            for (const packet of [...data.packets].reverse()) handlePacket(packet, flash);
+            latest = Math.max(latest || 0, data.latest_import_time || 0) || null;
             loaded = true;
             mv.loadError("chat", false);
             empty.hidden = list.children.length > 0;
@@ -97,9 +114,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     select.addEventListener("change", () => {
         filter.writeAddress();
         filterChanges++;
-        since = null;
+        latest = null;
         loaded = false;
-        packets.clear();
+        handled.clear();
         list.replaceChildren();
         empty.hidden = true;
         load();
