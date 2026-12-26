@@ -172,6 +172,8 @@ let centring = null; // a node found before that, to centre on once more
 // -----------------------------------
 async function loadGraph() {
     await mv.ready;
+    const select = document.getElementById("channel-select");
+    mv.readSelect(select, "channel"); // before the failure can return, and before any choice
 
     let nodeList, edgeList;
     try {
@@ -219,20 +221,21 @@ async function loadGraph() {
             }
         }));
 
-    if (!nodes.length) {
+    // Names come from the mesh, so they are set as text.
+    mv.fillSelect(select, [...new Set(nodes.map(n => n.channel).filter(Boolean))].sort());
+
+    if (nodes.length) {
+        createChart();
+    } else {
         document.getElementById("graph-area").hidden = true;
         document.getElementById("graph-empty").hidden = false;
-        return;
     }
 
-    // Names come from the mesh, so they are set as text.
-    const select = document.getElementById("channel-select");
-    for (const channel of [...new Set(nodes.map(n => n.channel).filter(Boolean))].sort()) {
-        select.add(new Option(channel, channel));
-    }
-
-    createChart();
+    const wanted = mv.param("node_id"); // filterByChannel takes it out of the address
     filterByChannel();
+    if (!wanted) return;
+    if (filteredNodes.some(n => n.name === wanted)) showNode(wanted);
+    else noteNotFound(document.querySelector("#node-search + button"));
 }
 
 function createChart() {
@@ -281,8 +284,9 @@ function fitGraphHeight() {
 // CHANNEL FILTER
 // -----------------------------------
 function filterByChannel() {
-    if (!chart) return;
     const channel = document.getElementById("channel-select").value; // "" is all of them
+    mv.setParams({ channel, node_id: null });
+    if (!chart) return;
 
     filteredNodes = channel ? nodes.filter(n => n.channel === channel) : nodes;
 
@@ -293,6 +297,7 @@ function filterByChannel() {
     atRest = false;
     lastSelectedNode = centring = null;
     document.getElementById("node-info").hidden = true;
+    document.getElementById("graph-empty").hidden = filteredNodes.length > 0;
     updateChart({ center: null, zoom: 1 }); // the default view, wherever the last one was
 }
 
@@ -302,6 +307,7 @@ function filterByChannel() {
 function selectNode(id) {
     if (id === null && lastSelectedNode === null) return; // nothing to clear
     lastSelectedNode = id;
+    mv.setParams({ node_id: id });
     updateChart();
 
     const n = filteredNodes.find(n => n.name === id);
@@ -392,13 +398,18 @@ function searchNode(event) {
         (n.short_name || "").toLowerCase().includes(q)
     );
 
-    if (found) {
-        selectNode(found.name);
-        centreOn(found.name);
-        if (!atRest) centring = found.name;
-    } else mv.note(event.submitter || event.target.querySelector("button"),
-        mv.t("node_not_found", "Node not found in this graph."));
+    if (found) showNode(found.name);
+    else noteNotFound(event.submitter || event.target.querySelector("button"));
 }
+
+// Selects a node and brings it to the middle, and once more when the layout rests.
+function showNode(id) {
+    selectNode(id);
+    centreOn(id);
+    if (!atRest) centring = id;
+}
+
+const noteNotFound = button => mv.note(button, mv.t("node_not_found", "Node not found in this graph."));
 
 loadGraph();
 </script>
