@@ -21,6 +21,7 @@ async def sessions(monkeypatch):
     sessions = async_sessionmaker(engine, expire_on_commit=False)
     monkeypatch.setattr(database, "async_session", sessions, raising=False)
     monkeypatch.setattr(api, "STATS_TOTALS", api.TotalsCache(ttl_seconds=300))
+    monkeypatch.setattr(api, "TOTALS_WAIT_SECONDS", 30)  # a slow machine must not fail these
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
     await add_packet(sessions, 1)

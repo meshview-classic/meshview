@@ -31,7 +31,7 @@
 </div>
 <p class="mv-empty" id="packets-empty" data-translate-lang="no_packets" hidden>No packets found.</p>
 
-<script src="/static/portmaps.js"></script>
+<script src="{{ static_url('portmaps.js') }}"></script>
 <script>
 document.addEventListener("DOMContentLoaded", async () => {
     const list = document.getElementById("packet_list");

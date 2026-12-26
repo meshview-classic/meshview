@@ -1,6 +1,8 @@
 """Main web server routes and page rendering for Meshview."""
 
 import asyncio
+import functools
+import hashlib
 import logging
 import os
 import pathlib
@@ -32,6 +34,17 @@ SEQ_REGEX = re.compile(r"seq \d+")
 CONFIG = config.CONFIG
 
 env = Environment(loader=PackageLoader("meshview"), autoescape=select_autoescape())
+
+
+@functools.cache
+def static_url(name):
+    """The address of a file in static/. It changes with the content, so that a browser that kept
+    an older copy loads the new one after an update."""
+    content = (pathlib.Path(__file__).parent / "static" / name).read_bytes()
+    return f"/static/{name}?v={hashlib.sha256(content).hexdigest()[:8]}"
+
+
+env.globals["static_url"] = static_url
 
 # Start Database
 database.init_database(CONFIG["database"]["connection_string"])

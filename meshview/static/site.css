@@ -215,3 +215,12 @@ body.ready {
         width: 100%;
     }
 }
+
+/* Only Safari on iPhone and iPad knows this property. It zooms the page into a field with smaller
+   text, and leaves it that way. */
+@supports (-webkit-touch-callout: none) {
+    .form-control,
+    .form-select {
+        font-size: 16px !important;
+    }
+}

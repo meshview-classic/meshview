@@ -261,6 +261,7 @@
         "temperature": "Temperature (°C)",
         "humidity": "Humidity (%)",
         "pressure": "Pressure (hPa)",
+        "pressure_unit": "hPa",
         "track_start": "Start",
         "track_latest": "Latest",
         "size": "Size",

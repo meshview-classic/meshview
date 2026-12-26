@@ -94,7 +94,7 @@
 {% block head %}
 <script src="/static/vendor/echarts-5.5.0/dist/echarts.min.js"></script>
 <script src="/static/vendor/qrcodejs-1.0.0/qrcode.min.js"></script>
-<script src="/static/portmaps.js"></script>
+<script src="{{ static_url('portmaps.js') }}"></script>
 {% endblock %}
 
 {% block body %}
@@ -628,7 +628,7 @@ document.addEventListener("DOMContentLoaded", async () => {
                 makeLine(mv.t("humidity", "Humidity (%)"), "rgba(138,255,108,1)", humidity),
                 makeLine(mv.t("pressure", "Pressure (hPa)"), "rgba(79,155,255,1)", pressure, 1),
             ],
-            ["°C / %", "hPa"],
+            ["°C / %", mv.t("pressure_unit", "hPa")],
             ["Temperature", "Humidity", "Pressure"],
             [temperature, humidity, pressure]
         );

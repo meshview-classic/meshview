@@ -31,7 +31,8 @@ The site is dark only. Pages load nothing from other sites except map tiles.
 ```
 
 Write `page_key` and `lang_section` on one line, because the tests read them that way. `head` and `css`
-are for the page's own scripts and styles. In your script, wait for `await mv.ready` before you use
+are for the page's own scripts and styles. Link a file in `meshview/static/` as
+`{{ static_url('portmaps.js') }}`, so that browsers load the new version after an update. In your script, wait for `await mv.ready` before you use
 `mv.config` or show translated texts.
 
 ## Title

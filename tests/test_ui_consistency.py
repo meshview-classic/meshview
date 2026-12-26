@@ -1,10 +1,13 @@
 """Pages use the shared styles, scripts and texts instead of their own copies."""
 
+import hashlib
 import json
 import pathlib
 import re
 
 import pytest
+
+from meshview import web
 
 PACKAGE = pathlib.Path(__file__).parent.parent / "meshview"
 TEMPLATES = PACKAGE / "templates"
@@ -49,6 +52,30 @@ def test_translation_keys_exist(page, lang):
     known = LANGUAGES[lang]["base"] | LANGUAGES[lang][section]
     missing = sorted(key for key in used_keys(source, lang) if not known.get(key))
     assert missing == []
+
+
+@pytest.mark.parametrize(
+    "page", ["templates/base.html", "static/api.html", "static/heatmap.html", "static/kiosk.html"]
+)
+def test_pages_fit_phones(page):
+    """Without this line a phone shows the page as wide as a desktop, in miniature."""
+    source = (PACKAGE / page).read_text(encoding="utf-8")
+    assert '<meta name="viewport" content="width=device-width, initial-scale=1">' in source
+
+
+@pytest.mark.parametrize("page", ["base.html", *PAGES])
+def test_scripts_and_styles_are_not_outdated(page):
+    """Browsers keep our files for a while, and after an update they would not fit the new page."""
+    source = (TEMPLATES / page).read_text(encoding="utf-8")
+    # The files in vendor/ have their version in the path.
+    assert re.findall(r"""["']/static/(?!vendor/)[^"']+\.(?:js|css)["']""", source) == []
+
+
+def test_static_url_follows_the_content():
+    content = (PACKAGE / "static" / "ui.js").read_bytes()
+    version = hashlib.sha256(content).hexdigest()[:8]
+    page = web.env.get_template("nodelist.html").render()
+    assert f'src="/static/ui.js?v={version}"' in page
 
 
 @pytest.mark.parametrize("page", PAGES)

@@ -22,10 +22,10 @@
     <link href="/static/vendor/bootstrap-5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" crossorigin="anonymous">
     <link rel="stylesheet" href="/static/vendor/leaflet-1.9.4/dist/leaflet.css" crossorigin=""/>
     <script src="/static/vendor/leaflet-1.9.4/dist/leaflet.js" crossorigin=""></script>
-    <link rel="stylesheet" href="/static/site.css">
-    <script src="/static/html-escape.js"></script>
-    <script src="/static/csv.js"></script>
-    <script src="/static/ui.js" data-page="{{ page_key }}" data-lang-section="{{ lang_section }}"></script>
+    <link rel="stylesheet" href="{{ static_url('site.css') }}">
+    <script src="{{ static_url('html-escape.js') }}"></script>
+    <script src="{{ static_url('csv.js') }}"></script>
+    <script src="{{ static_url('ui.js') }}" data-page="{{ page_key }}" data-lang-section="{{ lang_section }}"></script>
 
     {% block head %}{% endblock %}
     {% block css %}{% endblock %}
