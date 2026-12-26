@@ -220,6 +220,33 @@ Response Example
 
 ---
 
+### GET `/api/stats/ports`
+Counts the packets of each type that a node sent or that were addressed to it, in each period
+between neighboring times. A period includes its first time; the last one belongs to the next
+period. Ports without packets are left out, and so are packets without a type.
+
+Query Parameters
+- `node_id` (required, int): Node ID.
+- `times` (required): 2 to 32 rising times in microseconds since the epoch, separated by commas.
+
+Wrong input gives status 400 with a JSON `error`.
+
+Example: `/api/stats/ports?node_id=1234&times=1798156800000000,1798243200000000,1798329600000000`
+
+Response Example
+```json
+{
+  "node_id": 1234,
+  "times": [1798156800000000, 1798243200000000, 1798329600000000],
+  "ports": [
+    { "portnum": 1, "counts": [0, 2] },
+    { "portnum": 3, "counts": [4, 1] }
+  ]
+}
+```
+
+---
+
 ## 5. Edges API
 
 ### GET `/api/edges`

@@ -157,6 +157,9 @@ COVERAGE_LIMITS = {
 COVERAGE_MAX_STEPS = 4_000  # radius_km / step_km
 
 
+# Most times /api/stats/ports accepts. Each period between two of them is one more sum in its query.
+MAX_PORT_TIMES = 32
+
 # Longest look-back any stats/channel query may ask for. Larger windows only make the
 # aggregate scan the whole table, which is what an abusive caller would want.
 MAX_PERIOD_LENGTH = 3650
@@ -1214,6 +1217,34 @@ async def api_stats_top(request):
             "nodes": nodes,
         }
     )
+
+
+@routes.get("/api/stats/ports")
+async def api_stats_ports(request):
+    """Count a node's packets by port, in each period between neighboring `times`."""
+
+    def refuse(message):
+        return web.HTTPBadRequest(
+            text=json.dumps({"error": message}), content_type="application/json"
+        )
+
+    node_id = _query_int(request, "node_id")
+    if node_id is None:
+        raise refuse("node_id is required")
+
+    wrong_times = f"times must be 2 to {MAX_PORT_TIMES} rising integers, separated by commas"
+    parts = request.query.get("times", "").split(",")
+    if not 2 <= len(parts) <= MAX_PORT_TIMES:
+        raise refuse(wrong_times)
+    try:
+        times = [parse_db_int(part) for part in parts]
+    except ValueError:
+        raise refuse(wrong_times) from None
+    if any(start >= end for start, end in zip(times, times[1:], strict=False)):
+        raise refuse(wrong_times)
+
+    ports = await store.get_port_counts(node_id, times)
+    return web.json_response({"node_id": node_id, "times": times, "ports": ports})
 
 
 @routes.get("/api/node/{node_id}/qr")

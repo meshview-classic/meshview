@@ -152,6 +152,33 @@ async def get_nodeinfo_payloads(node_id):
         return result.scalars().all()
 
 
+async def get_port_counts(node_id: int, times: list[int]):
+    """Count the packets from or to a node by port, in each period between neighboring times.
+
+    A period includes its first time, not its last one.
+    """
+    counts = [
+        func.sum(
+            case((and_(Packet.import_time_us >= start, Packet.import_time_us < end), 1), else_=0)
+        )
+        for start, end in zip(times, times[1:], strict=False)
+    ]
+    query = (
+        select(Packet.portnum, *counts)
+        .where(
+            or_(Packet.from_node_id == node_id, Packet.to_node_id == node_id),
+            Packet.import_time_us >= times[0],
+            Packet.import_time_us < times[-1],
+            Packet.portnum.is_not(None),
+        )
+        .group_by(Packet.portnum)
+        .order_by(Packet.portnum)
+    )
+    async with database.async_session() as session:
+        result = await session.execute(query)
+        return [{"portnum": portnum, "counts": list(sums)} for portnum, *sums in result]
+
+
 async def get_packet(packet_id):
     async with database.async_session() as session:
         q = select(Packet).where(Packet.id == packet_id)

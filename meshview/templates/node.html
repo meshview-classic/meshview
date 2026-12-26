@@ -751,25 +751,26 @@ document.addEventListener("DOMContentLoaded", async () => {
             .join("-");
 
     async function loadPacketsPerDay() {
-        const packets = await fetchPackets({
-            node_id: nodeId,
-            since: (Date.now() - 7 * DAY) * 1000,
-            limit: 2000,
-        });
-        const days = Array.from({ length: 7 }, (_, i) => {
-            const day = new Date();
-            day.setDate(day.getDate() - 6 + i);
-            return day;
-        });
-        const keys = days.map(day => day.toDateString());
+        // The address can name a node that cannot exist, which has no packets. The count would
+        // refuse it as wrong input.
+        const id = Number(nodeId);
+        if (!Number.isSafeInteger(id)) return hideChart("packet_histogram");
+        // The starts of the visitor's last seven days and of tomorrow. Days are not always 24 hours.
+        const now = new Date();
+        const starts = Array.from(
+            { length: 8 },
+            (_, i) => new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6 + i)
+        );
+        const { ports } = await mv.fetchJson(
+            `/api/stats/ports?${new URLSearchParams({
+                node_id: id,
+                times: starts.map(start => start.getTime() * 1000),
+            })}`
+        );
+        const days = starts.slice(0, 7);
         const portName = port => window.PORT_LABEL_MAP[port] || `Unknown (${port})`;
-        const counts = {}; // port -> packets on each day
-        for (const { portnum, import_time_us: time } of packets) {
-            const day = keys.indexOf(new Date(time / 1000).toDateString());
-            if (day < 0) continue;
-            counts[portnum] ??= keys.map(() => 0);
-            counts[portnum][day]++;
-        }
+        // port -> packets on each day
+        const counts = Object.fromEntries(ports.map(({ portnum, counts }) => [portnum, counts]));
         if (!Object.keys(counts).length) return hideChart("packet_histogram");
         drawChart(
             "packet_histogram",

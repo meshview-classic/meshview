@@ -8,6 +8,7 @@ import types
 from datetime import datetime, timezone
 
 import pytest
+from aiohttp import web
 from sqlalchemy import func, inspect, select
 
 from meshtastic.protobuf.mesh_pb2 import Position, RouteDiscovery, User
@@ -254,3 +255,65 @@ async def test_statistics_answer(real_database, monkeypatch):
         == one
     )
     assert await store.get_channels_in_period("hour", 24) == ["LongFast"]
+
+
+@pytest.mark.asyncio
+async def test_port_counts(real_database):
+    packets = [  # portnum, time, from, to
+        (3, 100, 7, 8),
+        (3, 199, 8, 7),
+        (3, 200, 7, 7),
+        (1, 299, 7, 8),
+        (1, 300, 7, 8),
+        (1, 99, 7, 8),
+        (67, 150, 8, 9),
+        (None, 150, 7, 8),
+    ]
+    await add(
+        *(
+            Packet(id=i, portnum=port, import_time_us=sent, from_node_id=source, to_node_id=target)
+            for i, (port, sent, source, target) in enumerate(packets, 1)
+        )
+    )
+
+    assert await store.get_port_counts(7, [100, 200, 300]) == [
+        {"portnum": 1, "counts": [0, 1]},
+        {"portnum": 3, "counts": [2, 1]},
+    ]
+    assert await get_json(api.api_stats_ports, node_id="7", times="100,200,300") == {
+        "node_id": 7,
+        "times": [100, 200, 300],
+        "ports": [{"portnum": 1, "counts": [0, 1]}, {"portnum": 3, "counts": [2, 1]}],
+    }
+
+
+@pytest.mark.asyncio
+async def test_port_counts_have_no_limit(real_database):
+    await add(
+        *(Packet(id=i, portnum=1, from_node_id=7, import_time_us=100) for i in range(1, 1501))
+    )
+
+    assert await store.get_port_counts(7, [100, 200]) == [{"portnum": 1, "counts": [1500]}]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "query",
+    [
+        {"times": "1,2"},
+        {"node_id": "abc", "times": "1,2"},
+        {"node_id": "7"},
+        {"node_id": "7", "times": "1"},
+        {"node_id": "7", "times": ",".join(map(str, range(33)))},
+        {"node_id": "7", "times": "2,1"},
+        {"node_id": "7", "times": "1,1"},
+        {"node_id": "7", "times": "1,x"},
+        {"node_id": "7", "times": "1,99999999999999999999"},
+    ],
+)
+async def test_ports_endpoint_refuses_wrong_input(query):
+    with pytest.raises(web.HTTPBadRequest) as refused:
+        await get_json(api.api_stats_ports, **query)
+
+    assert refused.value.content_type == "application/json"
+    assert json.loads(refused.value.text)["error"]
