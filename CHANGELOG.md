@@ -20,6 +20,9 @@ Existing links and bookmarks keep working.
 - Spanish and Russian texts were reviewed throughout. Some menu names changed: Mesh Graphs is now "Grafo de la malla" and "Граф сети", Weekly Net is "Ronda semanal" and "Еженедельная перекличка", and Live Map is "Mapa en vivo" and "Онлайн-карта".
 - Missing values show as "N/A" instead of a dash. A number that could not be loaded shows "N/A" too, and "..." while it is loading. Before, both looked the same.
 - On an iPhone or iPad, tapping a search box or a drop-down no longer zooms the page in. The pages `/kiosk` and `/heatmap` fit the width of a phone, instead of showing in miniature.
+- Messages and packets show the radio preset they were heard on, such as LongFast or NarrowSlow, beside their channel. It is on Chat, Weekly Net, See Everything, packet pages and the packet list of a node, whose CSV file ends with two new columns, Channel and Preset. "Seen By" on a packet page shows the preset of each gateway. Meshview takes it from the channel names that a gateway reports. If it is unknown, as for packets stored before the update, it shows "N/A".
+- On Chat and See Everything, a channel used on several presets has one filter entry for each, such as "Test (LongFast)" and "Test (NarrowSlow)". The address keeps the choice, as in `/chat?channel=Test&preset=NarrowSlow`. A link with only a channel still shows all of its messages.
+- Chat and Weekly Net have headings above their columns.
 - After an update, browsers load the new scripts and styles at once. Before, a returning visitor could get a new page with old scripts.
 
 ## Meshview Classic 1.1.0 — December 26, 2026

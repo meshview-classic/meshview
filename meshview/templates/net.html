@@ -81,6 +81,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     await mv.ready;
+    mv.messagesHead(list);
     const { net_tag: tag, weekly_net_message: message } = mv.config.site;
     // Without the config there is no tag to search for.
     if (tag === undefined) return mv.loadError("net", true);

@@ -23,6 +23,7 @@
                 <th data-translate-lang="from">From</th>
                 <th data-translate-lang="to">To</th>
                 <th data-translate-lang="channel">Channel</th>
+                <th data-translate-lang="preset">Preset</th>
                 <th data-translate-lang="port">Port</th>
             </tr>
         </thead>
@@ -65,10 +66,11 @@ document.addEventListener("DOMContentLoaded", async () => {
                 <td>${mv.nodeLinkHtml(packet.from_node_id, packet.long_name || names[packet.from_node_id])}</td>
                 <td>${mv.nodeLinkHtml(packet.to_node_id, packet.to_long_name || names[packet.to_node_id])}</td>
                 <td>${escapeHtml(mv.orMissing(packet.channel))}</td>
+                <td>${escapeHtml(mv.orMissing(packet.preset))}</td>
                 <td>${mv.portHtml(packet)}</td>
             </tr>
             <tr class="payload-row">
-                <td colspan="6" class="payload-cell">${escapeHtml(packet.payload)}</td>
+                <td colspan="7" class="payload-cell">${escapeHtml(packet.payload)}</td>
             </tr>`
         );
     }

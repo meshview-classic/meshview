@@ -545,16 +545,40 @@
     mv.nodeName = (longName, nodeId) =>
         (longName || "").trim() || `${mv.t("node_fallback", "Node")} ${nodeId}`;
 
-    // A packet from /api/packets as a row. Its link to the packet shows the icon.
+    // The headings of the columns, in a row before the list. The CSS hides it while the list is empty
+    // and on phones. It stays outside of the list, because pages count and sort the list's children.
+    mv.messagesHead = function (list) {
+        const head = document.createElement("div");
+        head.className = "mv-messages-head";
+        for (const text of [
+            mv.t("time", "Time"),
+            mv.t("channel", "Channel"),
+            mv.t("preset", "Preset"),
+            mv.t("from", "From"),
+            mv.t("message", "Message"),
+        ]) {
+            const cell = document.createElement("span");
+            cell.textContent = text;
+            head.append(cell);
+        }
+        list.before(head);
+    };
+
+    // A packet from /api/packets as a row: time, channel, preset, sender and message. Its link to the
+    // packet shows the icon. On phones the preset follows the channel in brackets, unless the row has
+    // the class mv-channel-only: the preset is unknown, or the same as the channel.
     // Pages rely on this: the last child is the message cell, and data-time is import_time_us.
     mv.messageRow = function (packet, icon) {
         const row = document.createElement("div");
         row.dataset.time = packet.import_time_us || 0;
+        const channelOnly = !packet.preset || packet.preset === packet.channel;
+        row.classList.toggle("mv-channel-only", channelOnly);
         const details = mv.t("view_packet_details", "View packet details");
         row.innerHTML = `
             <span>${mv.timeHtml(packet.import_time_us)}</span>
             <span><a href="/packet/${packet.id}" title="${escapeHtml(details)}">${escapeHtml(icon)}</a>
                 ${escapeHtml(mv.orMissing(packet.channel))}</span>
+            <span>${escapeHtml(mv.orMissing(packet.preset))}</span>
             <span><a href="/node/${packet.from_node_id}">${escapeHtml(
                 mv.nodeName(packet.long_name, packet.from_node_id)
             )}</a></span>
@@ -573,7 +597,7 @@
     /* ---------- Packets in a .mv-table, as on See Everything ----------
        A packet's row is followed by a row with its payload:
          <tr>...<td>${mv.packetIdHtml(packet)}</td>...<td>${mv.portHtml(packet)}</td></tr>
-         <tr class="payload-row"><td class="payload-cell" colspan="6">escaped payload</td></tr>
+         <tr class="payload-row"><td class="payload-cell" colspan="7">escaped payload</td></tr>
        The page loads portmaps.js for the port names. */
 
     const notANode = text => `<span class="fst-italic text-body-secondary">${escapeHtml(text)}</span>`;

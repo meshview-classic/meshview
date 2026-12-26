@@ -86,6 +86,7 @@
                     <th data-translate-lang="snr">SNR</th>
                     <th data-translate-lang="hops">Hops</th>
                     <th data-translate-lang="channel">Channel</th>
+                    <th data-translate-lang="preset">Preset</th>
                     <th data-translate-lang="time">Time</th>
                 </tr>
             </thead>
@@ -176,6 +177,7 @@
             ${field(mv.t("from_node", "From Node"), mv.nodeLinkHtml(p.from_node_id, nodeName(p.from_node_id)))}
             ${field(mv.t("to_node", "To Node"), mv.nodeLinkHtml(p.to_node_id, nodeName(p.to_node_id)))}
             ${field(mv.t("channel", "Channel"), escapeHtml(mv.orMissing(p.channel)))}
+            ${field(mv.t("preset", "Preset"), escapeHtml(mv.orMissing(p.preset)))}
             ${field(mv.t("port", "Port"), mv.portHtml(p))}
             ${field(mv.t("raw_payload", "Raw Payload"), `<pre>${escapeHtml(mv.orMissing(p.payload))}</pre>`)}
             ${telemetry ? field(mv.t("decoded_telemetry", "Decoded Telemetry"), `<pre>${escapeHtml(telemetry)}</pre>`) : ""}
@@ -293,10 +295,11 @@
                             <td>${mv.orMissing(s.rx_snr)}</td>
                             <td>${hops}/${mv.orMissing(s.hop_start)}</td>
                             <td>${escapeHtml(mv.orMissing(s.channel))}</td>
+                            <td>${escapeHtml(mv.orMissing(s.preset))}</td>
                             <td>${mv.timeHtml(s.import_time_us)}</td>
                         </tr>`;
                 });
-                return `<tr class="hop-group"><th colspan="6">🔁 ${label} (${group.length})</th></tr>
+                return `<tr class="hop-group"><th colspan="7">🔁 ${label} (${group.length})</th></tr>
                     ${rows.join("")}`;
             })
             .join("");

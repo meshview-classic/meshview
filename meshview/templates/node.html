@@ -178,6 +178,8 @@
                 <th data-translate-lang="packet_id">Packet ID</th>
                 <th data-translate-lang="from">From</th>
                 <th data-translate-lang="to">To</th>
+                <th data-translate-lang="channel">Channel</th>
+                <th data-translate-lang="preset">Preset</th>
                 <th data-translate-lang="port">Port</th>
                 <th data-translate-lang="size">Size</th>
             </tr>
@@ -847,11 +849,13 @@ document.addEventListener("DOMContentLoaded", async () => {
                 <td>${mv.packetIdHtml(packet)}</td>
                 <td>${mv.nodeLinkHtml(packet.from_node_id, from)}</td>
                 <td>${mv.nodeLinkHtml(packet.to_node_id, to)}</td>
+                <td>${escapeHtml(mv.orMissing(packet.channel))}</td>
+                <td>${escapeHtml(mv.orMissing(packet.preset))}</td>
                 <td>${mv.portHtml(packet)}</td>
                 <td>${size.toLocaleString()} B</td>
             </tr>
             <tr class="payload-row">
-                <td colspan="6" class="payload-cell">${escapeHtml(packet.payload)}</td>
+                <td colspan="8" class="payload-cell">${escapeHtml(packet.payload)}</td>
             </tr>`;
     }
 
@@ -869,9 +873,11 @@ document.addEventListener("DOMContentLoaded", async () => {
             packet.portnum,
             window.PORT_LABEL_MAP[packet.portnum] || `Port ${packet.portnum}`,
             packet.payload.replace(/\r?\n/g, " "),
+            packet.channel || "",
+            packet.preset || "",
         ]);
         saveCsv(`packets_${nodeId}_${Date.now()}.csv`, [
-            ["Time", "Packet ID", "From Node", "To Node", "Port", "Port Name", "Payload"],
+            ["Time", "Packet ID", "From Node", "To Node", "Port", "Port Name", "Payload", "Channel", "Preset"],
             ...rows,
         ]);
     }

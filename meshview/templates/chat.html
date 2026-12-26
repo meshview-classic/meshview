@@ -91,6 +91,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     await mv.ready;
+    mv.messagesHead(list);
 
     const filter = mv.channelFilter(select);
     select.addEventListener("change", () => {

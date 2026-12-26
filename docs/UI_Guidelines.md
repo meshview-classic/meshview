@@ -141,7 +141,11 @@ Live Map also saves its filters in the browser:
   the page does not.
 - Packets in a table: `mv.packetIdHtml(packet)`, `mv.portHtml(packet)` and `mv.nodeLinkHtml(id, name)`.
   The comment above them shows the rows, including the one with the payload. Load `portmaps.js`.
-- Messages: a `mv-messages` list, with `mv.messageRow(packet, icon)` and `mv.addMessage(list, row)`.
+- Messages: a `mv-messages` list, with `mv.messageRow(packet, icon)` and `mv.addMessage(list, row)`. Its
+  columns are time, channel, preset, sender and message. After `mv.ready`, `mv.messagesHead(list)` adds
+  their headings in a row before the list, which shows only on a desktop and while there are messages.
+  On phones the preset follows the channel in brackets, unless it is unknown or the same.
+- The radio preset of a packet always follows its channel, as `mv.orMissing(packet.preset)`.
 - Boxes: `mv-card`.
 - A missing value is `mv.orMissing(value)`, which gives "N/A". A number that is still loading is "...",
   and "N/A" if loading failed. Unknown categories, such as a port, are "Unknown". For a node without a

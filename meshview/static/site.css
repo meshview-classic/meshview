@@ -116,16 +116,26 @@ body.ready {
     color: #fff;
 }
 
-/* ---------- Messages: each row holds time, channel, name and message, in this order ---------- */
-.mv-messages > * {
+/* ---------- Messages: each row holds time, channel, preset, name and message, in this order ----------
+   The row with the headings is before the list and has the same columns. */
+.mv-messages > *,
+.mv-messages-head {
     display: grid;
-    grid-template-columns: 2fr 2fr 3fr 5fr;
+    /* On a desktop the time fits on one line, and on a tablet the preset does. */
+    grid-template-columns: 5fr 4fr minmax(7em, 4fr) 6fr 11fr;
     gap: 2px 20px;
     padding: 4px 10px;
     border-bottom: 1px solid #333;
     border-radius: 6px;
     background: #222;
     overflow-wrap: anywhere;
+}
+.mv-messages-head {
+    background: #1f1f1f;
+    font-weight: 700;
+}
+.mv-messages-head:has(+ .mv-messages:empty) {
+    display: none;
 }
 .mv-messages > :nth-child(even) {
     background: #181818;
@@ -136,7 +146,8 @@ body.ready {
 .mv-messages > * > :nth-child(1) {
     color: #ccc;
 }
-.mv-messages > * > :nth-child(2) {
+.mv-messages > * > :nth-child(2),
+.mv-messages > * > :nth-child(3) {
     color: #bbb;
     font-style: italic;
 }
@@ -211,8 +222,22 @@ body.ready {
         flex-wrap: wrap;
         gap: 2px 12px;
     }
-    .mv-messages > * > :nth-child(4) {
+    .mv-messages > * > :last-child {
         width: 100%;
+    }
+    .mv-messages-head,
+    .mv-messages > .mv-channel-only > :nth-child(3) {
+        display: none;
+    }
+    /* "Test (NarrowSlow)", with the space of a word between them instead of the gap. */
+    .mv-messages > :not(.mv-channel-only) > :nth-child(2) {
+        margin-right: -8px;
+    }
+    .mv-messages > * > :nth-child(3)::before {
+        content: "(";
+    }
+    .mv-messages > * > :nth-child(3)::after {
+        content: ")";
     }
 }
 
