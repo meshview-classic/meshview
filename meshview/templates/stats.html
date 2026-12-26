@@ -460,8 +460,16 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     /* ---------- Controls ---------- */
 
-    packetsRange.addEventListener("change", drawPacketHistory);
-    nodesRange.addEventListener("change", drawNodeHistory);
+    function writeAddress() {
+        mv.setParams(
+            {
+                channel: channelSelect.value,
+                packets_days: packetsRange.value,
+                nodes_days: nodesRange.value,
+            },
+            { packets_days: "all", nodes_days: "all" }
+        );
+    }
 
     for (const button of document.querySelectorAll("[data-expand]")) {
         button.addEventListener("click", () => {
@@ -503,16 +511,34 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     await mv.ready;
 
+    // Read before anything is requested.
+    mv.readSelect(channelSelect, "channel");
+    mv.readSelect(packetsRange, "packets_days", { fixed: true });
+    mv.readSelect(nodesRange, "nodes_days", { fixed: true });
+    writeAddress();
+
+    // Added after reading, so that an early choice cannot overwrite the address first.
+    packetsRange.addEventListener("change", () => {
+        drawPacketHistory();
+        writeAddress();
+    });
+    nodesRange.addEventListener("change", () => {
+        drawNodeHistory();
+        writeAddress();
+    });
+
     // The first packet types chart shares its requests with the two hourly charts.
     const hourlyAll = fetchStats("hour", 24);
     const hourlyPorts = PORTNUMS.map(portnum => fetchStats("hour", 24, { portnum }));
     const hourlyText = hourlyPorts[0];
     const firstTypes = fetchPacketTypes(hourlyAll, hourlyPorts);
     firstTypes.then(slices => (allChannelTypes = slices), () => {});
-    showPacketTypes(firstTypes);
+    const chosen = channelSelect.value;
+    showPacketTypes(chosen ? loadPacketTypes({ channel: chosen }) : firstTypes);
 
     channelSelect.addEventListener("change", () => {
         const channel = channelSelect.value;
+        writeAddress();
         clearPacketTypes();
         if (channel) showPacketTypes(loadPacketTypes({ channel }));
         else showPacketTypes(allChannelTypes ?? loadPacketTypes({}));

@@ -113,8 +113,14 @@ document.addEventListener("DOMContentLoaded", async () => {
         nextButton.disabled = currentPage >= totalPages - 1;
     }
 
+    // Pages start at 1 in the address.
+    function writeAddress() {
+        mv.setParams({ channel: channelFilter.value, page: currentPage + 1 }, { page: 1 });
+    }
+
     function goToPage(page) {
         currentPage = page;
+        writeAddress();
         loadPage();
     }
 
@@ -137,8 +143,12 @@ document.addEventListener("DOMContentLoaded", async () => {
     await mv.ready;
     showCount("—");
 
+    mv.readSelect(channelFilter, "channel");
+    // Anything else would be refused by the API.
+    const page = mv.param("page");
+    const valid = /^\d+$/.test(page) && page >= 1 && page <= 1000000;
     mv.loadChannels(channelFilter);
-    loadPage();
+    goToPage(valid ? page - 1 : 0);
 });
 </script>
 {% endblock %}
