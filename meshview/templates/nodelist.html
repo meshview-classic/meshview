@@ -206,10 +206,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     function fillFilters() {
         for (const [field, select] of filters) {
             const values = new Set(allNodes.map(node => node[field]).filter(Boolean));
-            const current = select.value;
-            select.length = 1; // keep "All ..."
-            for (const value of [...values].sort()) select.add(new Option(value, value));
-            select.value = values.has(current) ? current : "";
+            mv.fillSelect(select, [...values].sort());
         }
     }
 
@@ -307,8 +304,23 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
     }
 
+    // The names and their order are those of the address.
+    function writeAddress() {
+        mv.setParams(
+            {
+                search: searchBox.value.trim(),
+                ...Object.fromEntries(filters.map(([field, select]) => [field, select.value])),
+                days_active: daysFilter.value,
+                sort: sortColumn,
+                order: sortAsc ? "asc" : "desc",
+            },
+            { days_active: 3, sort: "short_name", order: "asc" }
+        );
+    }
+
     // Shows the status first, as rendering many nodes takes a while.
     async function update() {
+        writeAddress();
         setStatus(mv.t("updating", "Updating..."));
         await nextFrame();
         render();
@@ -363,13 +375,24 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     await mv.ready;
 
+    for (const [field, select] of filters) mv.readSelect(select, field);
+    mv.readSelect(daysFilter, "days_active", { fixed: true });
+    searchBox.value = mv.param("search") ?? "";
+    const sort = mv.param("sort");
+    if ([...headers].some(th => th.dataset.sort === sort)) sortColumn = sort;
+    sortAsc = mv.param("order") !== "desc";
+    writeAddress();
+
     for (const [, select] of filters) select.addEventListener("change", update);
     let typing;
     searchBox.addEventListener("input", () => {
         clearTimeout(typing);
         typing = setTimeout(update, 250);
     });
-    daysFilter.addEventListener("change", loadNodes);
+    daysFilter.addEventListener("change", () => {
+        writeAddress();
+        loadNodes();
+    });
     phone.addEventListener("change", render);
     exportButton.addEventListener("click", exportCsv);
     favoritesButton.addEventListener("click", () => {
