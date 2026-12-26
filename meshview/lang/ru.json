@@ -346,7 +346,7 @@
         "reliability": "Надёжность",
         "no_gateways": "Ни один шлюз не принял эти пакеты.",
         "no_more_gateways": "Других шлюзов нет.",
-        "packets_heard": "{name}: принято {heard} из {total} пакетов",
+        "packets_heard": "{name}, принято пакетов: {heard} из {total}",
         "packet": "Пакет",
         "time": "Время",
         "type": "Тип",
