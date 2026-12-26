@@ -677,9 +677,9 @@ document.addEventListener("DOMContentLoaded", async () => {
             capped
                 ? mv.t(
                       "neighbors_chart_subtitle_capped",
-                      "Last {days} days — the {n} neighbors with the most data points, of {total}"
+                      "Last {days} days, the {n} neighbors with the most data points, of {total}"
                   )
-                : mv.t("neighbors_chart_subtitle", "Last {days} days — {n} neighbors")
+                : mv.t("neighbors_chart_subtitle", "Last {days} days, {n} neighbors")
         )
             .replace("{days}", NEIGHBOR_DAYS)
             .replace("{n}", lines.length)

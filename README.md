@@ -10,8 +10,8 @@ Meshview Classic keeps the Meshview 3.x interface and adds selected fixes from l
 It is based on [Meshview](https://github.com/pablorevilla-meshtastic/meshview) 3.0.9.1 by
 [Pablo Revilla](https://github.com/pablorevilla-meshtastic) and its contributors.
 
-**[Install](#installing)** · **[Configure](#configuration)** · **[Update](#updating)** ·
-**[What's new](CHANGELOG.md)** · **[Docker guide](README-Docker.md)** · **[Contribute](CONTRIBUTING.md)**
+**[Install](#installing)** | **[Configure](#configuration)** | **[Update](#updating)** |
+**[What's new](CHANGELOG.md)** | **[Docker guide](README-Docker.md)** | **[Contribute](CONTRIBUTING.md)**
 
 ## Features
 

@@ -18,6 +18,7 @@ Existing links and bookmarks keep working.
 - On PostgreSQL, statistics count days and hours in UTC, and searching packets by their content through the API finds readable text. Both now match SQLite.
 - In Spanish and Russian, times such as "5 min ago", the node count and days on Nodes and the title of a gateway's packet list in Reliability now read correctly.
 - Spanish and Russian texts were reviewed throughout. Some menu names changed: Mesh Graphs is now "Grafo de la malla" and "Граф сети", Weekly Net is "Ronda semanal" and "Еженедельная перекличка", and Live Map is "Mapa en vivo" and "Онлайн-карта".
+- Missing values show as "N/A" instead of a dash. A number that could not be loaded shows "N/A" too, and "..." while it is loading. Before, both looked the same.
 - On an iPhone or iPad, tapping a search box or a drop-down no longer zooms the page in. The pages `/kiosk` and `/heatmap` fit the width of a phone, instead of showing in miniature.
 - After an update, browsers load the new scripts and styles at once. Before, a returning visitor could get a new page with old scripts.
 

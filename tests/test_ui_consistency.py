@@ -20,6 +20,15 @@ LANGUAGES = {
 # Every page built from a template. They all extend base.html.
 PAGES = sorted(path.name for path in TEMPLATES.glob("*.html") if path.name != "base.html")
 
+# What visitors and page authors read, without the files of others in static/vendor/.
+OWN_FILES = [
+    *sorted(TEMPLATES.glob("*.html")),
+    *sorted(p for p in (PACKAGE / "static").iterdir() if p.suffix in {".html", ".js", ".css"}),
+    *sorted((PACKAGE / "lang").glob("*.json")),
+    PACKAGE.parent / "README.md",
+    PACKAGE.parent / "docs" / "UI_Guidelines.md",
+]
+
 # The forms that Intl.PluralRules gives for each language.
 PLURAL_FORMS = {
     "en": ("one", "other"),
@@ -108,6 +117,13 @@ def test_no_page_copies(page):
     ):
         assert text not in source
     assert not re.search(r"/traceroute/[^>]*_blank", source)  # [^>] also spans line breaks
+
+
+@pytest.mark.parametrize("path", OWN_FILES, ids=lambda path: path.name)
+def test_no_long_dash_or_middle_dot(path):
+    source = path.read_text(encoding="utf-8")
+    signs = r"\u2014|\u00b7|\\u2014|\\u00b7|&(?:mdash|middot|#8212|#183|#x2014|#xb7);"
+    assert re.findall(signs, source, re.IGNORECASE) == []
 
 
 @pytest.mark.parametrize("lang", LANGUAGES)

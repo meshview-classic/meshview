@@ -132,7 +132,8 @@ Live Map also saves its filters in the browser:
   The comment above them shows the rows, including the one with the payload. Load `portmaps.js`.
 - Messages: a `mv-messages` list, with `mv.messageRow(packet, icon)` and `mv.addMessage(list, row)`.
 - Boxes: `mv-card`.
-- A missing value is "—". Unknown categories, such as a port, are "Unknown". For a node without a name,
+- A missing value is `mv.orMissing(value)`, which gives "N/A". A number that is still loading is "...".
+  Unknown categories, such as a port, are "Unknown". For a node without a name,
   use `mv.nodeName(longName, id)`.
 - Links within Meshview open in the same tab.
 
