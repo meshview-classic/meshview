@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+Filters are now part of the page address, so you can share a view by copying its address. For example,
+`/nodelist?role=ROUTER&channel=NarrowSlow` lists the routers on the NarrowSlow channel.
+
+- This works on Nodes, Chat, See Everything, Mesh Graphs, Live Map, Stats, Top Traffic Nodes, Reliability and node pages. Links also keep the search and sorting on Nodes, the page on Top Traffic Nodes and the selected node on Mesh Graphs. Favorites are not part of a link.
+- "Share This View" on Live Map includes the filters. Opening such a link does not change your own saved filters.
+- On Nodes, a chosen value that is no longer in its list stays selected, instead of going back to "All".
+
 ## Meshview Classic 1.1.0 — December 26, 2026
 
 All pages with a menu now share one look and behave the same way. The pages, their addresses and the

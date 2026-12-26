@@ -65,6 +65,62 @@ Put them in a `mv-tools` row, with `form-select form-select-sm` or `form-control
 A channel filter starts on "All Channels", and `mv.loadChannels(select)` adds the rest. If it stands
 alone, give it a "Channel" label.
 
+## Filters in the address
+
+Filters, searches, sorting and pages are part of the address, so that a view can be shared. The
+functions are in `ui.js`, under "The address":
+
+| Function | Does |
+|---|---|
+| `mv.param(name)`, `mv.params(name)` | reads the first value, or null, and all values |
+| `mv.setParams(values, defaults)` | writes them, without empty values and defaults |
+| `mv.readSelect(select, name, {fixed})` | sets a drop-down from the address |
+| `mv.fillSelect(select, values)` | fills a drop-down and keeps the selected value |
+
+- Read the address before you request anything that depends on it, then write it back. Do not
+  let an earlier change overwrite it first.
+- Write when the page applies a change: for a search after the pause in typing, and with a button, on
+  its click. A change replaces the address, so Back leaves the page. Never call `history` yourself.
+- Leave defaults out. Keep the `#` part and unknown parameters, as `mv.setParams` does.
+- A value from the mesh that is not in its drop-down, such as a quiet channel, stays selected. With
+  fixed choices (`fixed: true`), an unknown value means the default.
+- Never rename a parameter or value, and never translate one. Shared links use them.
+- Anyone can write an address. Put its values into the page only as text or form values, and into
+  requests only through `URLSearchParams` or `encodeURIComponent`.
+
+| Page | Parameter | Values | Default |
+|---|---|---|---|
+| `/nodelist` | `search` | text, trimmed | none |
+| | `role`, `channel`, `hw_model`, `firmware` | as in the drop-down | all |
+| | `days_active` | 1 to 14 | 3 |
+| | `sort` | the `data-sort` name of a column | `short_name` |
+| | `order` | `asc`, `desc` | `asc` |
+| `/chat`, `/firehose` | `channel` | channel name | all |
+| `/top` | `channel` | channel name | all |
+| | `page` | from 1 | 1 |
+| `/stats` | `channel` | channel name | all |
+| | `packets_days`, `nodes_days` | 7, 14, 30, 183, 365, `all` | `all` |
+| `/nodegraph` | `channel` | channel name | all |
+| | `node_id` | the selected node | none |
+| `/map` | `channel` | one for each ticked channel | all ticked |
+| | `channels` | `none` when no channel is ticked | absent |
+| | `routers_only`, `mqtt_only` | `1` | off |
+| | `lat`, `lng`, `zoom` | position of the map | from the config |
+| `/reliability` | `node_id` | node number | none |
+| | `portnum` | 1, 3, 4, 67, `all` | 1 |
+| | `limit` | 10 to 100 in tens | 20 |
+| `/node/{id}` | `hours` | 1, 6, 24, 48, 72, 120, 168 | all time |
+| | `portnum` | a port in the drop-down | all |
+
+Live Map also saves its filters in the browser:
+
+- If the address has `channel`, `channels`, `routers_only` or `mqtt_only`, all filters come from it.
+  Otherwise the saved ones apply, and are written to the address.
+- Opening a link saves nothing. The next change by the visitor saves what is on screen.
+- A link's filters stay in the address as given until that change.
+- The page never adds the position. "Share This View" copies the position and the filters, and adds an
+  empty `channel=` if there are no filters, so that the other person's saved ones do not apply.
+
 ## Tables and lists
 
 - Tables: `<div class="mv-wrap"><table class="mv-table">`. The wrapper scrolls sideways on phones, so
