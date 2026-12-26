@@ -113,7 +113,7 @@
     <span class="mv-tools">
         <label class="small text-body-secondary" for="reliability-packet-type" data-translate-lang="packet_type">Packet type</label>
         <select class="form-select form-select-sm" id="reliability-packet-type">
-            <option value="" data-translate-lang="all">All</option>
+            <option value="all" data-translate-lang="all">All</option>
             <option value="1" selected>Text</option>
             <option value="3">Position</option>
             <option value="4">Node Info</option>
@@ -220,6 +220,8 @@
     let latest = 0; // answers for an earlier load are dropped
     let map = null;
     let mapLayer = null;
+    const packetTypes = byId("reliability-packet-type");
+    const packetLimit = byId("reach-packet-limit");
 
     const nodeName = node => node?.long_name || node?.short_name;
 
@@ -442,14 +444,17 @@
         byId("reach-status").hidden = !text;
     }
 
+    // The report on show, for a link to it: the address changes with Load, not with the drop-downs.
+    const writeAddress = nodeId => mv.setParams(
+        { node_id: nodeId, portnum: packetTypes.value, limit: packetLimit.value },
+        { portnum: 1, limit: 20 }
+    );
+
     async function loadReport(nodeId) {
         const number = ++latest;
-        const params = new URLSearchParams({
-            from_node_id: nodeId,
-            limit: byId("reach-packet-limit").value,
-        });
-        const packetType = byId("reliability-packet-type").value;
-        if (packetType) params.set("portnum", packetType);
+        writeAddress(nodeId);
+        const params = new URLSearchParams({ from_node_id: nodeId, limit: packetLimit.value });
+        if (packetTypes.value !== "all") params.set("portnum", packetTypes.value);
 
         const link = byId("reach-node-link");
         link.href = `/node/${nodeId}`;
@@ -547,7 +552,9 @@
         );
     })();
 
-    const startId = nodeIdFrom(new URLSearchParams(window.location.search).get("node_id"));
+    mv.readSelect(packetTypes, "portnum", { fixed: true });
+    mv.readSelect(packetLimit, "limit", { fixed: true });
+    const startId = nodeIdFrom(mv.param("node_id"));
 
     mv.ready.then(() => mv.setTitle(mv.t("title", "Reliability")));
     if (startId) {
@@ -558,6 +565,7 @@
             search.value ||= searchLabel(node);
         });
     } else {
+        writeAddress(null); // drops what is not valid
         search.focus();
         mv.ready.then(() => {
             if (!latest) showStatus(mv.t("start", "Search for a node to see its reliability"));

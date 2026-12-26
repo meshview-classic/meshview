@@ -154,13 +154,13 @@
 <div class="mv-tools mb-2">
     <select id="packet-since" class="form-select form-select-sm" title="Time" data-translate-lang-title="time">
         <option value="" data-translate-lang="all_time">All time</option>
-        <option value="3600" data-translate-lang="last_hour">Last hour</option>
-        <option value="21600" data-translate-lang="last_6_hours">Last 6 hours</option>
-        <option value="86400" data-translate-lang="last_24_hours">Last 24 hours</option>
-        <option value="172800" data-translate-lang="last_2_days">Last 2 days</option>
-        <option value="259200" data-translate-lang="last_3_days">Last 3 days</option>
-        <option value="432000" data-translate-lang="last_5_days">Last 5 days</option>
-        <option value="604800" data-translate-lang="last_7_days">Last 7 days</option>
+        <option value="1" data-translate-lang="last_hour">Last hour</option>
+        <option value="6" data-translate-lang="last_6_hours">Last 6 hours</option>
+        <option value="24" data-translate-lang="last_24_hours">Last 24 hours</option>
+        <option value="48" data-translate-lang="last_2_days">Last 2 days</option>
+        <option value="72" data-translate-lang="last_3_days">Last 3 days</option>
+        <option value="120" data-translate-lang="last_5_days">Last 5 days</option>
+        <option value="168" data-translate-lang="last_7_days">Last 7 days</option>
     </select>
     <select id="packet-port" class="form-select form-select-sm" title="Port" data-translate-lang-title="port">
         <option value="" data-translate-lang="all_ports">All ports</option>
@@ -807,9 +807,10 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     async function loadPackets() {
         const load = ++latestLoad;
-        const seconds = byId("packet-since").value;
+        const hours = byId("packet-since").value;
         const portnum = byId("packet-port").value;
         const exportButton = byId("export-packets");
+        mv.setParams({ hours, portnum });
         list.replaceChildren();
         byId("packets-empty").hidden = true;
         exportButton.disabled = true;
@@ -819,7 +820,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             packets = await fetchPackets({
                 node_id: nodeId,
                 limit: 1000,
-                ...(seconds && { since: (Date.now() - seconds * 1000) * 1000 }),
+                ...(hours && { since: (Date.now() - hours * 3600 * 1000) * 1000 }),
                 ...(portnum && { portnum }),
             });
         } catch (error) {
@@ -882,6 +883,8 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     const ports = Object.entries(window.PORT_LABEL_MAP);
     for (const [port, name] of ports) byId("packet-port").add(new Option(`${name} (${port})`, port));
+    mv.readSelect(byId("packet-since"), "hours", { fixed: true });
+    mv.readSelect(byId("packet-port"), "portnum", { fixed: true });
 
     const phone = matchMedia("(max-width: 768px)").matches; // as in the styles
     for (const card of document.querySelectorAll(".chart")) {
