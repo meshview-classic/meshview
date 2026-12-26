@@ -246,6 +246,12 @@ const channelSet = new Set();
 const channelBoxes = new Map(); // channel name -> its checkbox
 const routerOnlyBox = document.getElementById("filter-routers-only");
 const mqttOnlyBox = document.getElementById("filter-mqtt-only");
+const FILTER_PARAMS = ["channel", "channels", "routers_only", "mqtt_only"];
+// The filters of the link that opened the page, which win over the saved ones. Read only once,
+// because the page writes the saved ones to the address too.
+let linkFilters = addressFilters();
+// The visitor changed a filter before the nodes arrived, so the channels are still to be saved.
+let channelsUnsaved = false;
 
 function normalizeChannelName(str){
     return String(str || "Unknown").toLowerCase().replace(/[\s_-]+/g, "");
@@ -911,16 +917,56 @@ function savedFilters(){
     }
 }
 
+// The filters in the address, or null if it has none. `channels` is null for all of them.
+function addressFilters(){
+    if(!FILTER_PARAMS.some(name => mv.param(name) !== null)) return null;
+    const names = mv.params("channel");
+    const channels = [...new Set(names)].filter(name => name);
+    const none = !names.length && mv.param("channels") === "none";
+    return {
+        channels: channels.length || none ? channels : null,
+        routersOnly: mv.param("routers_only") === "1",
+        mqttOnly: mv.param("mqtt_only") === "1"
+    };
+}
+
+// The ticked channels, or null for all. Before the nodes arrive, those that the link or the saved
+// filters name.
+function tickedChannels(){
+    if(nodesLoaded){
+        const ticked = [...channelBoxes.keys()].filter(channel => channelBoxes.get(channel).checked);
+        return ticked.length === channelBoxes.size ? null : ticked;
+    }
+    if(linkFilters) return linkFilters.channels;
+    const { routersOnly, mqttOnly, ...saved } = savedFilters();
+    const channels = Object.keys(saved);
+    const ticked = channels.filter(channel => saved[channel] !== false);
+    return ticked.length === channels.length ? null : ticked;
+}
+
+function writeAddress(){
+    const channels = tickedChannels();
+    mv.setParams({
+        channel: channels || [],
+        channels: channels?.length === 0 ? "none" : null,
+        routers_only: routerOnlyBox.checked ? 1 : null,
+        mqtt_only: mqttOnlyBox.checked ? 1 : null
+    });
+}
+
 function onFilterChange(){
+    if(!nodesLoaded) channelsUnsaved = true;
     saveFiltersToLocalStorage();
+    writeAddress();
     updateNodeVisibility();
 }
 
 // The two switches work before the nodes arrive; the channels come with them.
 function restoreSwitches(){
-    const saved = savedFilters();
-    routerOnlyBox.checked = saved.routersOnly || false;
-    mqttOnlyBox.checked = saved.mqttOnly || false;
+    const filters = linkFilters || savedFilters();
+    routerOnlyBox.checked = filters.routersOnly || false;
+    mqttOnlyBox.checked = filters.mqttOnly || false;
+    if(!linkFilters) writeAddress();
     routerOnlyBox.addEventListener("change", onFilterChange);
     mqttOnlyBox.addEventListener("change", onFilterChange);
 }
@@ -928,12 +974,14 @@ function restoreSwitches(){
 function createChannelFilters(){
     const filterContainer = document.getElementById("filter-container");
     const saved = savedFilters();
+    const linked = linkFilters?.channels;
 
-    [...channelSet].sort((a, b) => a.localeCompare(b)).forEach(channel=>{
+    // A channel of the link gets a box even if no node uses it.
+    [...new Set([...channelSet, ...(linked || [])])].sort((a, b) => a.localeCompare(b)).forEach(channel=>{
         const cb=document.createElement("input");
         cb.type="checkbox";
         cb.className="form-check-input";
-        cb.checked = saved[channel] !== false;
+        cb.checked = linkFilters ? !linked || linked.includes(channel) : saved[channel] !== false;
         cb.addEventListener("change", onFilterChange);
         channelBoxes.set(channel, cb);
 
@@ -947,6 +995,8 @@ function createChannelFilters(){
         filterContainer.appendChild(label);
     });
 
+    if(channelsUnsaved) saveFiltersToLocalStorage();
+    if(channelsUnsaved || !linkFilters) writeAddress();
     updateNodeVisibility();
 }
 
@@ -990,14 +1040,21 @@ function updateNodeVisibility(){
 
 function shareCurrentView(button) {
     const c = map.getCenter();
-    mv.copyText(
-        `${window.location.origin}/map?lat=${c.lat.toFixed(6)}&lng=${c.lng.toFixed(6)}&zoom=${map.getZoom()}`,
-        button
-    );
+    const query = new URLSearchParams({
+        lat: c.lat.toFixed(6),
+        lng: c.lng.toFixed(6),
+        zoom: map.getZoom()
+    });
+    const filters = FILTER_PARAMS.flatMap(name => mv.params(name).map(value => [name, value]));
+    // An empty channel means all of them. Without it, the other person's saved filters would apply.
+    if(!filters.length) filters.push(["channel", ""]);
+    filters.forEach(([name, value]) => query.append(name, value));
+    mv.copyText(`${window.location.origin}/map?${query}`, button);
 }
 
 function resetFiltersToDefaults(){
     localStorage.removeItem("mapFilters");
+    linkFilters = null;
     routerOnlyBox.checked = false;
     mqttOnlyBox.checked = false;
     channelBoxes.forEach(cb => cb.checked = true);
