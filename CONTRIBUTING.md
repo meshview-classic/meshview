@@ -135,6 +135,10 @@ You need Python 3.13 or newer, [uv](https://docs.astral.sh/uv/) and Graphviz.
    ./env/bin/python -m pytest
    ```
 
+   The PostgreSQL tests are skipped unless `TEST_POSTGRES_URL` is set. To run them, start a throwaway server with
+   `docker run -d --rm -e POSTGRES_PASSWORD=test -p 127.0.0.1:55432:5432 postgres:17` and set
+   `TEST_POSTGRES_URL=postgresql+asyncpg://postgres:test@127.0.0.1:55432/postgres`.
+
 6. Push the branch to your fork and open a pull request against `main`. Say what changes and why, and
    add a screenshot if a page looks different.  
 

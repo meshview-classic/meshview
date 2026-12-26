@@ -76,6 +76,7 @@ meshview/
 ### Testing
 
 - **Tests**: `./env/bin/python -m pytest` (the traceroute graph tests are skipped without Graphviz)
+- **PostgreSQL tests**: skipped unless `TEST_POSTGRES_URL` is set. Start a throwaway server with `docker run -d --rm -e POSTGRES_PASSWORD=test -p 127.0.0.1:55432:5432 postgres:17` and set `TEST_POSTGRES_URL=postgresql+asyncpg://postgres:test@127.0.0.1:55432/postgres`
 - **Ruff**: `./env/bin/pre-commit run --all-files`
 - GitHub runs both on every push, and builds the Docker image only if they pass
 

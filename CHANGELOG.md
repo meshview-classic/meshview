@@ -9,6 +9,7 @@ Existing links and bookmarks keep working.
 - This works on Nodes, Chat, See Everything, Mesh Graphs, Live Map, Stats, Top Traffic Nodes, Reliability and node pages. Links also keep the search and sorting on Nodes, the page on Top Traffic Nodes and the selected node on Mesh Graphs. Favorites are not part of a link.
 - "Share This View" on Live Map includes the filters. A shared link changes your saved filters only once you change a filter, which saves everything on screen. Your saved filters now show in the address too. An address that lists channels shows only those: a new channel is not ticked there, but it is when you open Live Map from the menu.
 - On Nodes, a chosen value that is no longer in its list stays selected, instead of going back to "All".
+- On PostgreSQL, the daily cleanup works. Before, it always failed and the database kept growing. The first cleanup after the update can take long, because it deletes everything older than the limit.
 
 ## Meshview Classic 1.1.0 — December 26, 2026
 

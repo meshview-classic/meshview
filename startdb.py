@@ -6,7 +6,7 @@ import logging
 import shutil
 from pathlib import Path
 
-from sqlalchemy import delete
+from sqlalchemy import delete, or_, select
 from sqlalchemy.engine.url import make_url
 
 from meshview import migrations, models, mqtt_database, mqtt_reader, mqtt_store
@@ -264,21 +264,21 @@ async def daily_cleanup_at(
                 cleanup_logger.info("Ingestion paused for cleanup.")
 
                 async with mqtt_database.async_session() as session:
-                    # -------------------------
-                    # Packet
-                    # -------------------------
-                    result = await session.execute(
-                        delete(models.Packet).where(models.Packet.import_time_us < cutoff_us)
+                    # What points to a packet goes first, or PostgreSQL refuses to delete the
+                    # packet. It also goes when it is newer than the packet it points to.
+                    old_packets = select(models.Packet.id).where(
+                        models.Packet.import_time_us < cutoff_us
                     )
-                    rows_deleted["packet"] = _rowcount(result.rowcount)
-                    cleanup_logger.info(f"Deleted {result.rowcount} rows from Packet")
 
                     # -------------------------
                     # PacketSeen
                     # -------------------------
                     result = await session.execute(
                         delete(models.PacketSeen).where(
-                            models.PacketSeen.import_time_us < cutoff_us
+                            or_(
+                                models.PacketSeen.import_time_us < cutoff_us,
+                                models.PacketSeen.packet_id.in_(old_packets),
+                            )
                         )
                     )
                     rows_deleted["packet_seen"] = _rowcount(result.rowcount)
@@ -289,11 +289,23 @@ async def daily_cleanup_at(
                     # -------------------------
                     result = await session.execute(
                         delete(models.Traceroute).where(
-                            models.Traceroute.import_time_us < cutoff_us
+                            or_(
+                                models.Traceroute.import_time_us < cutoff_us,
+                                models.Traceroute.packet_id.in_(old_packets),
+                            )
                         )
                     )
                     rows_deleted["traceroute"] = _rowcount(result.rowcount)
                     cleanup_logger.info(f"Deleted {result.rowcount} rows from Traceroute")
+
+                    # -------------------------
+                    # Packet
+                    # -------------------------
+                    result = await session.execute(
+                        delete(models.Packet).where(models.Packet.import_time_us < cutoff_us)
+                    )
+                    rows_deleted["packet"] = _rowcount(result.rowcount)
+                    cleanup_logger.info(f"Deleted {result.rowcount} rows from Packet")
 
                     # -------------------------
                     # Node
