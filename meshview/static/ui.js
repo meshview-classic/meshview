@@ -114,6 +114,87 @@
         }
     };
 
+    // The channel filter of Chat and See Everything, kept in the address as `channel` and `preset`.
+    // A channel used on several known presets gets one entry for each, and one for "unknown". Every
+    // entry holds its channel and preset as data, because a channel can be named like another entry.
+    // Call it after mv.ready.
+    mv.channelFilter = function (select) {
+        const chosen = () => select.selectedOptions[0].dataset; // empty for "All Channels"
+        const sameChannel = (a, b) => (a || "").toLowerCase() === (b || "").toLowerCase();
+
+        // Without a preset, the entry is for the whole channel.
+        function addEntry(channel, preset) {
+            let label = channel;
+            if (preset === "unknown") {
+                label = mv.t("channel_unknown_preset", "{channel} (unknown preset)")
+                    .replace("{channel}", () => channel); // a function, as a name can contain "$&"
+            } else if (preset) {
+                label = `${channel} (${preset})`;
+            }
+            const option = new Option(label, label);
+            option.dataset.channel = channel;
+            if (preset) option.dataset.preset = preset;
+            select.add(option);
+            return option;
+        }
+
+        function matches(packet) {
+            const { channel, preset } = chosen();
+            if (!channel) return true;
+            return sameChannel(packet.channel, channel)
+                && (!preset || (packet.preset || "unknown") === preset);
+        }
+
+        function writeAddress() {
+            const { channel, preset } = chosen();
+            mv.setParams({ channel, preset });
+        }
+
+        // Fills the list. The chosen entry stays chosen, as the last one if it is not in the list.
+        // A failure only leaves the choice out.
+        async function load() {
+            try {
+                const answer = await mv.fetchJson("/api/channels");
+                if (answer.error) console.error("Failed to load the channels:", answer.error);
+                const { channels = [], presets = channels.map(channel => ({ channel })) } = answer;
+
+                // "Test" and "test" are one channel, spelled like the first of them.
+                const used = new Map();
+                for (const { channel, preset } of presets) {
+                    if (!channel) continue;
+                    const key = channel.toLowerCase();
+                    if (!used.has(key)) used.set(key, { channel, known: new Set(), unknown: false });
+                    if (preset) used.get(key).known.add(preset);
+                    else used.get(key).unknown = true;
+                }
+
+                const before = chosen();
+                select.length = 1;
+                for (const { channel, known, unknown } of used.values()) {
+                    if (known.size < 2) {
+                        addEntry(channel);
+                        continue;
+                    }
+                    for (const preset of [...known].sort()) addEntry(channel, preset);
+                    if (unknown) addEntry(channel, "unknown");
+                }
+                const entry = [...select.options].find(
+                    ({ dataset }) =>
+                        sameChannel(dataset.channel, before.channel) && dataset.preset === before.preset
+                );
+                (entry || addEntry(before.channel, before.preset)).selected = true;
+            } catch (error) {
+                console.error("Failed to load the channels:", error);
+            }
+        }
+
+        // The browser may have restored another choice, but the address decides.
+        const channel = mv.param("channel");
+        (channel ? addEntry(channel, mv.param("preset")) : select.options[0]).selected = true;
+        writeAddress();
+        return { matches, writeAddress, load };
+    };
+
     /* ---------- Config and texts ---------- */
 
     mv.config = { site: {} };

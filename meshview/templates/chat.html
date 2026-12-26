@@ -42,11 +42,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     let loaded = false; // messages that arrive after the first load flash
     let filterChanges = 0;
 
-    function matchesSelectedChannel(packet) {
-        if (!select.value) return true;
-        return (packet.channel || "").toLowerCase() === select.value.toLowerCase();
-    }
-
     function replyLine(replyId) {
         const parent = packets.get(replyId);
         const line = document.createElement("div");
@@ -61,7 +56,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     function addPacket(packet, flash) {
-        if (packets.has(packet.id) || !matchesSelectedChannel(packet)) return;
+        if (packets.has(packet.id) || !filter.matches(packet)) return;
         packets.set(packet.id, packet);
 
         const row = mv.messageRow(packet, "🔎");
@@ -97,12 +92,9 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     await mv.ready;
 
-    const writeAddress = () => mv.setParams({ channel: select.value });
-    mv.readSelect(select, "channel");
-    writeAddress();
-
+    const filter = mv.channelFilter(select);
     select.addEventListener("change", () => {
-        writeAddress();
+        filter.writeAddress();
         filterChanges++;
         since = null;
         loaded = false;
@@ -112,7 +104,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         load();
     });
 
-    mv.loadChannels(select);
+    filter.load();
     load();
     setInterval(load, 5000);
 });

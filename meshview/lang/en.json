@@ -13,6 +13,7 @@
       "go to node": "Go to Node",
       "all_channels": "All Channels",
       "channel": "Channel",
+      "channel_unknown_preset": "{channel} (unknown preset)",
       "close": "Close",
       "zoom_in": "Zoom in",
       "zoom_out": "Zoom out",

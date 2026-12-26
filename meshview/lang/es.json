@@ -13,6 +13,7 @@
     "go_to_node": "Ir al nodo",
     "all_channels": "Todos los canales",
     "channel": "Canal",
+    "channel_unknown_preset": "{channel} (preset desconocido)",
     "close": "Cerrar",
     "zoom_in": "Acercar",
     "zoom_out": "Alejar",

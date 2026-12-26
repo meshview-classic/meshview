@@ -68,6 +68,16 @@ Put them in a `mv-tools` row, with `form-select form-select-sm` or `form-control
 A channel filter starts on "All Channels", and `mv.loadChannels(select)` adds the rest. If it stands
 alone, give it a "Channel" label.
 
+For a list of packets, use `mv.channelFilter(select)` instead, after `mv.ready`. A channel used on
+several radio presets then has one entry for each, such as "Test (NarrowSlow)". It reads `channel` and
+`preset` from the address, writes them back, and returns:
+
+- `matches(packet)`: whether to show a packet from `/api/packets`
+- `writeAddress()`: call it when the visitor changes the filter
+- `load()`: adds the channels to the list
+
+Never read the drop-down's value or label yourself, because a channel can be named "Test (NarrowSlow)".
+
 ## Filters in the address
 
 Filters, searches, sorting and pages are part of the address, so that a view can be shared. The
@@ -99,6 +109,7 @@ functions are in `ui.js`, under "The address":
 | | `sort` | the `data-sort` name of a column | `short_name` |
 | | `order` | `asc`, `desc` | `asc` |
 | `/chat`, `/firehose` | `channel` | channel name | all |
+| | `preset` | preset name, `unknown`; only together with `channel` | all |
 | `/top` | `channel` | channel name | all |
 | | `page` | from 1 | 1 |
 | `/stats` | `channel` | channel name | all |

@@ -124,7 +124,7 @@ Response Example
 
 Notes
 - `presets` has one entry for each combination of channel and radio preset in the period, sorted by
-  channel and then by preset. `preset` is `null` when it is unknown.
+  channel and then by preset. `preset` is `null` when it is unknown, and comes last.
 - A channel is spelled as it was received, in both lists.
 
 ---

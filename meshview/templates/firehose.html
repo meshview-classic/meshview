@@ -81,11 +81,9 @@ document.addEventListener("DOMContentLoaded", async () => {
         try {
             const [data] = await Promise.all([mv.fetchJson(url), namesLoaded]);
             if (asked !== round) return;
-            const channel = select.value.toLowerCase();
             // Oldest first, so that the newest ends up on top.
             for (const packet of [...data.packets].reverse()) {
-                if (channel && (packet.channel || "").toLowerCase() !== channel) continue;
-                addPacket(packet);
+                if (filter.matches(packet)) addPacket(packet);
             }
             while (list.rows.length > 400) list.deleteRow(-1);
             since = data.latest_import_time || since;
@@ -103,12 +101,9 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     await mv.ready;
 
-    const writeAddress = () => mv.setParams({ channel: select.value });
-    mv.readSelect(select, "channel");
-    writeAddress();
-
+    const filter = mv.channelFilter(select);
     select.addEventListener("change", () => {
-        writeAddress();
+        filter.writeAddress();
         round++;
         since = null;
         list.replaceChildren();
@@ -125,7 +120,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
 
     namesLoaded = loadNames();
-    mv.loadChannels(select);
+    filter.load();
     load();
     // Zero or a negative interval means no updates.
     const seconds = mv.config.site.firehose_interval ?? 3;
