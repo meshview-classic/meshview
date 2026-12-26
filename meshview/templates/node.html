@@ -139,7 +139,7 @@
         <div><strong><span data-translate-lang="first_update">First Update</span>:</strong> <span id="info-first-update"></span></div>
         <div><strong><span data-translate-lang="last_update">Last Update</span>:</strong> <span id="info-last-update"></span></div>
         <div><strong><span data-translate-lang="firmware">Firmware</span>:</strong> <span id="info-firmware"></span></div>
-        <div><strong><span data-translate-lang="statistics">Statistics</span>:</strong> <span id="info-stats">—</span></div>
+        <div><strong><span data-translate-lang="statistics">Statistics</span>:</strong> <span id="info-stats">...</span></div>
     </div>
 </div>
 
@@ -310,6 +310,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             ].join("; ");
         } catch (error) {
             console.error("Failed to load the node's counts:", error);
+            byId("info-stats").textContent = mv.orMissing(null);
         }
     }
 

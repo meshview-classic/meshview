@@ -103,7 +103,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         mv.loadError("top", !data);
         tbody.innerHTML = data ? data.nodes.map(rowHtml).join("") : "";
         empty.hidden = !data || data.nodes.length > 0;
-        showCount(data ? data.total : "—");
+        showCount(mv.orMissing(data?.total));
         pageInfo.textContent = data
             ? mv.t("page_of", "Page {page} / {pages}")
                   .replace("{page}", currentPage + 1)
@@ -141,7 +141,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
 
     await mv.ready;
-    showCount("—");
+    showCount("...");
 
     mv.readSelect(channelFilter, "channel");
     // Anything else would be refused by the API.

@@ -66,7 +66,7 @@
 </div>
 
 <div class="mv-tools column-gap-1 small mb-2">
-    <strong id="node-count">Showing — nodes</strong>
+    <strong id="node-count">Showing ... nodes</strong>
     <label for="days-active-filter" id="days-label">active in the last</label>
     <span class="d-inline-flex align-items-center gap-1">
         <select id="days-active-filter" class="form-select form-select-sm">
@@ -163,7 +163,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     // Whole texts, since languages order the words differently.
-    function showCount(number = "—") {
+    function showCount(number) {
         count.textContent = mv.t("showing_count", "Showing {count} nodes").replace("{count}", number);
     }
 
@@ -212,7 +212,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             tbody.replaceChildren();
             cards.replaceChildren();
             empty.hidden = true;
-            showCount();
+            showCount(mv.orMissing(null));
             mv.loadError("nodes", true);
         }
         setStatus("");
@@ -392,7 +392,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     for (const [field, select] of filters) mv.readSelect(select, field);
     mv.readSelect(daysFilter, "days_active", { fixed: true });
-    showCount();
+    showCount("...");
     showDays();
     searchBox.value = mv.param("search") ?? "";
     const sort = mv.param("sort");

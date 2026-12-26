@@ -76,19 +76,19 @@
 <div class="summary-cards">
     <div class="mv-card">
         <p class="mb-1" data-translate-lang="total_nodes">Total Nodes</p>
-        <div class="summary-count" id="summary_nodes">—</div>
+        <div class="summary-count" id="summary_nodes">...</div>
     </div>
     <div class="mv-card">
         <p class="mb-1" data-translate-lang="total_packets">Total Packets</p>
-        <div class="summary-count" id="summary_packets">—</div>
+        <div class="summary-count" id="summary_packets">...</div>
     </div>
     <div class="mv-card">
         <p class="mb-1" data-translate-lang="total_packets_seen">Total Packets Seen</p>
-        <div class="summary-count" id="summary_seen">—</div>
+        <div class="summary-count" id="summary_seen">...</div>
     </div>
     <div class="mv-card">
         <p class="mb-1" data-translate-lang="total_gateways">Total Gateways</p>
-        <div class="summary-count" id="summary_gateways">—</div>
+        <div class="summary-count" id="summary_gateways">...</div>
     </div>
 </div>
 
@@ -124,21 +124,21 @@
 
 <div class="mv-card chart-card">
     <h2 data-translate-lang="packets_per_day_text">Packets per Day - Text Messages (Port 1, Last 14 Days)</h2>
-    <div class="total-count"><span data-translate-lang="total">Total</span>: <span id="total_daily_portnum_1">—</span></div>
+    <div class="total-count"><span data-translate-lang="total">Total</span>: <span id="total_daily_portnum_1">...</span></div>
     <div class="mv-tools">{{ chart_buttons("chart_daily_portnum_1") }}</div>
     <div id="chart_daily_portnum_1" class="mv-chart"></div>
 </div>
 
 <div class="mv-card chart-card">
     <h2 data-translate-lang="packets_per_hour_all">Packets per Hour - All Ports</h2>
-    <div class="total-count"><span data-translate-lang="total">Total</span>: <span id="total_hourly_all">—</span></div>
+    <div class="total-count"><span data-translate-lang="total">Total</span>: <span id="total_hourly_all">...</span></div>
     <div class="mv-tools">{{ chart_buttons("chart_hourly_all") }}</div>
     <div id="chart_hourly_all" class="mv-chart"></div>
 </div>
 
 <div class="mv-card chart-card">
     <h2 data-translate-lang="packets_per_hour_text">Packets per Hour - Text Messages (Port 1)</h2>
-    <div class="total-count"><span data-translate-lang="total">Total</span>: <span id="total_portnum_1">—</span></div>
+    <div class="total-count"><span data-translate-lang="total">Total</span>: <span id="total_portnum_1">...</span></div>
     <div class="mv-tools">{{ chart_buttons("chart_portnum_1") }}</div>
     <div id="chart_portnum_1" class="mv-chart"></div>
 </div>
@@ -203,13 +203,15 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     const sum = data => data.reduce((total, d) => total + d.count, 0);
 
-    // One failed request leaves its own charts undrawn and the others alone.
-    async function load(source, request, draw) {
+    // One failed request leaves its own charts undrawn and the others alone. `numberIds` are the
+    // elements with its numbers.
+    async function load(source, request, draw, numberIds = []) {
         try {
             draw(await request);
             mv.loadError(source, false);
         } catch (error) {
             console.error(`Failed to load the ${source}:`, error);
+            for (const id of numberIds) document.getElementById(id).textContent = mv.orMissing(null);
             mv.loadError(source, true);
         }
     }
@@ -549,14 +551,23 @@ document.addEventListener("DOMContentLoaded", async () => {
         drawPacketHistory();
         drawNodeHistory();
     });
-    load("daily text packets", fetchStats("day", 14, { portnum: 1 }), data =>
-        drawBars("chart_daily_portnum_1", "total_daily_portnum_1", data, "#ff5722")
+    load(
+        "daily text packets",
+        fetchStats("day", 14, { portnum: 1 }),
+        data => drawBars("chart_daily_portnum_1", "total_daily_portnum_1", data, "#ff5722"),
+        ["total_daily_portnum_1"]
     );
-    load("hourly packets", hourlyAll, data =>
-        drawBars("chart_hourly_all", "total_hourly_all", data, "#03dac6")
+    load(
+        "hourly packets",
+        hourlyAll,
+        data => drawBars("chart_hourly_all", "total_hourly_all", data, "#03dac6"),
+        ["total_hourly_all"]
     );
-    load("hourly text packets", hourlyText, data =>
-        drawBars("chart_portnum_1", "total_portnum_1", data, "#ff5722")
+    load(
+        "hourly text packets",
+        hourlyText,
+        data => drawBars("chart_portnum_1", "total_portnum_1", data, "#ff5722"),
+        ["total_portnum_1"]
     );
     load("nodes", mv.fetchJson("/api/nodes"), ({ nodes }) => {
         const gateways = nodes.filter(node => node.is_mqtt_gateway);
@@ -568,11 +579,11 @@ document.addEventListener("DOMContentLoaded", async () => {
         drawPie("chart_gateway_channel", countBy(gateways, "channel"));
         drawPie("chart_gateway_role", countBy(gateways, "role"));
         drawPie("chart_gateway_firmware", countBy(gateways, "firmware"));
-    });
+    }, ["summary_nodes", "summary_gateways"]);
     load("packet totals", mv.fetchJson("/api/stats/count"), totals => {
         document.getElementById("summary_packets").textContent = totals.total_packets.toLocaleString();
         document.getElementById("summary_seen").textContent = totals.total_seen.toLocaleString();
-    });
+    }, ["summary_packets", "summary_seen"]);
 
     mv.loadChannels(channelSelect);
 });
