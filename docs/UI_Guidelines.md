@@ -73,7 +73,7 @@ functions are in `ui.js`, under "The address":
 | Function | Does |
 |---|---|
 | `mv.param(name)`, `mv.params(name)` | reads the first value, or null, and all values |
-| `mv.setParams(values, defaults)` | writes them, without empty values and defaults |
+| `mv.setParams(values, defaults)` | writes them, without empty values and defaults; an array as given, one parameter per entry, also an empty one |
 | `mv.readSelect(select, name, {fixed})` | sets a drop-down from the address |
 | `mv.fillSelect(select, values)` | fills a drop-down and keeps the selected value |
 
