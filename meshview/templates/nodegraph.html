@@ -165,7 +165,7 @@ let filteredEdges = [];
 let lastSelectedNode = null;
 let atRest = false; // the layout has stopped moving, and redrawing must not start it again
 let restTimer;
-let centring = null; // a node found before that, to centre on once more
+let following = null; // the node found by a search or a link, held in the middle
 
 // -----------------------------------
 // LOAD NODES + EDGES FROM API
@@ -235,7 +235,7 @@ async function loadGraph() {
     filterByChannel();
     if (!wanted) return;
     if (filteredNodes.some(n => n.name === wanted)) showNode(wanted);
-    else noteNotFound(document.querySelector("#node-search + button"));
+    else noteNotFound(document.querySelector("#node-search + button"), { stays: true });
 }
 
 function createChart() {
@@ -246,7 +246,10 @@ function createChart() {
     // The header, the title row and the error line move the graph's top.
     new ResizeObserver(() => requestAnimationFrame(fitGraphHeight)).observe(document.body);
     window.addEventListener("resize", fitGraphHeight);
-    new ResizeObserver(() => chart.resize()).observe(box);
+    new ResizeObserver(() => {
+        chart.resize();
+        if (following) centreOn(following);
+    }).observe(box);
 
     // A click on a node selects it. One on a link or on the empty area clears the selection.
     chart.on("click", params => {
@@ -256,20 +259,19 @@ function createChart() {
         if (!event.target) selectNode(null);
     });
 
-    // The layout is at rest when nothing has been drawn for a while. It has carried off a node found
-    // before that, so centre on it again. A click, a drag or a zoom by the visitor calls that off.
+    // The layout is at rest when nothing has been drawn for a while. Centre on the found node again.
+    // A click, a drag or a zoom by the visitor calls that off.
     chart.on("finished", () => {
         if (atRest) return;
         clearTimeout(restTimer);
         restTimer = setTimeout(() => {
             if (document.hidden) return; // nothing is drawn then; it goes on when the tab is back
             atRest = true;
-            if (centring) centreOn(centring);
-            centring = null;
+            if (following) centreOn(following);
         }, 1000);
     });
-    chart.getZr().on("mousedown", () => centring = null);
-    chart.getZr().on("mousewheel", () => centring = null);
+    chart.getZr().on("mousedown", stopFollowing);
+    chart.getZr().on("mousewheel", stopFollowing);
 }
 
 // The space left in the window, at least half of it.
@@ -286,6 +288,8 @@ function fitGraphHeight() {
 function filterByChannel() {
     const channel = document.getElementById("channel-select").value; // "" is all of them
     mv.setParams({ channel, node_id: null });
+    following = null;
+    document.querySelector("#node-search + button + .mv-note")?.remove(); // about the previous channel
     if (!chart) return;
 
     filteredNodes = channel ? nodes.filter(n => n.channel === channel) : nodes;
@@ -295,7 +299,7 @@ function filterByChannel() {
 
     clearTimeout(restTimer);
     atRest = false;
-    lastSelectedNode = centring = null;
+    lastSelectedNode = null;
     document.getElementById("node-info").hidden = true;
     document.getElementById("graph-empty").hidden = filteredNodes.length > 0;
     updateChart({ center: null, zoom: 1 }); // the default view, wherever the last one was
@@ -339,6 +343,7 @@ function updateChart(view) {
 
         return {
             ...n,
+            fixed: n.name === following, // the layout moves the others around it
             itemStyle: { ...n.itemStyle, opacity, borderColor, borderWidth: 6 },
             label: { ...n.label, opacity }
         };
@@ -388,7 +393,7 @@ function centreOn(id) {
 function searchNode(event) {
     event.preventDefault();
     event.target.querySelector(".mv-note")?.remove(); // about the previous search
-    centring = null;
+    stopFollowing();
     const q = document.getElementById("node-search").value.toLowerCase().trim();
     if (!q || !chart) return;
 
@@ -402,14 +407,28 @@ function searchNode(event) {
     else noteNotFound(event.submitter || event.target.querySelector("button"));
 }
 
-// Selects a node and brings it to the middle, and once more when the layout rests.
+// Selects a node and keeps it in the middle.
 function showNode(id) {
+    following = id; // before selectNode, which redraws
     selectNode(id);
     centreOn(id);
-    if (!atRest) centring = id;
 }
 
-const noteNotFound = button => mv.note(button, mv.t("node_not_found", "Node not found in this graph."));
+// Lets the layout move the found node again. ECharts has no public way but setOption, which would
+// redraw under the visitor's drag.
+function stopFollowing() {
+    if (!following) return;
+    const series = chart.getModel?.().getSeriesByIndex(0);
+    const data = series?.getData?.();
+    const index = data?.indexOfName(following);
+    following = null;
+    series?.forceLayout?.setUnfixed?.(index);
+    const item = data?.getRawDataItem?.(index);
+    if (item) item.fixed = false; // or a resize, which starts the layout anew, would hold it again
+}
+
+const noteNotFound = (button, options) =>
+    mv.note(button, mv.t("node_not_found", "Node not found in this graph."), options);
 
 loadGraph();
 </script>

@@ -13,6 +13,7 @@ Existing links and bookmarks keep working.
 - Packets per Day on the node page counts every packet. Before, busy nodes showed too few, and the first day was incomplete.
 - On a new installation, Total Packets no longer shows an old number for minutes.
 - Top Traffic Nodes lists nodes with the same count by node ID. Before, a node could show on two pages or on none.
+- On Mesh Graphs, a node found by a search or a link stays in the middle, also when the window changes size, until you click, drag or zoom. When a link names a node that is not in the graph, the message about it stays until your next search or channel change.
 - On PostgreSQL, statistics count days and hours in UTC, and searching packets by their content through the API finds readable text. Both now match SQLite.
 
 ## Meshview Classic 1.1.0 — December 26, 2026

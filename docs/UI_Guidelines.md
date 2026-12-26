@@ -55,7 +55,9 @@ Always small: `btn btn-sm` and one of these.
 | `btn-warning` | favorites | Show Favorites |
 | `btn-outline-secondary text-light` | everything else | Expand, Pause, Next |
 
-A short message about a button goes beside it with `mv.note(button, text)`, never in an `alert()`.
+A short message about a button goes beside it with `mv.note(button, text)`, never in an `alert()`. It
+disappears after 5 seconds. With `mv.note(button, text, { stays: true })` it stays until your page
+removes it or the button gets another note. Use that for a message the visitor did not click for.
 `mv.copyText(text, button)` copies. On sites without HTTPS, where browsers block that, it shows the text
 to copy by hand.
 

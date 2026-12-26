@@ -413,9 +413,10 @@
         return note;
     }
 
-    mv.note = function (button, text) {
+    // Goes after 5 seconds. With `stays`, the page or the next note removes it.
+    mv.note = function (button, text, { stays = false } = {}) {
         const note = addNote(button, text);
-        setTimeout(() => note.remove(), 5000);
+        if (!stays) setTimeout(() => note.remove(), 5000);
     };
 
     // Browsers block copying on sites without HTTPS. Then the text stays on show to copy by hand.
