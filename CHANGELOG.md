@@ -9,16 +9,16 @@ Existing links and bookmarks keep working.
 - This works on Nodes, Chat, See Everything, Mesh Graphs, Live Map, Stats, Top Traffic Nodes, Reliability and node pages. Links also keep the search and sorting on Nodes, the page on Top Traffic Nodes and the selected node on Mesh Graphs. Favorites are not part of a link.
 - "Share This View" on Live Map includes the filters. A shared link changes your saved filters only once you change a filter, which saves everything on screen. Your saved filters now show in the address too. An address that lists channels shows only those: a new channel is not ticked there, but it is when you open Live Map from the menu.
 - On Nodes, a chosen value that is no longer in its list stays selected, instead of going back to "All".
-- On PostgreSQL, the daily cleanup works. Before, it always failed and the database kept growing. No new packets are stored while a cleanup runs, and the first one after the update can take some minutes on a large database.
-- Packets per Day on the node page counts every packet. Before, busy nodes showed too few, and the first day was incomplete.
+- On PostgreSQL, the daily cleanup works. Before, it always failed and the database kept growing. The first cleanup after the update can take some minutes on a large database. Packets that arrive meanwhile are stored after it.
+- Packets per Day on the node page counts every packet. Before, busy nodes showed too few, and the first day was incomplete. The counts come from a new API address, `/api/stats/ports`.
 - On a new installation, Total Packets no longer shows an old number for minutes.
 - Top Traffic Nodes lists nodes with the same count by node ID. Before, a node could show on two pages or on none.
 - On Mesh Graphs, a node found by a search or a link stays in the middle, also when the window changes size, until you click, drag or zoom. When a link names a node that is not in the graph, the message about it stays until your next search or channel change.
 - On PostgreSQL, statistics count days and hours in UTC, and searching packets by their content through the API finds readable text. Both now match SQLite.
 - In Spanish and Russian, times such as "5 min ago", the node count and days on Nodes and the title of a gateway's packet list in Reliability now read correctly.
 - Spanish and Russian texts were reviewed throughout. Some menu names changed: Mesh Graphs is now "Grafo de la malla" and "Граф сети", Weekly Net is "Ronda semanal" and "Еженедельная перекличка", and Live Map is "Mapa en vivo" and "Онлайн-карта".
-- On an iPhone, tapping a search box or a drop-down no longer zooms the page in. The pages `/kiosk` and `/heatmap` fit the width of a phone, instead of showing in miniature.
-- After an update, browsers load the new scripts and styles at once. Before, a returning visitor could get a new page with old scripts.
+- On an iPhone or iPad, tapping a search box or a drop-down no longer zooms the page in. The pages `/kiosk` and `/heatmap` fit the width of a phone, instead of showing in miniature.
+- After an update, browsers load the new scripts and styles of all pages with a menu at once. Before, a returning visitor could get a new page with old scripts.
 
 ## Meshview Classic 1.1.0 — December 26, 2026
 
