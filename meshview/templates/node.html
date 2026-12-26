@@ -292,7 +292,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             "last-update": mv.formatFullTime(node.last_seen_us),
             firmware: node.firmware,
         };
-        for (const [name, text] of Object.entries(texts)) byId(`info-${name}`).textContent = text || "—";
+        for (const [name, text] of Object.entries(texts)) byId(`info-${name}`).textContent = mv.orMissing(text || null);
         byId("node-info").hidden = false;
         loadCounts(node);
         loadContact(node);
@@ -307,7 +307,7 @@ document.addEventListener("DOMContentLoaded", async () => {
                 mv.t("last_24h", "24h"),
                 `${mv.t("packets_sent", "Packets sent")}: ${sent.toLocaleString()}`,
                 `${mv.t("times_seen", "Times seen")}: ${seen.toLocaleString()}`,
-            ].join(" · ");
+            ].join("; ");
         } catch (error) {
             console.error("Failed to load the node's counts:", error);
         }
@@ -363,7 +363,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     function mapPopupHtml(node) {
-        const line = (label, text) => `<b>${escapeHtml(label)}:</b> ${escapeHtml(text || "—")}<br>`;
+        const line = (label, text) => `<b>${escapeHtml(label)}:</b> ${escapeHtml(mv.orMissing(text || null))}<br>`;
         return `
             <div style="font-size:0.9em">
                 <a href="/node/${node.node_id}" style="color:inherit; text-decoration:underline;">
@@ -703,7 +703,7 @@ document.addEventListener("DOMContentLoaded", async () => {
                             escapeHtml(new Date(points[0].axisValue / 1000).toLocaleString()),
                             ...points.map(
                                 ({ marker, seriesName, value }) =>
-                                    `${marker}${escapeHtml(seriesName)}: ${escapeHtml(value ?? "—")}`
+                                    `${marker}${escapeHtml(seriesName)}: ${escapeHtml(mv.orMissing(value))}`
                             ),
                         ].join("<br>"),
                 },

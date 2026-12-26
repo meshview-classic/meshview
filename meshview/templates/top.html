@@ -69,8 +69,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     const rowHtml = node => `
         <tr data-node-id="${node.node_id}">
             <td>${mv.nodeLinkHtml(node.node_id, mv.nodeName(node.long_name, node.node_id))}</td>
-            <td>${escapeHtml(node.short_name || "—")}</td>
-            <td>${escapeHtml(node.channel || "—")}</td>
+            <td>${escapeHtml(mv.orMissing(node.short_name))}</td>
+            <td>${escapeHtml(mv.orMissing(node.channel))}</td>
             <td>${node.sent}</td>
             <td>${node.seen}</td>
             <td><span class="${avgClass(node.avg)}">${node.avg.toFixed(1)}</span></td>

@@ -19,6 +19,7 @@
         "copied": "Скопировано!",
         "copy_by_hand": "Скопируйте этот текст:",
         "node_fallback": "Нода",
+        "missing": "н/д",
         "view_packet_details": "Просмотреть детали пакета",
         "all_broadcast": "Всем",
         "direct_to_mqtt": "Напрямую в MQTT",

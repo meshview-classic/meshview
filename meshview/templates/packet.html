@@ -175,9 +175,9 @@
         <dl>
             ${field(mv.t("from_node", "From Node"), mv.nodeLinkHtml(p.from_node_id, nodeName(p.from_node_id)))}
             ${field(mv.t("to_node", "To Node"), mv.nodeLinkHtml(p.to_node_id, nodeName(p.to_node_id)))}
-            ${field(mv.t("channel", "Channel"), escapeHtml(p.channel || "—"))}
+            ${field(mv.t("channel", "Channel"), escapeHtml(mv.orMissing(p.channel)))}
             ${field(mv.t("port", "Port"), mv.portHtml(p))}
-            ${field(mv.t("raw_payload", "Raw Payload"), `<pre>${escapeHtml(p.payload || "—")}</pre>`)}
+            ${field(mv.t("raw_payload", "Raw Payload"), `<pre>${escapeHtml(mv.orMissing(p.payload))}</pre>`)}
             ${telemetry ? field(mv.t("decoded_telemetry", "Decoded Telemetry"), `<pre>${escapeHtml(telemetry)}</pre>`) : ""}
             ${lat && lon ? field(mv.t("location", "Location"), `${lat.toFixed(6)}, ${lon.toFixed(6)}`) : ""}
         </dl>`;
@@ -213,7 +213,7 @@
                 ${mv.t("lat", "Lat")}: ${srcLat.toFixed(6)}<br>
                 ${mv.t("lon", "Lon")}: ${srcLon.toFixed(6)}<br>
                 ${mv.t("from_node", "From Node")}: ${escapeHtml(nodeName(p.from_node_id))}<br>
-                ${mv.t("channel", "Channel")}: ${escapeHtml(p.channel || "—")}<br>
+                ${mv.t("channel", "Channel")}: ${escapeHtml(mv.orMissing(p.channel))}<br>
                 ${mv.t("port", "Port")}: ${portName} (${p.portnum})
             </div>`);
     } else {
@@ -260,13 +260,13 @@
             <div style="font-size:0.9em">
                 <b>${escapeHtml(nodeName(s.node_id))}</b><br>
                 ${mv.t("node_id_short", "Node ID")}: <a href="/node/${s.node_id}">${s.node_id}</a><br>
-                ${mv.t("hw", "HW")}: ${escapeHtml(node.hw_model || "—")}<br>
-                ${mv.t("channel", "Channel")}: ${escapeHtml(s.channel || "—")}<br>
+                ${mv.t("hw", "HW")}: ${escapeHtml(mv.orMissing(node.hw_model))}<br>
+                ${mv.t("channel", "Channel")}: ${escapeHtml(mv.orMissing(s.channel))}<br>
                 ${distance}<br>
                 <b>${mv.t("signal", "Signal")}</b><br>
-                RSSI: ${s.rx_rssi ?? "—"}<br>
-                SNR: ${s.rx_snr ?? "—"}<br><br>
-                <b>${mv.t("hops", "Hops")}</b>: ${hops}/${s.hop_start ?? "—"}
+                RSSI: ${mv.orMissing(s.rx_rssi)}<br>
+                SNR: ${mv.orMissing(s.rx_snr)}<br><br>
+                <b>${mv.t("hops", "Hops")}</b>: ${hops}/${mv.orMissing(s.hop_start)}
             </div>`);
     }
 
@@ -289,10 +289,10 @@
                     return `
                         <tr>
                             <td>${mv.nodeLinkHtml(s.node_id, nodeName(s.node_id))}</td>
-                            <td>${s.rx_rssi ?? "—"}</td>
-                            <td>${s.rx_snr ?? "—"}</td>
-                            <td>${hops}/${s.hop_start ?? "—"}</td>
-                            <td>${escapeHtml(s.channel || "—")}</td>
+                            <td>${mv.orMissing(s.rx_rssi)}</td>
+                            <td>${mv.orMissing(s.rx_snr)}</td>
+                            <td>${hops}/${mv.orMissing(s.hop_start)}</td>
+                            <td>${escapeHtml(mv.orMissing(s.channel))}</td>
                             <td>${mv.timeHtml(s.import_time_us)}</td>
                         </tr>`;
                 });

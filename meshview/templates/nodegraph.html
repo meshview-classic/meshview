@@ -321,9 +321,9 @@ function selectNode(id) {
     const link = document.getElementById("node-long-name");
     link.textContent = mv.nodeName(n.long_name, n.node_id);
     link.href = `/node/${n.node_id}`;
-    document.getElementById("node-short-name").textContent = n.short_name || "—";
-    document.getElementById("node-role").textContent = n.role || "—";
-    document.getElementById("node-hw-model").textContent = n.hw_model || "—";
+    document.getElementById("node-short-name").textContent = mv.orMissing(n.short_name);
+    document.getElementById("node-role").textContent = mv.orMissing(n.role);
+    document.getElementById("node-hw-model").textContent = mv.orMissing(n.hw_model);
 }
 
 // -----------------------------------

@@ -245,7 +245,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     const coordinate = (value, digits) => (value ? (value / 1e7).toFixed(digits) : null);
     const yesNo = value => (value ? mv.t("yes", "Yes") : mv.t("no", "No"));
-    const orDash = value => escapeHtml(value || "—");
+    const orMissing = value => escapeHtml(mv.orMissing(value || null));
 
     const starHtml = node => {
         const favorite = favorites.has(node.node_id);
@@ -256,20 +256,20 @@ document.addEventListener("DOMContentLoaded", async () => {
     const lastSeenHtml = us =>
         us
             ? `<span title="${escapeHtml(mv.formatFullTime(us))}">${escapeHtml(mv.timeAgo(us))}</span>`
-            : "—";
+            : orMissing(null);
 
     const rowHtml = node => `
         <tr>
-            <td>${orDash(node.short_name)}</td>
+            <td>${orMissing(node.short_name)}</td>
             <td><a href="/node/${node.node_id}">${escapeHtml(
                 mv.nodeName(node.long_name, node.node_id)
             )}</a></td>
-            <td>${orDash(node.hw_model)}</td>
-            <td>${orDash(node.firmware)}</td>
-            <td>${orDash(node.role)}</td>
-            <td>${orDash(coordinate(node.last_lat, 7))}</td>
-            <td>${orDash(coordinate(node.last_long, 7))}</td>
-            <td>${orDash(node.channel)}</td>
+            <td>${orMissing(node.hw_model)}</td>
+            <td>${orMissing(node.firmware)}</td>
+            <td>${orMissing(node.role)}</td>
+            <td>${orMissing(coordinate(node.last_lat, 7))}</td>
+            <td>${orMissing(coordinate(node.last_long, 7))}</td>
+            <td>${orMissing(node.channel)}</td>
             <td>${escapeHtml(yesNo(node.is_mqtt_gateway))}</td>
             <td>${lastSeenHtml(node.last_seen_us)}</td>
             <td class="text-center">${starHtml(node)}</td>
@@ -286,12 +286,12 @@ document.addEventListener("DOMContentLoaded", async () => {
             <a href="/node/${node.node_id}">${escapeHtml(
                 mv.nodeName(node.long_name, node.node_id)
             )}</a>
-            <div>${orDash(node.hw_model)} ·
-                ${escapeHtml(mv.t("firmware", "Firmware"))} ${orDash(node.firmware)}</div>
-            <div>${orDash(node.role)} · ${orDash(node.channel)}</div>
+            <div>${orMissing(node.hw_model)},
+                ${escapeHtml(mv.t("firmware", "Firmware"))} ${orMissing(node.firmware)}</div>
+            <div>${orMissing(node.role)}, ${orMissing(node.channel)}</div>
             <div>ID: ${node.node_id}</div>
             <div>${escapeHtml(mv.t("location", "Location"))}:
-                ${position.some(Boolean) ? position.map(orDash).join(", ") : "—"}</div>
+                ${position.some(Boolean) ? position.map(orMissing).join(", ") : orMissing(null)}</div>
             <div>${escapeHtml(mv.t("last_seen", "Last Seen"))} ${lastSeenHtml(node.last_seen_us)}</div>
         </div>`;
     };

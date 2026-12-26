@@ -222,10 +222,18 @@
         else document.title = `Meshview - ${site.title || ""}`;
     }
 
+    /* ---------- Missing values ---------- */
+
+    // The value as text, or "N/A" if there is none. Zero is a value. Escape the result as usual.
+    mv.orMissing = value =>
+        value === null || value === undefined || value === ""
+            ? mv.t("missing", "N/A")
+            : String(value);
+
     /* ---------- Times: microseconds since 1970, in the browser's language and zone ---------- */
 
     function formatDate(us, options) {
-        return Number(us) > 0 ? new Date(us / 1000).toLocaleString([], options) : "—";
+        return Number(us) > 0 ? new Date(us / 1000).toLocaleString([], options) : mv.orMissing(null);
     }
 
     mv.formatTime = us =>
@@ -251,10 +259,10 @@
     mv.timeHtml = us =>
         Number(us) > 0
             ? `<span title="${escapeHtml(mv.formatFullTime(us))}">${escapeHtml(mv.formatTime(us))}</span>`
-            : "—";
+            : escapeHtml(mv.orMissing(null));
 
     mv.timeAgo = function (us) {
-        if (!(Number(us) > 0)) return "—";
+        if (!(Number(us) > 0)) return mv.orMissing(null);
         const minutes = Math.floor((Date.now() - us / 1000) / 60000);
         if (minutes < 1) return mv.t("time_just_now", "just now");
         if (minutes < 60) return mv.t("time_min_ago", "{n} min ago").replace("{n}", minutes);
@@ -465,7 +473,7 @@
         row.innerHTML = `
             <span>${mv.timeHtml(packet.import_time_us)}</span>
             <span><a href="/packet/${packet.id}" title="${escapeHtml(details)}">${escapeHtml(icon)}</a>
-                ${escapeHtml(packet.channel || "—")}</span>
+                ${escapeHtml(mv.orMissing(packet.channel))}</span>
             <span><a href="/node/${packet.from_node_id}">${escapeHtml(
                 mv.nodeName(packet.long_name, packet.from_node_id)
             )}</a></span>
@@ -509,7 +517,7 @@
                 mv.t("not_a_packet", "Not a Packet")
             );
         } else {
-            id = none(mv.t("no_packet_id", "No Meshtastic packet ID"), "—");
+            id = none(mv.t("no_packet_id", "No Meshtastic packet ID"), mv.orMissing(null));
         }
         return `<span class="toggle-btn">▶</span>${id}`;
     };

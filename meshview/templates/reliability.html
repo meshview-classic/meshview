@@ -300,7 +300,7 @@
                 // Leaflet's pop-up is white, so Bootstrap's light colours apply in it.
                 `<div data-bs-theme="light">
                      <b>${nodeLink(row.nodeId, nodesById)}</b><br>
-                     ${mv.t("reliability", "Reliability")}: ${row.percent.toFixed(1)}% ·
+                     ${mv.t("reliability", "Reliability")}: ${row.percent.toFixed(1)}%,
                      ${mv.t("avg_hops_short", "Avg. hops")} ${formatAverageHops(row.avgHopCount)}<br>
                      ${mv.t("heard", "Heard")}: ${heardButton(row)}
                  </div>`
@@ -339,7 +339,7 @@
                     <td><a href="/packet/${packet.id}">${packet.id}</a></td>
                     <td>${mv.timeHtml(packet.import_time_us)}</td>
                     <td>${packetTypeTag(packet.portnum)}</td>
-                    <td>${packet.hopCount ?? "—"}</td>
+                    <td>${mv.orMissing(packet.hopCount)}</td>
                     ${statusCell(packet)}
                 </tr>`)
             .join("");

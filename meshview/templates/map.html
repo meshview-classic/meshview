@@ -270,7 +270,7 @@ function hashToColor(str){
 function buildNodePopup(node){
     const displayName = node.long_name || node.short_name || mv.nodeName("", node.node_id);
     const shortName = node.short_name ? ` (${escapeHtml(node.short_name)})` : "";
-    const line = (label, value) => `<b>${escapeHtml(label)}</b> ${escapeHtml(value || "—")}<br>`;
+    const line = (label, value) => `<b>${escapeHtml(label)}</b> ${escapeHtml(mv.orMissing(value || null))}<br>`;
 
     // Leaflet's pop-ups are white.
     return `<div data-bs-theme="light">

@@ -19,6 +19,7 @@
       "copied": "Copied!",
       "copy_by_hand": "Copy this text:",
       "node_fallback": "Node",
+      "missing": "N/A",
       "view_packet_details": "View packet details",
       "all_broadcast": "All",
       "direct_to_mqtt": "direct to MQTT",
