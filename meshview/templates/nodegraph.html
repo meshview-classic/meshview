@@ -259,6 +259,7 @@ function createChart() {
         if (atRest) return;
         clearTimeout(restTimer);
         restTimer = setTimeout(() => {
+            if (document.hidden) return; // nothing is drawn then; it goes on when the tab is back
             atRest = true;
             if (centring) centreOn(centring);
             centring = null;

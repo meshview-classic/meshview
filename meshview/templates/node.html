@@ -519,6 +519,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     const light = { color: "#ccc" };
+    // The time goes below the date, so that two of them fit on the narrowest phones.
+    const twoLines = text => text.replace(/,?\s+(?=\d{1,2}[:.]\d\d)/, "\n");
 
     function makeLine(name, color, data, yAxisIndex = 0) {
         return {
@@ -558,7 +560,11 @@ document.addEventListener("DOMContentLoaded", async () => {
                 tooltip: { trigger: "axis" },
                 legend: { data: series.map(line => line.name), textStyle: light },
                 grid: { top: 80, left: 48, right: 48 }, // room for two rows of legend and for "1,200"
-                xAxis: { type: "category", data: times, axisLabel: light },
+                xAxis: {
+                    type: "category",
+                    data: times,
+                    axisLabel: { ...light, lineHeight: 14, formatter: twoLines },
+                },
                 yAxis: axisNames.map(name => ({ type: "value", name, axisLabel: light })),
                 series,
                 media: mv.dateLabels(times.length),
@@ -707,14 +713,17 @@ document.addEventListener("DOMContentLoaded", async () => {
                     data: times,
                     axisLabel: {
                         ...light,
+                        lineHeight: 14,
                         formatter: time =>
-                            new Date(time / 1000).toLocaleString([], {
-                                year: "2-digit",
-                                month: "2-digit",
-                                day: "2-digit",
-                                hour: "2-digit",
-                                minute: "2-digit",
-                            }),
+                            twoLines(
+                                new Date(time / 1000).toLocaleString([], {
+                                    year: "2-digit",
+                                    month: "2-digit",
+                                    day: "2-digit",
+                                    hour: "2-digit",
+                                    minute: "2-digit",
+                                })
+                            ),
                     },
                 },
                 yAxis: { type: "value", name: "SNR", axisLabel: light },

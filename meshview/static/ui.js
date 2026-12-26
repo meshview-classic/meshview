@@ -290,7 +290,7 @@
                 query: { maxWidth: 600 },
                 option: axisLabel({
                     rotate: 0,
-                    // Two dates with a year just fit. ECharts would hide both if they touched.
+                    // ECharts would hide both dates if they touched.
                     fontSize: 11,
                     showMinLabel: true,
                     showMaxLabel: true,
