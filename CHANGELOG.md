@@ -48,8 +48,8 @@ menu are the same as before. See [Upgrading to Meshview Classic 1.1.0](#upgradin
 
 ### Upgrading to Meshview Classic 1.1.0
 
-From 1.0.x, the database, `config.ini` and the Python packages do not change, so you can also go back.
-A backup is still a good idea.
+From 1.0.x, the database and `config.ini` do not change, so you can also go back. A backup is still a
+good idea.
 
 - **Docker:** pull the new image and recreate the container. See [Updating](README-Docker.md#updating). If you use the `1.0` tag, change it to `1.1`.
 - **Manual installation:** run `git pull` in your Meshview folder, then restart Meshview. From 1.0.0, also run `./env/bin/pip install -r requirements.txt`; Python 3.13 or newer is required.
