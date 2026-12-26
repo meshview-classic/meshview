@@ -85,22 +85,28 @@ def test_base_texts_exist(lang):
     assert missing == []
 
 
-def placeholders(lang):
-    """(section, key) -> the {word} placeholders of its text, or of all its plural forms."""
-    found = {}
-    for section, texts in LANGUAGES[lang].items():
-        for key, text in texts.items():
-            name = (section, re.sub(r"_(one|few|many|other)$", "", key))
-            found.setdefault(name, set()).update(re.findall(r"\{\w+\}", text))
-    return found
+def base_name(key):
+    return re.sub(r"_(one|few|many|other)$", "", key)
 
 
-@pytest.mark.parametrize("lang", ["es", "ru"])
+def placeholders(text):
+    return set(re.findall(r"\{\w+\}", text))
+
+
+@pytest.mark.parametrize("lang", LANGUAGES)
 def test_placeholders_match(lang):
-    english, other = placeholders("en"), placeholders(lang)
-    assert {key: other[key] for key in english.keys() & other.keys()} == {
-        key: english[key] for key in english.keys() & other.keys()
-    }
+    """Each text, and each plural form on its own, has the placeholders of the English text."""
+    wrong = []
+    for section, texts in LANGUAGES[lang].items():
+        english = {}
+        for key, text in LANGUAGES["en"].get(section, {}).items():
+            english.setdefault(base_name(key), set()).update(placeholders(text))
+        wrong += [
+            f"{section}.{key}"
+            for key, text in texts.items()
+            if base_name(key) in english and placeholders(text) != english[base_name(key)]
+        ]
+    assert wrong == []
 
 
 @pytest.mark.parametrize("lang", LANGUAGES)
