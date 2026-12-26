@@ -411,6 +411,7 @@ async def main():
 
         # Load MQTT gateway cache after DB init/migrations
         await mqtt_store.load_gateway_cache()
+        await mqtt_store.load_gateway_presets()
 
     finally:
         # Clear migration in progress flag

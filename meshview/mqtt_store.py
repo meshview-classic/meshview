@@ -4,7 +4,7 @@ import re
 import time
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import func, select, update
+from sqlalchemy import func, literal_column, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.exc import IntegrityError
@@ -32,6 +32,19 @@ MAX_NODE_ID = 2**63 - 1
 # could have produced is not stored at all.
 MAX_ENVELOPE_BYTES = 1024
 MAX_TOPIC_CHARS = 256
+# The firmware names a channel without a name after the radio preset, and a radio has one
+# preset at a time. So a gateway that reports traffic on one of these channels tells the preset
+# of everything else it hears.
+PRESET_NAMES = frozenset(
+    (
+        "LongFast LongSlow LongMod LongModerate LongTurbo VeryLongSlow VLongSlow "
+        "MediumSlow MediumFast MediumTurbo ShortSlow ShortFast ShortTurbo "
+        "LiteFast LiteSlow NarrowFast NarrowSlow TinyFast TinySlow"
+    ).split()
+)
+PRESET_LIFETIME_US = 24 * 3600 * 1_000_000
+# Gateway node id to the last preset name it reported, and when, by our clock.
+GATEWAY_PRESETS: dict[int, tuple[str, int]] = {}
 
 
 def parse_node_id(value: str | None) -> int | None:
@@ -69,6 +82,19 @@ def normalize_node_name(name: str) -> str:
     if not name or NODE_NAME_CONTROL_CHARS.search(name):
         return UNKNOWN_NODE_NAME
     return name
+
+
+def preset_of_report(gateway_node_id: int | None, channel: str, now_us: int) -> str | None:
+    """Return the preset a report was heard on, or None when unknown, and remember new names.
+
+    Without a gateway (None) only the report's own channel name can tell.
+    """
+    if channel in PRESET_NAMES:
+        if gateway_node_id is not None:
+            GATEWAY_PRESETS[gateway_node_id] = (channel, now_us)
+        return channel
+    preset, seen_us = GATEWAY_PRESETS.get(gateway_node_id, (None, 0))
+    return preset if now_us - seen_us <= PRESET_LIFETIME_US else None
 
 
 def storage_packet_id(packet) -> int | None:
@@ -280,11 +306,13 @@ async def process_envelope(topic, env):
     async with mqtt_database.async_session() as session:
         # --- Packet insert with ON CONFLICT DO NOTHING
         from_node_id = getattr(env.packet, "from", None)
+        gateway_node_id = parse_node_id(env.gateway_id)
+        now_us = int(time.time() * 1_000_000)
+        preset = preset_of_report(gateway_node_id, env.channel_id, now_us)
 
         result = await session.execute(select(Packet).where(Packet.id == packet_id))
         packet = result.scalar_one_or_none()
         if not packet:
-            now_us = int(time.time() * 1_000_000)
             packet_values = {
                 "id": packet_id,
                 "portnum": env.packet.decoded.portnum,
@@ -293,6 +321,7 @@ async def process_envelope(topic, env):
                 "payload": env.packet.SerializeToString(),
                 "import_time_us": now_us,
                 "channel": env.channel_id,
+                "preset": preset,
             }
             dialect = session.get_bind().dialect.name
             stmt = None
@@ -319,10 +348,16 @@ async def process_envelope(topic, env):
                         await session.flush()
                 except IntegrityError:
                     pass
+        elif packet.preset is None and preset is not None:
+            # The gateways heard before did not tell the preset; the first that does, sets it.
+            await session.execute(
+                update(Packet)
+                .where(Packet.id == packet_id, Packet.preset.is_(None))
+                .values(preset=preset)
+            )
 
         # --- PacketSeen insert with conflict-safe handling
 
-        gateway_node_id = parse_node_id(env.gateway_id)
         if gateway_node_id is None:
             # Most likely a misconfiguration of a mqtt publisher?
             logger.warning(
@@ -337,11 +372,11 @@ async def process_envelope(topic, env):
                 update(Node).where(Node.node_id == gateway_node_id).values(is_mqtt_gateway=True)
             )
 
-        now_us = int(time.time() * 1_000_000)
         seen_values = {
             "packet_id": packet_id,
             "node_id": gateway_node_id,
             "channel": env.channel_id,
+            "preset": preset,
             "rx_time": env.packet.rx_time,
             # JSON cannot carry inf/nan, and they are not real SNR readings.
             "rx_snr": env.packet.rx_snr if math.isfinite(env.packet.rx_snr) else None,
@@ -481,3 +516,22 @@ async def load_gateway_cache():
             select(Node.node_id).where(Node.is_mqtt_gateway == True)  # noqa: E712
         )
         MQTT_GATEWAY_CACHE.update(result.scalars().all())
+
+
+async def load_gateway_presets() -> None:
+    """Learn the gateways' presets again from the stored reports, after a restart."""
+    since_us = int(time.time() * 1_000_000) - PRESET_LIFETIME_US
+    last_us = func.max(PacketSeen.import_time_us)
+    # "+ 0" keeps SQLite on the index on import_time_us. To group by the plain column, it would
+    # read the whole table through the index on node_id.
+    gateway = PacketSeen.node_id + literal_column("0")
+    async with mqtt_database.async_session() as session:
+        result = await session.execute(
+            select(gateway, PacketSeen.channel, last_us)
+            .where(PacketSeen.import_time_us >= since_us, PacketSeen.channel.in_(PRESET_NAMES))
+            .group_by(gateway, PacketSeen.channel)
+            .order_by(last_us)
+        )
+        # Oldest first, so each gateway is left with its latest name.
+        for gateway_node_id, channel, seen_us in result:
+            GATEWAY_PRESETS[gateway_node_id] = (channel, seen_us)

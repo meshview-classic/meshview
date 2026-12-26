@@ -50,6 +50,7 @@ async def real_database(request, monkeypatch, tmp_path):
         for attribute in ("engine", "async_session"):
             monkeypatch.setattr(module, attribute, None, raising=False)
     monkeypatch.setattr(mqtt_store, "MQTT_GATEWAY_CACHE", set())
+    monkeypatch.setattr(mqtt_store, "GATEWAY_PRESETS", {})
 
     try:
         with warnings.catch_warnings():

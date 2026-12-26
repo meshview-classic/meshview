@@ -1,0 +1,182 @@
+"""The radio preset of a packet and of each of its reports, learned from the channel names."""
+
+import warnings
+
+import pytest
+from sqlalchemy import inspect, select, text
+
+from alembic import command
+from meshtastic.protobuf.mqtt_pb2 import ServiceEnvelope
+from meshtastic.protobuf.portnums_pb2 import PortNum
+from meshview import database, migrations, mqtt_database, mqtt_store
+from meshview.models import Packet, PacketSeen
+
+G1, G2, UNKNOWN = 0xA0000001, 0xA0000002, 0xA0000003
+START = 1_800_000_000
+HOUR = 3600
+
+
+@pytest.fixture
+def clock(monkeypatch):
+    """Our own clock, which the test sets."""
+    now = [START]
+    monkeypatch.setattr(mqtt_store.time, "time", lambda: now[0])
+    return now
+
+
+async def report(packet_id, gateway, channel, rx_time=1_700_000_000):
+    gateway_id = f"!{gateway:08x}" if isinstance(gateway, int) else gateway
+    env = ServiceEnvelope(channel_id=channel, gateway_id=gateway_id)
+    env.packet.id = packet_id
+    setattr(env.packet, "from", 0xB0000001)
+    env.packet.to = 0xFFFFFFFF
+    env.packet.rx_time = rx_time
+    env.packet.decoded.portnum = PortNum.TEXT_MESSAGE_APP
+    env.packet.decoded.payload = b"hello"
+    await mqtt_store.process_envelope(f"msh/x/2/e/{channel}/{gateway_id}", env)
+
+
+async def presets(packet_id):
+    """The packet's preset, and the preset of each of its reports by gateway."""
+    async with mqtt_database.async_session() as session:
+        packet = await session.scalar(select(Packet.preset).where(Packet.id == packet_id))
+        reports = await session.execute(
+            select(PacketSeen.node_id, PacketSeen.preset).where(PacketSeen.packet_id == packet_id)
+        )
+        return packet, dict(reports.all())
+
+
+@pytest.mark.asyncio
+async def test_the_gateway_tells_the_preset(real_database):
+    await report(1, G1, "NarrowSlow")
+    await report(2, G1, "Test")
+    await report(3, G2, "LongFast")
+    await report(4, G2, "Test")
+    assert await presets(2) == ("NarrowSlow", {G1: "NarrowSlow"})
+    assert await presets(4) == ("LongFast", {G2: "LongFast"})
+
+
+@pytest.mark.asyncio
+async def test_a_later_gateway_supplies_the_preset(real_database):
+    await report(1, G1, "NarrowSlow")
+    await report(2, UNKNOWN, "Test")
+    assert await presets(2) == (None, {UNKNOWN: None})
+    await report(2, G1, "Test")
+    assert await presets(2) == ("NarrowSlow", {UNKNOWN: None, G1: "NarrowSlow"})
+    await report(3, G2, "LongFast")
+    await report(2, G2, "Test")
+    assert (await presets(2))[0] == "NarrowSlow"
+
+
+@pytest.mark.asyncio
+async def test_a_gateway_that_changes_its_preset(real_database):
+    await report(1, G1, "LongFast")
+    await report(2, G1, "Test")
+    await report(3, G1, "NarrowSlow")
+    await report(4, G1, "Test")
+    assert await presets(2) == ("LongFast", {G1: "LongFast"})
+    assert await presets(4) == ("NarrowSlow", {G1: "NarrowSlow"})
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("silence", "expected"),
+    [(23 * HOUR, "NarrowSlow"), (24 * HOUR, "NarrowSlow"), (24 * HOUR + 1, None)],
+)
+async def test_a_preset_lasts_24_hours_by_our_clock(real_database, clock, silence, expected):
+    # The gateway's clock is wrong, in both directions, so rx_time must not count.
+    await report(1, G1, "NarrowSlow", rx_time=4_000_000_000)
+    clock[0] += silence
+    await report(2, G1, "Test", rx_time=1)
+    assert await presets(2) == (expected, {G1: expected})
+
+
+@pytest.mark.asyncio
+async def test_without_a_gateway_only_the_channel_name_counts(real_database):
+    await report(1, "nonsense", "LongFast")
+    await report(2, "nonsense", "Test")
+    assert await presets(1) == ("LongFast", {})
+    assert await presets(2) == (None, {})
+    # It also gives a stored packet its preset.
+    await report(2, "", "NarrowSlow")
+    assert await presets(2) == ("NarrowSlow", {})
+
+
+@pytest.mark.asyncio
+async def test_names_not_on_the_list_teach_nothing(real_database):
+    await report(1, G1, "longfast")
+    await report(2, G1, "Custom")
+    await report(3, G1, "Test")
+    for packet_id in (1, 2, 3):
+        assert await presets(packet_id) == (None, {G1: None})
+
+
+@pytest.mark.asyncio
+async def test_a_restart_reads_the_presets_from_the_reports(real_database, clock):
+    await report(1, G2, "ShortFast")
+    clock[0] += 1
+    await report(2, G1, "LongFast")
+    clock[0] += HOUR
+    await report(3, G1, "NarrowSlow")
+    clock[0] += HOUR
+    await report(4, G1, "Test")
+
+    # G2's only report is now one second too old, the first of G1 exactly 24 hours old.
+    clock[0] = START + 1 + 24 * HOUR
+    mqtt_store.GATEWAY_PRESETS.clear()
+    await mqtt_store.load_gateway_presets()
+
+    await report(5, G1, "Test")
+    await report(6, G2, "Test")
+    assert await presets(5) == ("NarrowSlow", {G1: "NarrowSlow"})
+    assert await presets(6) == (None, {G2: None})
+
+
+@pytest.mark.asyncio
+async def test_a_restart_keeps_a_preset_that_is_exactly_24_hours_old(real_database, clock):
+    await report(1, G1, "NarrowSlow")
+    clock[0] += 24 * HOUR
+    mqtt_store.GATEWAY_PRESETS.clear()
+    await mqtt_store.load_gateway_presets()
+    assert mqtt_store.GATEWAY_PRESETS == {G1: ("NarrowSlow", START * 1_000_000)}
+
+
+async def columns(table):
+    async with mqtt_database.engine.connect() as connection:
+        found = await connection.run_sync(lambda sync: inspect(sync).get_columns(table))
+    return {column["name"] for column in found}
+
+
+async def migrate(step, revision):
+    url = mqtt_database.engine.url.render_as_string(hide_password=False)
+    # A pooled connection may hold a statement prepared for the old columns.
+    await mqtt_database.engine.dispose()
+    await database.engine.dispose()
+    with warnings.catch_warnings():
+        warnings.filterwarnings("ignore", "No path_separator", DeprecationWarning)
+        step(migrations.get_alembic_config(url), revision)
+
+
+async def stored_rows():
+    async with mqtt_database.engine.connect() as connection:
+        return [
+            (await connection.execute(text(f"SELECT count(*) FROM {table}"))).scalar_one()
+            for table in ("packet", "packet_seen")
+        ]
+
+
+@pytest.mark.asyncio
+async def test_the_migration_goes_down_and_up_with_rows(real_database):
+    await report(1, G1, "NarrowSlow")
+
+    await migrate(command.downgrade, "7b3e9d5a1c24")
+    for model in (Packet, PacketSeen):
+        assert "preset" not in await columns(model.__tablename__)
+    assert await stored_rows() == [1, 1]
+
+    await migrate(command.upgrade, "head")
+    for model in (Packet, PacketSeen):
+        assert await columns(model.__tablename__) == set(model.__table__.columns.keys())
+        assert "preset" in model.__table__.columns
+    assert await stored_rows() == [1, 1]
+    assert await presets(1) == (None, {G1: None})
