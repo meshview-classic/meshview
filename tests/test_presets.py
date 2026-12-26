@@ -1,12 +1,13 @@
 """The radio preset of a packet and of each of its reports, learned from the channel names."""
 
 import warnings
+from pathlib import Path
 
 import pytest
 from sqlalchemy import inspect, select, text
 
 from alembic import command
-from meshtastic.protobuf.mqtt_pb2 import ServiceEnvelope
+from meshtastic.protobuf.mqtt_pb2 import MapReport, ServiceEnvelope
 from meshtastic.protobuf.portnums_pb2 import PortNum
 from meshview import database, migrations, mqtt_database, mqtt_store
 from meshview.models import Packet, PacketSeen
@@ -24,15 +25,22 @@ def clock(monkeypatch):
     return now
 
 
-async def report(packet_id, gateway, channel, rx_time=1_700_000_000):
+async def report(
+    packet_id,
+    gateway,
+    channel,
+    rx_time=1_700_000_000,
+    portnum=PortNum.TEXT_MESSAGE_APP,
+    payload=b"hello",
+):
     gateway_id = f"!{gateway:08x}" if isinstance(gateway, int) else gateway
     env = ServiceEnvelope(channel_id=channel, gateway_id=gateway_id)
     env.packet.id = packet_id
     setattr(env.packet, "from", 0xB0000001)
     env.packet.to = 0xFFFFFFFF
     env.packet.rx_time = rx_time
-    env.packet.decoded.portnum = PortNum.TEXT_MESSAGE_APP
-    env.packet.decoded.payload = b"hello"
+    env.packet.decoded.portnum = portnum
+    env.packet.decoded.payload = payload
     await mqtt_store.process_envelope(f"msh/x/2/e/{channel}/{gateway_id}", env)
 
 
@@ -54,6 +62,14 @@ async def test_the_gateway_tells_the_preset(real_database):
     await report(4, G2, "Test")
     assert await presets(2) == ("NarrowSlow", {G1: "NarrowSlow"})
     assert await presets(4) == ("LongFast", {G2: "LongFast"})
+
+
+@pytest.mark.asyncio
+async def test_the_channel_name_of_a_map_report_counts(real_database):
+    payload = MapReport(long_name="Map Node", short_name="MAP").SerializeToString()
+    await report(1, G1, "NarrowSlow", portnum=PortNum.MAP_REPORT_APP, payload=payload)
+    await report(2, G1, "Test")
+    assert await presets(2) == ("NarrowSlow", {G1: "NarrowSlow"})
 
 
 @pytest.mark.asyncio
@@ -139,6 +155,35 @@ async def test_a_restart_keeps_a_preset_that_is_exactly_24_hours_old(real_databa
     mqtt_store.GATEWAY_PRESETS.clear()
     await mqtt_store.load_gateway_presets()
     assert mqtt_store.GATEWAY_PRESETS == {G1: ("NarrowSlow", START * 1_000_000)}
+
+
+@pytest.mark.asyncio
+async def test_the_database_process_reads_the_presets_at_startup(
+    real_database, monkeypatch, tmp_path
+):
+    monkeypatch.chdir(tmp_path)  # importing startdb opens its log file
+    import startdb
+
+    async def nothing(*args):
+        pass
+
+    for name in ("load_database_from_mqtt", "daily_snapshot_at"):
+        monkeypatch.setattr(startdb, name, nothing)
+    for name in ("backup_enabled", "enabled"):
+        monkeypatch.setitem(startdb.CONFIG["cleanup"], name, "False")
+    url = mqtt_database.engine.url.render_as_string(hide_password=False)
+    monkeypatch.setitem(startdb.CONFIG["database"], "connection_string", url)
+
+    await report(1, G1, "NarrowSlow")
+    mqtt_store.GATEWAY_PRESETS.clear()  # as in a new process
+    await mqtt_database.engine.dispose()  # main() makes its own engine
+    monkeypatch.chdir(Path(__file__).parent.parent)  # alembic.ini has relative paths
+    with warnings.catch_warnings():
+        warnings.filterwarnings("ignore", "No path_separator", DeprecationWarning)
+        await startdb.main()
+
+    await report(2, G1, "Test")
+    assert await presets(2) == ("NarrowSlow", {G1: "NarrowSlow"})
 
 
 async def columns(table):
