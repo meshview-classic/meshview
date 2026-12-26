@@ -27,10 +27,10 @@
       "no_packet_id": "No Meshtastic packet ID",
       "load_error": "Couldn't load data. Try reloading the page.",
       "time_just_now": "just now",
-      "time_min_ago": "min ago",
-      "time_hr_ago": "hr ago",
-      "time_day_ago": "day ago",
-      "time_days_ago": "days ago"
+      "time_min_ago": "{n} min ago",
+      "time_hr_ago": "{n} hr ago",
+      "time_days_ago_one": "{n} day ago",
+      "time_days_ago_other": "{n} days ago"
       },
    "chat": {
         "replying_to": "Replying to:",
@@ -48,8 +48,7 @@
         "export_csv": "Export CSV",
         "clear_filters": "Clear Filters",
 
-        "showing_nodes": "Showing",
-        "nodes_suffix": " nodes",
+        "showing_count": "Showing {count} nodes",
 
         "loading_nodes": "Loading nodes...",
         "no_nodes_found": "No nodes found",
@@ -67,8 +66,10 @@
         "favorite": "Favorite",
         "yes": "Yes",
         "no": "No",
-        "active_in_last": "active in the last",
-        "days": "days",
+        "active_in_last_one": "active in the last",
+        "active_in_last_other": "active in the last",
+        "days_one": "day",
+        "days_other": "days",
         "location": "Location",
         "updating": "Updating..."
     },
@@ -349,7 +350,7 @@
       "reliability": "Reliability",
       "no_gateways": "No gateways heard these packets.",
       "no_more_gateways": "No additional gateways.",
-      "packets_heard": "packets heard",
+      "packets_heard": "{name}: {heard} of {total} packets heard",
       "packet": "Packet",
       "time": "Time",
       "type": "Type",

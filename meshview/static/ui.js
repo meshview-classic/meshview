@@ -144,6 +144,20 @@
     // The page's section, then base, then the English fallback.
     mv.t = (key, fallback) => texts[key] || fallback;
 
+    // The text for a number, in the plural form that the site's language needs, from the keys
+    // key_one, key_few, key_many and key_other. `english` holds the fallbacks: { one, other }.
+    mv.plural = function (key, number, english) {
+        let rules;
+        try {
+            rules = new Intl.PluralRules(mv.config.site.language || "en");
+        } catch {
+            rules = new Intl.PluralRules("en"); // the config holds a code that it refuses
+        }
+        const text = texts[`${key}_${rules.select(number)}`] || texts[`${key}_other`]
+            || english[Number(number) === 1 ? "one" : "other"];
+        return text.replace("{n}", number);
+    };
+
     // Replaces the whole content of an element, so keep icons and sort arrows outside of it.
     mv.translate = function (root = document) {
         const setters = {
@@ -243,12 +257,13 @@
         if (!(Number(us) > 0)) return "—";
         const minutes = Math.floor((Date.now() - us / 1000) / 60000);
         if (minutes < 1) return mv.t("time_just_now", "just now");
-        if (minutes < 60) return `${minutes} ${mv.t("time_min_ago", "min ago")}`;
+        if (minutes < 60) return mv.t("time_min_ago", "{n} min ago").replace("{n}", minutes);
         const hours = Math.floor(minutes / 60);
-        if (hours < 24) return `${hours} ${mv.t("time_hr_ago", "hr ago")}`;
-        const days = Math.floor(hours / 24);
-        if (days === 1) return `1 ${mv.t("time_day_ago", "day ago")}`;
-        return `${days} ${mv.t("time_days_ago", "days ago")}`;
+        if (hours < 24) return mv.t("time_hr_ago", "{n} hr ago").replace("{n}", hours);
+        return mv.plural("time_days_ago", Math.floor(hours / 24), {
+            one: "{n} day ago",
+            other: "{n} days ago",
+        });
     };
 
     /* ---------- Pop-ups ----------

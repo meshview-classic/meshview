@@ -66,18 +66,15 @@
 </div>
 
 <div class="mv-tools column-gap-1 small mb-2">
-    <strong>
-        <span data-translate-lang="showing_nodes">Showing</span>
-        <span id="node-count">—</span><span data-translate-lang="nodes_suffix"> nodes</span>
-    </strong>
-    <label for="days-active-filter" data-translate-lang="active_in_last">active in the last</label>
+    <strong id="node-count">Showing — nodes</strong>
+    <label for="days-active-filter" id="days-label">active in the last</label>
     <span class="d-inline-flex align-items-center gap-1">
         <select id="days-active-filter" class="form-select form-select-sm">
             {% for day in range(1, 15) %}
             <option value="{{ day }}" {% if day == 3 %}selected{% endif %}>{{ day }}</option>
             {% endfor %}
         </select>
-        <span data-translate-lang="days">days</span>
+        <span id="days-unit">days</span>
     </span>
     <span id="node-status" class="text-info-emphasis" aria-live="polite"></span>
 </div>
@@ -165,6 +162,24 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
     }
 
+    // Whole texts, since languages order the words differently.
+    function showCount(number = "—") {
+        count.textContent = mv.t("showing_count", "Showing {count} nodes").replace("{count}", number);
+    }
+
+    // The words around the drop-down follow the number chosen in it.
+    function showDays() {
+        const days = daysFilter.value;
+        document.getElementById("days-label").textContent = mv.plural("active_in_last", days, {
+            one: "active in the last",
+            other: "active in the last",
+        });
+        document.getElementById("days-unit").textContent = mv.plural("days", days, {
+            one: "day",
+            other: "days",
+        });
+    }
+
     const nextFrame = () => new Promise(resolve => requestAnimationFrame(resolve));
 
     async function loadNodes() {
@@ -197,7 +212,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             tbody.replaceChildren();
             cards.replaceChildren();
             empty.hidden = true;
-            count.textContent = "—";
+            showCount();
             mv.loadError("nodes", true);
         }
         setStatus("");
@@ -297,7 +312,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         tbody.innerHTML = phone.matches ? "" : shownNodes.map(rowHtml).join("");
         cards.innerHTML = phone.matches ? shownNodes.map(cardHtml).join("") : "";
         empty.hidden = shownNodes.length > 0;
-        count.textContent = shownNodes.length;
+        showCount(shownNodes.length);
         for (const th of headers) {
             th.querySelector(".sort-icon").textContent =
                 th.dataset.sort === sortColumn ? (sortAsc ? "▲" : "▼") : "";
@@ -377,6 +392,8 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     for (const [field, select] of filters) mv.readSelect(select, field);
     mv.readSelect(daysFilter, "days_active", { fixed: true });
+    showCount();
+    showDays();
     searchBox.value = mv.param("search") ?? "";
     const sort = mv.param("sort");
     if ([...headers].some(th => th.dataset.sort === sort)) sortColumn = sort;
@@ -390,6 +407,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         typing = setTimeout(update, 250);
     });
     daysFilter.addEventListener("change", () => {
+        showDays();
         writeAddress();
         loadNodes();
     });

@@ -343,9 +343,12 @@
                     ${statusCell(packet)}
                 </tr>`)
             .join("");
+        // All in one pass, so that a name with braces or "$" stays as it is.
+        const values = { name: details.label, heard: details.heardCount, total: details.total };
         mv.openPopup(
             pop,
-            `${details.label}: ${details.heardCount} (${details.total}) ${mv.t("packets_heard", "packets heard")}`
+            mv.t("packets_heard", "{name}: {heard} of {total} packets heard")
+                .replace(/\{(name|heard|total)\}/g, (_, key) => values[key])
         );
     }
 

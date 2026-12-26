@@ -16,7 +16,14 @@ LANGUAGES = {
 # Every page built from a template. They all extend base.html.
 PAGES = sorted(path.name for path in TEMPLATES.glob("*.html") if path.name != "base.html")
 
+# The forms that Intl.PluralRules gives for each language.
+PLURAL_FORMS = {
+    "en": ("one", "other"),
+    "es": ("one", "many", "other"),
+    "ru": ("one", "few", "many", "other"),
+}
 MV_T = r"\bmv\.t\("
+MV_PLURAL = r"\bmv\.plural\("
 KEY_PATTERNS = (
     r"""data-translate-lang(?:-title|-placeholder)?=(["'])(.*?)\1""",
     MV_T + r"""\s*(["'`])(.*?)\1\s*[,)]""",
@@ -24,11 +31,14 @@ KEY_PATTERNS = (
 )
 
 
-def used_keys(source):
+def used_keys(source, lang):
     """Every key in the source. A key built at run time, such as "${name}", is never found."""
     literal_calls = re.findall(KEY_PATTERNS[1], source)
     assert len(re.findall(MV_T, source)) == len(literal_calls), "mv.t() needs a literal key"
-    return {key for pattern in KEY_PATTERNS for _, key in re.findall(pattern, source)}
+    plurals = re.findall(MV_PLURAL + r"""\s*(["'`])([^"'`$]*)\1\s*,""", source)
+    assert len(re.findall(MV_PLURAL, source)) == len(plurals), "mv.plural() needs a literal key"
+    keys = {key for pattern in KEY_PATTERNS for _, key in re.findall(pattern, source)}
+    return keys | {f"{key}_{form}" for _, key in plurals for form in PLURAL_FORMS[lang]}
 
 
 @pytest.mark.parametrize("lang", LANGUAGES)
@@ -37,7 +47,7 @@ def test_translation_keys_exist(page, lang):
     source = (TEMPLATES / page).read_text(encoding="utf-8")
     section = re.search(r"\{% block lang_section %\}(\w+)\{% endblock %\}", source).group(1)
     known = LANGUAGES[lang]["base"] | LANGUAGES[lang][section]
-    missing = sorted(key for key in used_keys(source) if not known.get(key))
+    missing = sorted(key for key in used_keys(source, lang) if not known.get(key))
     assert missing == []
 
 
@@ -69,7 +79,40 @@ def test_base_texts_exist(lang):
     base = (TEMPLATES / "base.html").read_text(encoding="utf-8")
     menu = re.findall(r"""\bkey: ["'](\w+)["']""", script)
     assert len(menu) == 8
-    keys = used_keys(script) | used_keys(base) | set(menu)
+    keys = used_keys(script, lang) | used_keys(base, lang) | set(menu)
     keys |= {"footer", "channel", "all_channels"}
     missing = sorted(key for key in keys if not LANGUAGES[lang]["base"].get(key))
     assert missing == []
+
+
+def placeholders(lang):
+    """(section, key) -> the {word} placeholders of its text, or of all its plural forms."""
+    found = {}
+    for section, texts in LANGUAGES[lang].items():
+        for key, text in texts.items():
+            name = (section, re.sub(r"_(one|few|many|other)$", "", key))
+            found.setdefault(name, set()).update(re.findall(r"\{\w+\}", text))
+    return found
+
+
+@pytest.mark.parametrize("lang", ["es", "ru"])
+def test_placeholders_match(lang):
+    english, other = placeholders("en"), placeholders(lang)
+    assert {key: other[key] for key in english.keys() & other.keys()} == {
+        key: english[key] for key in english.keys() & other.keys()
+    }
+
+
+@pytest.mark.parametrize("lang", LANGUAGES)
+def test_no_unused_composed_texts(lang):
+    """These were pieces of a text. Whole texts with plural forms took their place."""
+    old = {
+        "time_day_ago",
+        "time_days_ago",
+        "showing_nodes",
+        "nodes_suffix",
+        "active_in_last",
+        "days",
+    }
+    for section in ("base", "nodelist"):
+        assert old & LANGUAGES[lang][section].keys() == set()

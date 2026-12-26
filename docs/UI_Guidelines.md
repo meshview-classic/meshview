@@ -185,6 +185,12 @@ or with `mv.closePopup(element)`. Clean up on its `mv:close` event. To enlarge a
   the element, so keep icons outside of it.
 - In scripts, use `mv.t("key", "English text")`. Write the key out, because the tests look for it.
   For HTML you add later, call `mv.translate(element)`; it translates what is inside the element.
+- Write whole texts with placeholders, such as `Showing {count} nodes`, instead of putting pieces
+  together, because languages order the words differently.
+- For a text that depends on a number, use `mv.plural("key", number, { one, other })` with the English
+  texts. It replaces `{n}` with the number. The language files hold `key_one` and `key_other` in
+  English, plus `key_many` in Spanish and `key_few` and `key_many` in Russian.
+- The tests check that each text has the same placeholders in all languages.
 - Port, role, hardware and channel names stay as they are.
 
 ## Text from the mesh
