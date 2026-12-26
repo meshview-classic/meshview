@@ -1,9 +1,9 @@
 # Changelog
 
-## Unreleased
+## Meshview Classic 1.1.0 — December 26, 2026
 
 All pages with a menu now share one look and behave the same way. The pages, their addresses and the
-menu are the same as before, and so is `config.ini`.
+menu are the same as before. See [Upgrading to Meshview Classic 1.1.0](#upgrading-to-meshview-classic-110).
 
 ### What looks different
 - Mesh Graphs is dark, like the other pages. It starts with a new "All Channels" choice that shows every channel at once. You can drag nodes, and a search moves the view to the node it finds.
@@ -45,6 +45,18 @@ menu are the same as before, and so is `config.ini`.
 - Add [guidelines](docs/UI_Guidelines.md) for the look of new pages.
 - Update the [contributor guide](CONTRIBUTING.md) for Meshview Classic.
 - Rewrite the README, move the release history to this changelog, and fix the Docker guide: its quick start did not work with empty folders.
+
+### Upgrading to Meshview Classic 1.1.0
+
+From 1.0.x, the database, `config.ini` and the Python packages do not change, so you can also go back.
+A backup is still a good idea.
+
+- **Docker:** pull the new image and recreate the container. See [Updating](README-Docker.md#updating). If you use the `1.0` tag, change it to `1.1`.
+- **Manual installation:** run `git pull` in your Meshview folder, then restart Meshview. From 1.0.0, also run `./env/bin/pip install -r requirements.txt`; Python 3.13 or newer is required.
+- **Tools that read the API:** `/api/nodes` now returns HTTP 500 when the database fails, and `/api/packets` returns an empty list for an invalid node number.
+
+From Meshview 3.0.9.1, follow [Upgrading to Meshview Classic 1.0.0](#upgrading-to-meshview-classic-100).
+Those steps install the latest release.
 
 ## Meshview Classic 1.0.1 — December 25, 2026
 

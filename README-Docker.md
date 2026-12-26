@@ -135,8 +135,8 @@ docker cp meshview:/var/lib/meshview/backups .
 | Tag | Description |
 |-----|-------------|
 | `latest` | Latest release |
-| `1.0.1` | A specific release |
-| `1.0`, `1` | Latest release of that version series |
+| `1.1.0` | A specific release |
+| `1.1`, `1` | Latest release of that version series |
 | `main` | Latest build from the main branch, may be unreleased |
 
 ## Updating

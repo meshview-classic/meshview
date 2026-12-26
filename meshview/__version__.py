@@ -4,8 +4,8 @@ import os
 import subprocess
 from pathlib import Path
 
-__version__ = "1.0.1"
-__release_date__ = "2026-12-25"
+__version__ = "1.1.0"
+__release_date__ = "2026-12-26"
 
 
 def get_git_revision():

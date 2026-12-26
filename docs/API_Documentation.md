@@ -492,8 +492,8 @@ be determined.
 Response Example
 ```json
 {
-  "version": "classic 1.0.1",
-  "release_date": "2026-12-25",
+  "version": "classic 1.1.0",
+  "release_date": "2026-12-26",
   "git_revision": "6bf80672fe30df6ffca74331c23815d920bd1d1b",
   "git_revision_short": "6bf8067"
 }
