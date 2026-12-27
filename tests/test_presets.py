@@ -162,6 +162,42 @@ async def test_a_restart_keeps_a_preset_that_is_exactly_24_hours_old(real_databa
 
 
 @pytest.mark.asyncio
+async def test_only_the_gateways_that_reported_last_are_remembered(
+    real_database, clock, monkeypatch
+):
+    monkeypatch.setattr(mqtt_store, "MAX_GATEWAY_PRESETS", 3)
+    first, second, third, fourth = range(0xA0000011, 0xA0000015)
+    for packet_id, (gateway, channel) in enumerate(
+        [
+            (first, "LongFast"),
+            (second, "LongFast"),
+            (third, "ShortFast"),
+            (first, "NarrowSlow"),  # known the longest, but reported again
+            (second, "Test"),  # tells no preset, so it does not count
+            (fourth, "TinyFast"),
+        ],
+        1,
+    ):
+        clock[0] += 1
+        await report(packet_id, gateway, channel)
+
+    expected = [
+        (third, ("ShortFast", (START + 3) * 1_000_000)),
+        (first, ("NarrowSlow", (START + 4) * 1_000_000)),
+        (fourth, ("TinyFast", (START + 6) * 1_000_000)),
+    ]
+    assert list(mqtt_store.GATEWAY_PRESETS.items()) == expected
+
+    mqtt_store.GATEWAY_PRESETS.clear()
+    await mqtt_store.load_gateway_presets()
+    assert list(mqtt_store.GATEWAY_PRESETS.items()) == expected
+
+    # After the restart, too, the next one takes the place of the oldest.
+    await report(7, second, "LongFast")
+    assert list(mqtt_store.GATEWAY_PRESETS) == [first, fourth, second]
+
+
+@pytest.mark.asyncio
 async def test_the_database_process_reads_the_presets_at_startup(
     real_database, monkeypatch, tmp_path
 ):

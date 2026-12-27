@@ -43,7 +43,10 @@ PRESET_NAMES = frozenset(
     ).split()
 )
 PRESET_LIFETIME_US = 24 * 3600 * 1_000_000
-# Gateway node id to the last preset name it reported, and when, by our clock.
+# Gateway ids are not verified, so made-up ones must not fill the memory.
+MAX_GATEWAY_PRESETS = 10_000
+# Gateway node id to the last preset name it reported, and when, by our clock. The one that
+# reported longest ago comes first. Only remember_gateway_preset adds to it.
 GATEWAY_PRESETS: dict[int, tuple[str, int]] = {}
 
 
@@ -84,6 +87,14 @@ def normalize_node_name(name: str) -> str:
     return name
 
 
+def remember_gateway_preset(gateway_node_id: int, preset: str, seen_us: int) -> None:
+    """Remember a gateway's latest preset name, and forget the oldest one beyond the limit."""
+    GATEWAY_PRESETS.pop(gateway_node_id, None)  # so that it goes to the end
+    GATEWAY_PRESETS[gateway_node_id] = (preset, seen_us)
+    if len(GATEWAY_PRESETS) > MAX_GATEWAY_PRESETS:
+        del GATEWAY_PRESETS[next(iter(GATEWAY_PRESETS))]
+
+
 def preset_of_report(gateway_node_id: int | None, channel: str, now_us: int) -> str | None:
     """Return the preset a report was heard on, or None when unknown, and remember new names.
 
@@ -91,7 +102,7 @@ def preset_of_report(gateway_node_id: int | None, channel: str, now_us: int) -> 
     """
     if channel in PRESET_NAMES:
         if gateway_node_id is not None:
-            GATEWAY_PRESETS[gateway_node_id] = (channel, now_us)
+            remember_gateway_preset(gateway_node_id, channel, now_us)
         return channel
     preset, seen_us = GATEWAY_PRESETS.get(gateway_node_id, (None, 0))
     return preset if now_us - seen_us <= PRESET_LIFETIME_US else None
@@ -532,6 +543,6 @@ async def load_gateway_presets() -> None:
             .group_by(gateway, PacketSeen.channel)
             .order_by(last_us)
         )
-        # Oldest first, so each gateway is left with its latest name.
+        # Oldest first, so each gateway is left with its latest name, in the order of a live run.
         for gateway_node_id, channel, seen_us in result:
-            GATEWAY_PRESETS[gateway_node_id] = (channel, seen_us)
+            remember_gateway_preset(gateway_node_id, channel, seen_us)
