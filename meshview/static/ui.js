@@ -586,7 +586,8 @@
         return row;
     };
 
-    // Newest on top, in whatever order the answers arrive. For rows made by mv.messageRow.
+    // Newest on top, in whatever order the answers arrive. For rows with their import_time_us as
+    // data-time, such as those of mv.messageRow. Rows without one stay below the row before them.
     mv.addMessage = function (list, row) {
         const older = [...list.children].find(
             other => Number(other.dataset.time) < Number(row.dataset.time)

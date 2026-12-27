@@ -41,7 +41,13 @@ document.addEventListener("DOMContentLoaded", async () => {
     const pauseButton = document.getElementById("pause-button");
     const names = {}; // node_id -> name
     let namesLoaded;
-    let since = null;
+    // The packets that an answer can hold again: id -> { time, preset, rows }; the filter left it
+    // out if rows is empty.
+    const handled = new Map();
+    // A preset can arrive after its packet, when another gateway reports it. Nearly always within
+    // this time, so each refresh asks for the last packets again, as in Chat.
+    const LATE_PRESET_US = 30 * 1e6;
+    let since = null; // the next request asks for the packets after this time
     let paused = false;
     let round = 0; // goes up on Pause and on a filter change: older answers are dropped
     let askingRound = null; // one request at a time in each round
@@ -57,10 +63,11 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
     }
 
-    function addPacket(packet) {
-        list.insertAdjacentHTML(
-            "afterbegin",
-            `<tr>
+    // The packet's row and its payload row.
+    function packetRows(packet) {
+        const body = document.createElement("tbody");
+        body.innerHTML =
+            `<tr data-time="${packet.import_time_us || 0}">
                 <td>${mv.timeHtml(packet.import_time_us)}</td>
                 <td>${mv.packetIdHtml(packet)}</td>
                 <td>${mv.nodeLinkHtml(packet.from_node_id, packet.long_name || names[packet.from_node_id])}</td>
@@ -71,8 +78,28 @@ document.addEventListener("DOMContentLoaded", async () => {
             </tr>
             <tr class="payload-row">
                 <td colspan="7" class="payload-cell">${escapeHtml(packet.payload)}</td>
-            </tr>`
-        );
+            </tr>`;
+        return [...body.rows];
+    }
+
+    // Lists a new packet. If its preset has arrived since, updates, adds or removes it.
+    function handlePacket(packet) {
+        const before = handled.get(packet.id);
+        // A preset never changes once it is there.
+        if (before && (before.preset || !packet.preset)) return;
+
+        let rows = before?.rows || [];
+        if (!filter.matches(packet)) {
+            for (const row of rows) row.remove();
+            rows = [];
+        } else if (rows.length) {
+            rows[0].cells[5].textContent = packet.preset; // in place, so that an open payload stays open
+        } else {
+            rows = packetRows(packet);
+            mv.addMessage(list, rows[0]);
+            rows[0].after(rows[1]);
+        }
+        handled.set(packet.id, { time: packet.import_time_us || 0, preset: packet.preset, rows });
     }
 
     // While paused, only a load that the visitor asked for runs.
@@ -85,10 +112,14 @@ document.addEventListener("DOMContentLoaded", async () => {
             if (asked !== round) return;
             // Oldest first, so that the newest ends up on top.
             for (const packet of [...data.packets].reverse()) {
-                if (filter.matches(packet)) addPacket(packet);
+                handlePacket(packet);
             }
             while (list.rows.length > 400) list.deleteRow(-1);
-            since = data.latest_import_time || since;
+            if (data.latest_import_time) {
+                since = Math.max(since || 0, data.latest_import_time - LATE_PRESET_US);
+                // The page can stay open for days, so forget what no answer will hold again.
+                for (const [id, { time }] of handled) if (time <= since) handled.delete(id);
+            }
             mv.loadError("firehose", false);
             empty.hidden = list.rows.length > 0;
         } catch (error) {
@@ -108,6 +139,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         filter.writeAddress();
         round++;
         since = null;
+        handled.clear();
         list.replaceChildren();
         empty.hidden = true;
         load({ byVisitor: true });
