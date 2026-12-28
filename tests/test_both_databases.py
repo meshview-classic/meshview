@@ -212,6 +212,13 @@ async def test_contains(real_database):
             payload=b"secretneedle",
             import_time_us=sent_us,
         ),
+        Packet(
+            id=7,
+            portnum=PortNum.MESH_BEACON_APP,
+            to_node_id=store.BROADCAST_NODE_ID,
+            payload=b"secretneedle",
+            import_time_us=sent_us,
+        ),
     )
 
     async def found(search):

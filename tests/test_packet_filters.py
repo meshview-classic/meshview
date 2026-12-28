@@ -8,9 +8,11 @@ from aiohttp.test_utils import TestClient, TestServer
 from sqlalchemy import event
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
-from meshtastic.protobuf.mesh_pb2 import MeshPacket
+from meshtastic.protobuf.mesh_beacon_pb2 import MeshBeacon
+from meshtastic.protobuf.mesh_pb2 import MeshPacket, User
 from meshtastic.protobuf.portnums_pb2 import PortNum
-from meshview import database, store, web
+from meshtastic.protobuf.storeforward_pb2 import StoreAndForward
+from meshview import database, decode_payload, store, web
 from meshview.models import Base, Packet
 
 BROADCAST = 0xFFFFFFFF
@@ -134,3 +136,56 @@ async def test_a_text_search_reads_only_its_time_range(monkeypatch):
         assert len(steps) == 1 and "idx_packet_import_time_us" in steps[0], steps
     finally:
         await engine.dispose()
+
+
+def packet(packet_id, portnum, payload, *, to=BROADCAST):
+    """A packet of the last hour, as a search without a port reads it."""
+    message = MeshPacket(id=packet_id, to=to)
+    message.decoded.portnum = portnum
+    message.decoded.payload = payload
+    return Packet(
+        id=packet_id,
+        portnum=portnum,
+        from_node_id=5,
+        to_node_id=to,
+        payload=message.SerializeToString(),
+        import_time_us=NOW - 3600 * 1_000_000,
+    )
+
+
+@pytest.mark.asyncio
+async def test_a_search_never_finds_what_the_api_does_not_show(search):
+    # Finding them would reveal their contents one piece at a time.
+    beacon = MeshBeacon(message="join needle")
+    beacon.offer_channel.psk = b"needle0123456789"
+    replayed = StoreAndForward(
+        rr=StoreAndForward.ROUTER_TEXT_DIRECT, text=b"needle in a direct message"
+    )
+    to = 0x55667788
+    hidden = [
+        packet(1, PortNum.MESH_BEACON_APP, beacon.SerializeToString()),
+        packet(2, PortNum.STORE_FORWARD_APP, replayed.SerializeToString(), to=to),
+        packet(3, PortNum.DETECTION_SENSOR_APP, b"needle", to=to),
+        packet(4, PortNum.TEXT_MESSAGE_COMPRESSED_APP, b"needle", to=to),
+        packet(5, PortNum.ADMIN_APP, b"needle", to=to),
+        packet(6, PortNum.TEXT_MESSAGE_APP, b"needle", to=to),
+        packet(7, 300, b"needle"),
+    ]
+    shown = [
+        packet(8, PortNum.TEXT_MESSAGE_APP, b"needle"),
+        packet(9, PortNum.NODEINFO_APP, User(long_name="needle").SerializeToString()),
+    ]
+    ports = {stored.id: str(stored.portnum) for stored in hidden}
+    await search(hidden + shown)
+    assert sorted(await search(contains="needle")) == [8, 9]
+    for packet_id, portnum in ports.items():
+        assert packet_id not in await search(contains="needle", portnum=portnum), portnum
+
+
+def test_a_payload_that_does_not_decode_is_not_logged(capfd, caplog):
+    # It can hold a direct message or a key.
+    for portnum in (PortNum.TEXT_MESSAGE_APP, PortNum.NODEINFO_APP):
+        assert decode_payload.decode_payload(portnum, b"\xffneedle") is None
+    out, err = capfd.readouterr()
+    assert "needle" not in out + err + caplog.text
+    assert "port 1, 7 bytes" in caplog.text

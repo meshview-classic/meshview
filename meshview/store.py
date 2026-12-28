@@ -25,6 +25,19 @@ BROADCAST_NODE_ID = 0xFFFFFFFF
 # only this far, so that text matching nothing does not read the whole table.
 CONTAINS_WINDOW = timedelta(hours=24)
 
+# The search reads the stored bytes, so it must only look at packets that the API shows in full.
+# Otherwise a match would reveal the rest one piece at a time: the channel key in a mesh beacon, or
+# a direct message inside a Store & Forward packet. Add a port only if nothing in it is hidden.
+SEARCHABLE_PORTS = (
+    PortNum.POSITION_APP,
+    PortNum.NODEINFO_APP,
+    PortNum.ROUTING_APP,
+    PortNum.TELEMETRY_APP,
+    PortNum.TRACEROUTE_APP,
+    PortNum.NEIGHBORINFO_APP,
+    PortNum.MAP_REPORT_APP,
+)
+
 # Text messages are few enough to search further back, but not without end.
 MAX_SEARCHED_TEXTS = 20_000
 
@@ -119,12 +132,14 @@ async def get_packets(
                 models.Packet.import_time_us > int(window_start.timestamp() * 1_000_000)
             )
             conditions.append(_payload_contains(session.get_bind().dialect.name, contains))
-            # Direct text messages are shown as "<redacted>" by the API, so they must not be
-            # searchable either: a match would reveal their contents one substring at a time.
+            # Direct text messages are shown as "<redacted>", so they stay out as well.
             conditions.append(
                 or_(
-                    models.Packet.portnum != PortNum.TEXT_MESSAGE_APP,
-                    models.Packet.to_node_id == BROADCAST_NODE_ID,
+                    models.Packet.portnum.in_(SEARCHABLE_PORTS),
+                    and_(
+                        models.Packet.portnum == PortNum.TEXT_MESSAGE_APP,
+                        models.Packet.to_node_id == BROADCAST_NODE_ID,
+                    ),
                 )
             )
 

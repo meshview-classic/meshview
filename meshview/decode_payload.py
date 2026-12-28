@@ -1,3 +1,5 @@
+import logging
+
 from google.protobuf.message import DecodeError
 
 from meshtastic.protobuf.mesh_pb2 import (
@@ -11,6 +13,8 @@ from meshtastic.protobuf.mesh_pb2 import (
 from meshtastic.protobuf.mqtt_pb2 import MapReport
 from meshtastic.protobuf.portnums_pb2 import PortNum
 from meshtastic.protobuf.telemetry_pb2 import Telemetry
+
+logger = logging.getLogger(__name__)
 
 
 def text_message(payload):
@@ -60,7 +64,8 @@ def decode_payload(portnum, payload):
     try:
         payload = DECODE_MAP[portnum](payload)
     except (DecodeError, UnicodeDecodeError):
-        print(payload, flush=True)
+        # Never the payload itself: it can hold a direct message or a key.
+        logger.warning("Could not decode a payload: port %d, %d bytes", portnum, len(payload))
         return None
     return payload
 

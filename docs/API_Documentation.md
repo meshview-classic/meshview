@@ -65,7 +65,7 @@ Query Parameters
 - `limit` (optional, int): Max packets to return, clamped 1-1000. Default: `50`.
 - `since` (optional, int): Only packets imported after this microsecond timestamp.
 - `portnum` (optional, int): Filter by port number.
-- `contains` (optional, string): Payload substring filter. Without `portnum=1` it searches only the last 24 hours, because the search cannot use an index. With `portnum=1` it searches the newest 20,000 public messages; direct messages are never found.
+- `contains` (optional, string): Payload substring filter. Without `portnum=1` it searches only the last 24 hours, because the search cannot use an index, and only public text messages and the types whose content is always shown: ports 3, 4, 5, 67, 70, 71 and 73. With `portnum=1` it searches the newest 20,000 public messages; direct messages are never found.
 - `from_node_id` (optional, int): Filter by sender node ID.
 - `to_node_id` (optional, int): Filter by recipient node ID.
 - `node_id` (optional, int): Legacy filter matching either from or to node ID.
