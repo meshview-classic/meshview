@@ -1,43 +1,95 @@
 # Changelog
 
-## Unreleased
+## Meshview Classic 1.2.0 (December 28, 2026)
 
-Filters are now part of the page address, so you can share a view by copying its address. For example,
-`/nodelist?role=ROUTER&channel=NarrowSlow` lists the routers on the NarrowSlow channel.
-Existing links and bookmarks keep working.
+This release closes two leaks of private content, so it is recommended for everyone. It also shows more
+about each packet: the radio preset it was heard on, the node that relayed it, and what the packet types
+say that were not decoded before. Filters are now part of the page address, so you can share a view by
+copying its address. For example, `/nodelist?role=ROUTER&channel=NarrowSlow` lists the routers on the
+NarrowSlow channel. Existing links and bookmarks keep working.
 
-- This works on Nodes, Chat, See Everything, Mesh Graphs, Live Map, Stats, Top Traffic Nodes, Reliability and node pages. Links also keep the search and sorting on Nodes, the page on Top Traffic Nodes and the selected node on Mesh Graphs. Favorites are not part of a link.
+The database changes, so read [Upgrading to Meshview Classic 1.2.0](#upgrading-to-meshview-classic-120) first.
+
+### Security and privacy
+- Searching packets by their content through the API (`contains`) could reveal content that Meshview does not show, piece by piece, such as direct messages sent as another type than text, for example inside Store & Forward. It now finds only public text messages and types whose content is always shown.
+- A payload that cannot be decoded is no longer written to the log, because it can hold a direct message or a key. The log names only its port and size. Database errors in the log no longer show the values of the statement, which can hold a whole packet.
+
+### Links that keep your filters
+- Filters are in the address of Nodes, Chat, See Everything, Mesh Graphs, Live Map, Stats, Top Traffic Nodes, Reliability and node pages. Links also keep the search and sorting on Nodes, the page on Top Traffic Nodes and the selected node on Mesh Graphs. Favorites are not part of a link.
 - "Share This View" on Live Map includes the filters. A shared link changes your saved filters only once you change a filter, which saves everything on screen. Your saved filters now show in the address too. An address that lists channels shows only those: a new channel is not ticked there, but it is when you open Live Map from the menu.
 - On Nodes, a chosen value that is no longer in its list stays selected, instead of going back to "All".
-- On PostgreSQL, the daily cleanup works. Before, it always failed and the database kept growing. The first cleanup after the update can take some minutes on a large database. Packets that arrive meanwhile are stored after it.
-- The daily cleanup and the list of channels no longer depend on the time zone of the server. West of UTC, the cleanup deleted data some hours too early.
-- Packets per Day on the node page counts every packet. Before, busy nodes showed too few, and the first day was incomplete. The counts come from a new API address, `/api/stats/ports`.
-- On a new installation, Total Packets no longer shows an old number for minutes.
-- Top Traffic Nodes lists nodes with the same count by node ID. Before, a node could show on two pages or on none.
-- On Mesh Graphs, a node found by a search or a link stays in the middle, also when the window changes size, until you click, drag or zoom. When a link names a node that is not in the graph, the message about it stays until your next search or channel change.
-- On PostgreSQL, statistics count days and hours in UTC, and searching packets by their content through the API finds readable text. Both now match SQLite.
-- In Spanish and Russian, times such as "5 min ago", the node count and days on Nodes and the title of a gateway's packet list in Reliability now read correctly.
-- Spanish and Russian texts were reviewed throughout. Some menu names changed: Mesh Graphs is now "Grafo de la malla" and "Граф сети", Weekly Net is "Ronda semanal" and "Еженедельная перекличка", and Live Map is "Mapa en vivo" and "Онлайн-карта".
-- Missing values show as "N/A" instead of a dash. A number that could not be loaded shows "N/A" too, and "..." while it is loading. Before, both looked the same.
-- On an iPhone or iPad, tapping a search box or a drop-down no longer zooms the page in. The pages `/kiosk` and `/heatmap` fit the width of a phone, instead of showing in miniature.
+
+### Radio presets and relays
 - Messages and packets show the radio preset they were heard on, such as LongFast or NarrowSlow, beside their channel. It is on Chat, Weekly Net, See Everything, packet pages and the packet list of a node, whose CSV file ends with two new columns, Channel and Preset. "Seen By" on a packet page shows the preset of each gateway. Meshview takes it from the channel names that a gateway reports. If it is unknown, as for packets stored before the update, it shows "N/A". Chat and See Everything fill it in by themselves if another gateway supplies it within seconds.
 - On Chat and See Everything, a channel used on several presets has one filter entry for each, such as "Test (LongFast)" and "Test (NarrowSlow)". The address keeps the choice, as in `/chat?channel=Test&preset=NarrowSlow`. A link with only a channel still shows all of its messages.
-- The API has the preset too: `preset` in `/api/packets` and `/api/packets_seen`, and the list `presets` in `/api/channels`, with each channel and the presets it is used on.
-- Chat and Weekly Net have headings above their columns.
 - "Seen By" on a packet page has a column "Relayed by", with the node that passed the packet on to each gateway. A packet carries only the last byte of that node's ID, shown as two characters such as "a4", followed by the names of the nodes it can be. These are nodes with that byte that had direct contact with the gateway, so a name can be wrong or missing. A gateway that heard the sender itself shows "Direct". Packets stored before the update show "N/A" or "Direct".
-- `/api/packets_seen` has two new fields for this: `relay_node`, the byte, and, when asked with `?relays=1`, `relay_candidates`, the node IDs it can be.
-- The API decodes more packet types: Node Status, Mesh Beacon, Store & Forward, Waypoint, Paxcounter, Range Test, Detection Sensor and Alert. `/api/packets` has two new fields: `payload_size`, the size of the content in bytes, and `details`, the content of these types as JSON. For other packets that show no content, `details` says why: encrypted, hidden, not decoded or damaged. A beacon shows the channel key it offers, because a beacon is a public invitation. Replayed Store & Forward messages never show, and neither do the other types with text or a place when they are sent to one node.
-- See Everything, node pages and packet pages show what these packets say in readable lines, in the site's language, such as `"Join us"` and `Channel "Athens", key AQ==, EU_868` for a Mesh Beacon or "Heartbeat, every 15 minutes" for Store & Forward. What a sender wrote is in quotation marks. On a packet page the lines are under "Content", above "Raw Payload". A packet without readable content says why: direct messages, replayed messages and admin packets are hidden, and others are encrypted, not decoded or damaged. Before, they all showed "Did not decode".
+
+### Packet types
+- See Everything, node pages and packet pages show what eight more packet types say: Node Status, Mesh Beacon, Store & Forward, Waypoint, Paxcounter, Range Test, Detection Sensor and Alert. The lines are in the site's language, such as `"Join us"` and `Channel "Athens", key AQ==, EU_868` for a Mesh Beacon or "Heartbeat, every 15 minutes" for Store & Forward. What a sender wrote is in quotation marks. On a packet page the lines are under "Content", above "Raw Payload". A packet without readable content says why: direct messages, replayed messages and admin packets are hidden, and others are encrypted, not decoded or damaged. Before, they all showed "Did not decode".
 - A node page shows the latest status text the node sent, with its age, in a new row "Status". There is no row if the node sent none, if its latest one is empty or if it was sent to a single node.
 - More packet types have a name and a color: Remote Shell, Mesh Beacon, Paging, LoRaWAN Bridge, ATAK V2, LoRa OTA and GroupAlarm. Packets of port 0 are now called "Encrypted" instead of "Unknown".
 - The size column in the packet list of a node shows the size of the content as it was sent, also for hidden packets. Before, it showed the length of the text on the page.
 - A packet page shows a location only for a position or a map report. Before, a text message containing `latitude_i:` could set one.
-- Security: searching packets by their content through the API (`contains`) could reveal content that Meshview does not show, piece by piece, such as direct messages sent as another type than text, for example inside Store & Forward. It now finds only public text messages and types whose content is always shown.
-- Security: a payload that cannot be decoded is no longer written to the log, because it can hold a direct message or a key. The log names only its port and size. Database errors in the log no longer show the values of the statement, which can hold a whole packet.
-- A gateway that is heard before its own node info is marked as an MQTT gateway as soon as its node is known. Before, its node page said "MQTT Gateway: No" until the next restart. The same happened to a gateway that the cleanup had deleted and that came back. Made-up gateway IDs no longer fill the memory.
-- A node that has not reported a packet over MQTT for a day no longer counts as an MQTT gateway, until it reports again. Before, it stayed one forever. This changes the MQTT column on Nodes, the gateway filter on Live Map, and the gateway count and charts on Stats, which can show fewer gateways after the update.
-- After an update, browsers load the new scripts and styles at once. Before, a returning visitor could get a new page with old scripts.
 - The Meshtastic protocol definitions are updated to 2.8.4, so new hardware models show their name.
+
+### Fixes
+- On PostgreSQL, the daily cleanup works. Before, it always failed and the database kept growing. The first cleanup after the update can take some minutes on a large database. Packets that arrive meanwhile are stored after it.
+- The daily cleanup and the list of channels no longer depend on the time zone of the server. West of UTC, the cleanup deleted data some hours too early.
+- Packets per Day on the node page counts every packet. Before, busy nodes showed too few, and the first day was incomplete. The counts come from a new API address, `/api/stats/ports`.
+- A node that has not reported a packet over MQTT for a day no longer counts as an MQTT gateway, until it reports again. Before, it stayed one forever. This changes the MQTT column on Nodes, the gateway filter on Live Map, and the gateway count and charts on Stats, which can show fewer gateways after the update.
+- A gateway that is heard before its own node info is marked as an MQTT gateway as soon as its node is known. Before, its node page said "MQTT Gateway: No" until the next restart. The same happened to a gateway that the cleanup had deleted and that came back. Made-up gateway IDs no longer fill the memory.
+- On a new installation, Total Packets no longer shows an old number for minutes.
+- Top Traffic Nodes lists nodes with the same count by node ID. Before, a node could show on two pages or on none.
+- On Mesh Graphs, a node found by a search or a link stays in the middle, also when the window changes size, until you click, drag or zoom. When a link names a node that is not in the graph, the message about it stays until your next search or channel change.
+- On PostgreSQL, statistics count days and hours in UTC, and searching packets by their content through the API finds readable text. Both now match SQLite.
+- On an iPhone or iPad, tapping a search box or a drop-down no longer zooms the page in. The pages `/kiosk` and `/heatmap` fit the width of a phone, instead of showing in miniature.
+- After an update, browsers load the new scripts and styles at once. Before, a returning visitor could get a new page with old scripts.
+
+### Texts
+- Missing values show as "N/A" instead of a dash. A number that could not be loaded shows "N/A" too, and "..." while it is loading. Before, both looked the same.
+- Chat and Weekly Net have headings above their columns.
+- Spanish and Russian texts were reviewed throughout. Some menu names changed: Mesh Graphs is now "Grafo de la malla" and "Граф сети", Weekly Net is "Ronda semanal" and "Еженедельная перекличка", and Live Map is "Mapa en vivo" and "Онлайн-карта".
+- In Spanish and Russian, times such as "5 min ago", the node count and days on Nodes and the title of a gateway's packet list in Reliability now read correctly.
+
+### API
+- The API decodes more packet types: Node Status, Mesh Beacon, Store & Forward, Waypoint, Paxcounter, Range Test, Detection Sensor and Alert. `/api/packets` has two new fields: `payload_size`, the size of the content in bytes, and `details`, the content of these types as JSON. For other packets that show no content, `details` says why: encrypted, hidden, not decoded or damaged. A beacon shows the channel key it offers, because a beacon is a public invitation. Replayed Store & Forward messages never show, and neither do the other types with text or a place when they are sent to one node.
+- The API has the preset too: `preset` in `/api/packets` and `/api/packets_seen`, and the list `presets` in `/api/channels`, with each channel and the presets it is used on.
+- `/api/packets_seen` has two new fields for this: `relay_node`, the byte, and, when asked with `?relays=1`, `relay_candidates`, the node IDs it can be.
+
+### Upgrading to Meshview Classic 1.2.0
+
+Back up your database first. The first start of the new version adds one index and three columns to it.
+That took less than a second on a test database with 850,000 packets. `config.ini` and the Python packages
+do not change.
+
+- **Docker:** pull the new image and recreate the container. See [Updating](README-Docker.md#updating). If you use the `1.1` tag, change it to `1.2`.
+- **Manual installation:** run `git pull` in your Meshview folder, then restart Meshview.
+- **Packets from before the update** have no preset and no "Relayed by". The new lines for more packet types show for them too.
+- **Old log files** can still hold payloads that could not be decoded. Delete them if others can read them.
+- **Tools that read the API:** in `/api/packets`, `payload` now holds the content of eight more packet types instead of "Did not decode". A search with `contains` finds only public text messages and ports 3, 4, 5, 67, 70, 71 and 73.
+
+#### Going back to 1.1.0
+1.1.0 does not start with the changed database: its log says "Can't locate revision". Restore your backup, or undo
+the changes. Undoing them keeps all packets and removes only the presets and relays. Stop Meshview first.
+
+- **Docker:** run this with your container name, then start a container with the `1.1.0` image and the same volumes.
+
+  ```bash
+  docker run --rm --volumes-from meshview --entrypoint /opt/venv/bin/python ghcr.io/meshview-classic/meshview:1.2.0 -c "from alembic import command; from meshview.config import CONFIG; from meshview.migrations import get_alembic_config; command.downgrade(get_alembic_config(CONFIG['database']['connection_string']), '44612e74a798')" --config /etc/meshview/config.ini
+  ```
+
+- **Manual installation:** run these in your Meshview folder, then start Meshview.
+
+  ```bash
+  ./env/bin/alembic downgrade 44612e74a798
+  ```
+
+  ```bash
+  git checkout v1.1.0
+  ```
+
+From Meshview 3.0.9.1, follow [Upgrading to Meshview Classic 1.0.0](#upgrading-to-meshview-classic-100).
+Those steps install the latest release.
 
 ## Meshview Classic 1.1.0 — December 26, 2026
 
