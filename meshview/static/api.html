@@ -128,9 +128,10 @@
     <p>Returns list of gateways that heard the packet (RSSI/SNR/hops), with each one's channel
     and radio preset (null if unknown).</p>
     <p><code>relay_node</code> is the last byte of the ID of the node that sent the packet to the
-    gateway (null if unknown). <code>relay_candidates</code> lists up to 10 IDs of nodes with that
-    byte that have had direct contact with the gateway, for the latest 200 reports of a packet.
-    They are worked out from one byte and can be wrong.</p>
+    gateway (null if unknown). An ID that ends in 00 is sent as 255.
+    <code>relay_candidates</code> lists up to 10 IDs of nodes with that byte that have had direct
+    contact with the gateway, leaving out the sender and the gateway, for the latest 200 reports of
+    a packet. They are worked out from one byte and can be wrong.</p>
 
     <div class="example">
         <b>Example:</b><br>

@@ -130,10 +130,21 @@ async def test_a_node_that_hears_the_gateway_directly(real_database):
 
 
 @pytest.mark.asyncio
-async def test_only_the_node_that_hears_the_gateway_is_named(real_database):
-    silent = 0xC10000A4
-    await add_nodes(RELAY, silent)
+async def test_another_node_hearing_the_gateway_does_not_count(real_database):
+    other = 0xC10000A4
+    await add_nodes(RELAY, other)
     await hears(RELAY, G1)
+    await hears(other, G2)  # it reports packets, only none of this gateway
+    await report(1, G1, hops=1, relay=0xA4)
+    assert await relayed_by() == (0xA4, [RELAY])
+
+
+@pytest.mark.asyncio
+async def test_the_gateway_hearing_another_node_does_not_count(real_database):
+    other = 0xC10000A4
+    await add_nodes(RELAY, other)
+    await hears(G1, RELAY)
+    await hears(G2, other)  # it is heard, only not by this gateway
     await report(1, G1, hops=1, relay=0xA4)
     assert await relayed_by() == (0xA4, [RELAY])
 
