@@ -103,7 +103,9 @@ hears.packet_id = 1000
 
 async def seen(packet_id=1):
     """The reports of the packet as the API lists them, newest first."""
-    answer = await get_json(api.api_packets_seen, match_info={"packet_id": str(packet_id)})
+    answer = await get_json(
+        api.api_packets_seen, match_info={"packet_id": str(packet_id)}, relays="1"
+    )
     return answer["seen"]
 
 
@@ -260,3 +262,24 @@ async def test_the_nodes_known_longest_are_looked_at(real_database, monkeypatch,
         await hears(G1, node_id)
     await report(1, G1, hops=1, relay=0xA4)
     assert await relayed_by() == (0xA4, nodes[1:])
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("query", [{}, {"relays": "0"}], ids=["missing", "0"])
+async def test_relays_are_looked_up_only_when_asked(real_database, monkeypatch, query):
+    await add_nodes(RELAY)
+    await hears(G1, RELAY)
+    await report(1, G1, hops=1, relay=0xA4)
+    called = []
+    for name in ("get_relay_candidates", "get_packet"):
+
+        async def lookup(*args, name=name):
+            called.append(name)
+
+        monkeypatch.setattr(store, name, lookup)
+
+    answer = await get_json(api.api_packets_seen, match_info={"packet_id": "1"}, **query)
+    (row,) = answer["seen"]
+    assert row["relay_node"] == 0xA4
+    assert "relay_candidates" not in row
+    assert called == []

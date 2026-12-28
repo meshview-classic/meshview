@@ -135,7 +135,7 @@
                 return [];
             }
         ),
-        mv.fetchJson(`/api/packets_seen/${idInAddress}`).then(
+        mv.fetchJson(`/api/packets_seen/${idInAddress}?relays=1`).then(
             data => data.seen,
             error => {
                 console.error("Failed to load who heard the packet:", error);

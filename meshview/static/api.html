@@ -129,13 +129,14 @@
     and radio preset (null if unknown).</p>
     <p><code>relay_node</code> is the last byte of the ID of the node that sent the packet to the
     gateway (null if unknown). An ID that ends in 00 is sent as 255.
-    <code>relay_candidates</code> lists up to 10 IDs of nodes with that byte that have had direct
-    contact with the gateway, leaving out the sender and the gateway, for the latest 200 reports of
-    a packet. They are worked out from one byte and can be wrong.</p>
+    With <code>relays=1</code>, <code>relay_candidates</code> lists up to 10 IDs of nodes with that
+    byte that have had direct contact with the gateway, leaving out the sender and the gateway, for
+    the latest 200 reports of a packet. Without it the field is left out. The candidates are worked
+    out from one byte and can be wrong.</p>
 
     <div class="example">
         <b>Example:</b><br>
-        <code>/api/packets_seen/3314808102</code><br>
+        <code>/api/packets_seen/3314808102?relays=1</code><br>
         <code>{"seen": [{"node_id": 456, "hop_limit": 6, "hop_start": 7, "relay_node": 164,
         "relay_candidates": [3221225636], ...}]}</code>
     </div>

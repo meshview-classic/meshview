@@ -25,7 +25,7 @@ Existing links and bookmarks keep working.
 - The API has the preset too: `preset` in `/api/packets` and `/api/packets_seen`, and the list `presets` in `/api/channels`, with each channel and the presets it is used on.
 - Chat and Weekly Net have headings above their columns.
 - "Seen By" on a packet page has a column "Relayed by", with the node that passed the packet on to each gateway. A packet carries only the last byte of that node's ID, shown as two characters such as "a4", followed by the names of the nodes it can be. These are nodes with that byte that had direct contact with the gateway, so a name can be wrong or missing. A gateway that heard the sender itself shows "Direct". Packets stored before the update show "N/A" or "Direct".
-- `/api/packets_seen` has two new fields for this: `relay_node`, the byte, and `relay_candidates`, the node IDs it can be.
+- `/api/packets_seen` has two new fields for this: `relay_node`, the byte, and, when asked with `?relays=1`, `relay_candidates`, the node IDs it can be.
 - After an update, browsers load the new scripts and styles at once. Before, a returning visitor could get a new page with old scripts.
 
 ## Meshview Classic 1.1.0 — December 26, 2026
