@@ -394,8 +394,8 @@ async def process_envelope(topic, env):
             "rx_rssi": env.packet.rx_rssi,
             "hop_limit": env.packet.hop_limit,
             "hop_start": env.packet.hop_start,
-            # One byte on the radio. The protobuf field is wider, and a forged value would not
-            # fit the column on PostgreSQL.
+            # The firmware has one byte for this. Protobuf has no type that small, so a forged
+            # message can hold more, which is no relay and may not fit the column on PostgreSQL.
             "relay_node": env.packet.relay_node if env.packet.relay_node <= 255 else None,
             "topic": topic,
             "import_time_us": now_us,
