@@ -9,7 +9,7 @@ async_session = None
 def init_database(database_connection_string):
     global engine, async_session
     url = make_url(database_connection_string)
-    engine = create_async_engine(url, echo=False)
+    engine = create_async_engine(url, echo=False, hide_parameters=True)
 
     # The web server only reads. Unlike mode=ro, this also works before the file exists.
     if url.drivername.startswith("sqlite"):

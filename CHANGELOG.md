@@ -27,7 +27,7 @@ Existing links and bookmarks keep working.
 - "Seen By" on a packet page has a column "Relayed by", with the node that passed the packet on to each gateway. A packet carries only the last byte of that node's ID, shown as two characters such as "a4", followed by the names of the nodes it can be. These are nodes with that byte that had direct contact with the gateway, so a name can be wrong or missing. A gateway that heard the sender itself shows "Direct". Packets stored before the update show "N/A" or "Direct".
 - `/api/packets_seen` has two new fields for this: `relay_node`, the byte, and, when asked with `?relays=1`, `relay_candidates`, the node IDs it can be.
 - Security: searching packets by their content through the API (`contains`) could reveal content that Meshview does not show, piece by piece: the channel key in a mesh beacon, and direct messages sent as another type than text, such as Store & Forward. It now finds only public text messages and types whose content is always shown.
-- Security: a payload that cannot be decoded is no longer written to the log, because it can hold a direct message or a key. The log names only its port and size.
+- Security: a payload that cannot be decoded is no longer written to the log, because it can hold a direct message or a key. The log names only its port and size. Database errors in the log no longer show the values of the statement, which can hold a whole packet.
 - After an update, browsers load the new scripts and styles at once. Before, a returning visitor could get a new page with old scripts.
 - The Meshtastic protocol definitions are updated to 2.8.4, so new hardware models show their name.
 

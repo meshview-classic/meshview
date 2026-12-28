@@ -9,12 +9,13 @@ from datetime import datetime, timezone
 
 import pytest
 from aiohttp import web
-from sqlalchemy import func, inspect, select
+from sqlalchemy import func, inspect, select, text
+from sqlalchemy.exc import DBAPIError
 
 from meshtastic.protobuf.mesh_pb2 import Position, RouteDiscovery, User
 from meshtastic.protobuf.mqtt_pb2 import MapReport, ServiceEnvelope
 from meshtastic.protobuf.portnums_pb2 import PortNum
-from meshview import mqtt_database, mqtt_store, store
+from meshview import database, mqtt_database, mqtt_store, store
 from meshview.models import DailySnapshot, Node, Packet, PacketSeen, Traceroute
 from meshview.web_api import api
 
@@ -98,6 +99,19 @@ async def test_traceroutes_are_indexed_by_packet(real_database):
         indexes = await connection.run_sync(lambda c: inspect(c).get_indexes("traceroute"))
 
     assert ["packet_id"] in [index["column_names"] for index in indexes]
+
+
+@pytest.mark.asyncio
+async def test_a_database_error_does_not_show_the_packet(real_database):
+    # A failed store is logged with its error, and a packet can hold a direct message.
+    statement = text("SELECT * FROM missing_table WHERE payload = :payload")
+    for module in (mqtt_database, database):
+        async with module.async_session() as session:
+            with pytest.raises(DBAPIError) as failed:
+                await session.execute(statement, {"payload": "needle"})
+
+        assert "missing_table" in str(failed.value)
+        assert "needle" not in str(failed.value)
 
 
 @pytest.fixture

@@ -9,7 +9,7 @@ def init_database(database_connection_string):
     global engine, async_session
 
     url = make_url(database_connection_string)
-    kwargs = {"echo": False}
+    kwargs = {"echo": False, "hide_parameters": True}
 
     if url.drivername.startswith("sqlite"):
         kwargs["connect_args"] = {"timeout": 900}  # seconds
