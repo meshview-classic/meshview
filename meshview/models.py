@@ -82,6 +82,8 @@ class PacketSeen(Base):
     rx_time: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     hop_limit: Mapped[int] = mapped_column(nullable=True)
     hop_start: Mapped[int] = mapped_column(nullable=True)
+    # The last byte of the ID of the node that sent the packet to this gateway.
+    relay_node: Mapped[int | None] = mapped_column(nullable=True)
     channel: Mapped[str] = mapped_column(nullable=True)
     preset: Mapped[str | None] = mapped_column(nullable=True)
     rx_snr: Mapped[float] = mapped_column(nullable=True)
