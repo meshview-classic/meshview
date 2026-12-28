@@ -247,6 +247,7 @@
     "direct_to_mqtt": "Directo a MQTT",
     "all_broadcast": "Todos",
     "statistics": "Estadísticas",
+    "status": "Estado",
     "last_24h": "24 h",
     "packets_sent": "Paquetes enviados",
     "times_seen": "Recepciones",

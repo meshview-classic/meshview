@@ -140,6 +140,7 @@
         <div><strong><span data-translate-lang="last_update">Last Update</span>:</strong> <span id="info-last-update"></span></div>
         <div><strong><span data-translate-lang="firmware">Firmware</span>:</strong> <span id="info-firmware"></span></div>
         <div><strong><span data-translate-lang="statistics">Statistics</span>:</strong> <span id="info-stats">...</span></div>
+        <div id="info-status-row" hidden><strong><span data-translate-lang="status">Status</span>:</strong> <span id="info-status"></span></div>
     </div>
 </div>
 
@@ -298,6 +299,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         byId("node-info").hidden = false;
         loadCounts(node);
         loadContact(node);
+        loadStatus(node);
     }
 
     async function loadCounts(node) {
@@ -313,6 +315,19 @@ document.addEventListener("DOMContentLoaded", async () => {
         } catch (error) {
             console.error("Failed to load the node's counts:", error);
             byId("info-stats").textContent = mv.orMissing(null);
+        }
+    }
+
+    // The last status the node sent, however old, as the firmware keeps it.
+    async function loadStatus(node) {
+        try {
+            const [packet] = await fetchPackets({ from_node_id: node.node_id, portnum: 36, limit: 1 });
+            const { kind, text } = packet?.details ?? {};
+            if (kind !== "status" || !text.trim()) return;
+            byId("info-status").textContent = `${mv.payloadText(packet)} (${mv.timeAgo(packet.import_time_us)})`;
+            byId("info-status-row").hidden = false;
+        } catch (error) {
+            console.error("Failed to load the node's status:", error);
         }
     }
 

@@ -258,6 +258,7 @@
         "direct_to_mqtt": "Напрямую в MQTT",
         "all_broadcast": "Всем",
         "statistics": "Статистика",
+        "status": "Статус",
         "last_24h": "24 ч",
         "packets_sent": "Отправленные пакеты",
         "times_seen": "Приёмов шлюзами",

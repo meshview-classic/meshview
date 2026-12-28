@@ -260,6 +260,7 @@
         "direct_to_mqtt": "Direct to MQTT",
         "all_broadcast": "All",
         "statistics": "Statistics",
+        "status": "Status",
         "last_24h": "24h",
         "packets_sent": "Packets sent",
         "times_seen": "Times seen",
