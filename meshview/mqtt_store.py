@@ -17,7 +17,10 @@ from meshview.models import DailySnapshot, Node, Packet, PacketSeen, Traceroute
 
 logger = logging.getLogger(__name__)
 
+# Gateways that are marked in the node table. Gateway ids are not verified, so made-up ones must not
+# fill the memory. A forgotten one is only marked again.
 MQTT_GATEWAY_CACHE: set[int] = set()
+MAX_GATEWAYS = 10_000
 UNKNOWN_NODE_NAME = "unknown name"
 NODE_NAME_CONTROL_CHARS = re.compile(r"[\x00-\x1f\x7f]")
 MQTT_DIRECT_NODE_ID = 1
@@ -378,10 +381,14 @@ async def process_envelope(topic, env):
             return
 
         if gateway_node_id not in MQTT_GATEWAY_CACHE:
-            MQTT_GATEWAY_CACHE.add(gateway_node_id)
-            await session.execute(
+            marked = await session.execute(
                 update(Node).where(Node.node_id == gateway_node_id).values(is_mqtt_gateway=True)
             )
+            # Without a node there is nothing to mark yet: try again with its next report.
+            if marked.rowcount:
+                if len(MQTT_GATEWAY_CACHE) >= MAX_GATEWAYS:
+                    MQTT_GATEWAY_CACHE.pop()
+                MQTT_GATEWAY_CACHE.add(gateway_node_id)
 
         seen_values = {
             "packet_id": packet_id,
@@ -527,7 +534,9 @@ async def process_envelope(topic, env):
 async def load_gateway_cache():
     async with mqtt_database.async_session() as session:
         result = await session.execute(
-            select(Node.node_id).where(Node.is_mqtt_gateway == True)  # noqa: E712
+            select(Node.node_id)
+            .where(Node.is_mqtt_gateway == True)  # noqa: E712
+            .limit(MAX_GATEWAYS)
         )
         MQTT_GATEWAY_CACHE.update(result.scalars().all())
 

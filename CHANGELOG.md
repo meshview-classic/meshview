@@ -34,6 +34,7 @@ Existing links and bookmarks keep working.
 - A packet page shows a location only for a position or a map report. Before, a text message containing `latitude_i:` could set one.
 - Security: searching packets by their content through the API (`contains`) could reveal content that Meshview does not show, piece by piece, such as direct messages sent as another type than text, for example inside Store & Forward. It now finds only public text messages and types whose content is always shown.
 - Security: a payload that cannot be decoded is no longer written to the log, because it can hold a direct message or a key. The log names only its port and size. Database errors in the log no longer show the values of the statement, which can hold a whole packet.
+- A gateway that is heard before its own node info is marked as an MQTT gateway as soon as its node is known. Before, its node page said "MQTT Gateway: No" until the next restart. Made-up gateway IDs no longer fill the memory.
 - After an update, browsers load the new scripts and styles at once. Before, a returning visitor could get a new page with old scripts.
 - The Meshtastic protocol definitions are updated to 2.8.4, so new hardware models show their name.
 
