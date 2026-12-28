@@ -85,6 +85,7 @@
                     <th data-translate-lang="rssi">RSSI</th>
                     <th data-translate-lang="snr">SNR</th>
                     <th data-translate-lang="hops">Hops</th>
+                    <th data-translate-lang="relayed_by">Relayed by</th>
                     <th data-translate-lang="channel">Channel</th>
                     <th data-translate-lang="preset">Preset</th>
                     <th data-translate-lang="time">Time</th>
@@ -94,6 +95,7 @@
         </table>
     </div>
     <p class="mv-empty" data-translate-lang="no_reports" hidden>No gateway reported this packet.</p>
+    <p class="small text-body-secondary mt-2" id="relay-note" data-translate-lang="relay_note" hidden>Relays are worked out from one byte of the node ID and can be wrong.</p>
 </section>
 
 <script>
@@ -272,6 +274,17 @@
             </div>`);
     }
 
+    // The node that passed the packet on to a gateway: the last byte of its ID, which is all that
+    // the packet says, and the nodes it can be.
+    function relayedBy(s) {
+        if (s.hop_start > 0 && s.hop_limit === s.hop_start) return mv.t("relay_direct", "Direct");
+        // An older server sends neither of the two relay fields.
+        if (s.relay_node === null || s.relay_node === undefined) return mv.orMissing(null);
+        const byte = s.relay_node.toString(16).padStart(2, "0");
+        const links = (s.relay_candidates || []).map(id => mv.nodeLinkHtml(id, nodeName(id)));
+        return links.length ? `${byte}: ${links.join(", ")}` : byte;
+    }
+
     if (seen) {
         const difference = s => (s.hop_start ?? 0) - (s.hop_limit ?? 0);
         const groups = {}; // whole numbers as keys, so they come out from 0 upwards
@@ -294,18 +307,21 @@
                             <td>${mv.orMissing(s.rx_rssi)}</td>
                             <td>${mv.orMissing(s.rx_snr)}</td>
                             <td>${hops}/${mv.orMissing(s.hop_start)}</td>
+                            <td>${relayedBy(s)}</td>
                             <td>${escapeHtml(mv.orMissing(s.channel))}</td>
                             <td>${escapeHtml(mv.orMissing(s.preset))}</td>
                             <td>${mv.timeHtml(s.import_time_us)}</td>
                         </tr>`;
                 });
-                return `<tr class="hop-group"><th colspan="7">🔁 ${label} (${group.length})</th></tr>
+                return `<tr class="hop-group"><th colspan="8">🔁 ${label} (${group.length})</th></tr>
                     ${rows.join("")}`;
             })
             .join("");
         if (seen.length) byId("seen-count").textContent = `(${seen.length})`;
         section.querySelector(".mv-wrap").hidden = !seen.length;
         section.querySelector(".mv-empty").hidden = seen.length > 0;
+        // Only a row that names a node links to one in this column.
+        byId("relay-note").hidden = !section.querySelector("tbody td:nth-child(5) a");
         section.hidden = false;
     }
 
