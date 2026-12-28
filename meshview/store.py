@@ -199,8 +199,10 @@ async def get_packets_seen(packet_id):
 
 
 # A made-up packet can have thousands of reports and a byte thousands of made-up nodes, so
-# relays are looked up for the latest reports only, and only a few nodes are named.
+# relays are looked up for the latest reports only, among a limited number of nodes, and only
+# a few of them are named. A real mesh would need about 256,000 nodes to reach the node limit.
 MAX_RELAY_REPORTS = 200
+MAX_NODES_PER_ENDING = 1_000
 MAX_RELAY_CANDIDATES = 10
 
 
@@ -249,10 +251,19 @@ async def get_relay_candidates(sender, reports):
     # The firmware sends an ID that ends in 00 as ff, because 0 means no relay.
     endings = {byte: (byte, 0) if byte == 0xFF else (byte,) for _, byte in keys}
     async with database.async_session() as session:
+        # The nodes known longest come first: made-up ones arrive later and do not push them out.
+        ending = Node.node_id % 256
+        age = func.row_number().over(
+            partition_by=ending,
+            order_by=(func.coalesce(Node.first_seen_us, 0), Node.node_id),
+        )
+        nodes_by_age = (
+            select(Node.node_id, age.label("age"))
+            .where(ending.in_([end for ends in endings.values() for end in ends]))
+            .subquery()
+        )
         ids = await session.scalars(
-            select(Node.node_id).where(
-                (Node.node_id % 256).in_([end for ends in endings.values() for end in ends])
-            )
+            select(nodes_by_age.c.node_id).where(nodes_by_age.c.age <= MAX_NODES_PER_ENDING)
         )
         by_ending = {}
         for node_id in ids:
@@ -260,8 +271,7 @@ async def get_relay_candidates(sender, reports):
 
         # One query for all gateways and bytes: building it anew for each one is slow.
         gateway = bindparam("gateway", type_=PacketSeen.node_id.type)
-        # Written into the query: made-up nodes can be more than a query takes parameters.
-        listed = bindparam("nodes", expanding=True, literal_execute=True)
+        listed = bindparam("nodes", expanding=True)
         direct_contact = (
             select(Node.node_id)
             .where(

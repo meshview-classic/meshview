@@ -408,12 +408,13 @@ Response Example
 
 Notes
 - `preset` is the radio preset that this gateway heard the packet on, or `null` when it is unknown.
-- `relay_node` is the last byte of the ID of the node that sent the packet to this gateway, or `null`
-  when the report does not tell it. A node ID that ends in `00` is sent as 255.
-- `relay_candidates` lists the IDs of the nodes that the byte can stand for: their ID ends in it, and
-  the gateway has heard them with 0 hops, or they have heard the gateway with 0 hops. The sender and
-  the gateway are left out. At most 10, by node ID. It is empty when none is found, when the gateway heard the sender directly,
-  and for all but the latest 200 reports of a packet.
+- `relay_node` is the last byte of the ID of the node that sent the packet to this gateway, or
+  `null` when the report does not tell it. A node ID that ends in `00` is sent as 255.
+- `relay_candidates` lists the IDs of the nodes that the byte can stand for: their ID ends in it,
+  and the gateway has heard them with 0 hops, or they have heard the gateway with 0 hops. The sender
+  and the gateway are left out. At most 10, by node ID. It is empty when none is found, when the
+  gateway heard the sender directly, and for all but the latest 200 reports of a packet. Of the
+  nodes whose ID ends the same way, only the 1,000 that Meshview has known longest are looked at.
 - The candidates are worked out from one byte and can be wrong: the node that relayed the packet can
   be missing, and a listed node can be another one with the same byte.
 

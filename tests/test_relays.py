@@ -228,3 +228,24 @@ async def test_only_the_latest_reports_are_looked_up(real_database, monkeypatch)
     assert [
         (row["rx_time"], row["relay_node"], row["relay_candidates"]) for row in await seen()
     ] == [(2, 0xA4, [RELAY]), (1, 0xA4, [])]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "first_seen",
+    [(300, 200, 100), (300, 100, None)],
+    ids=["the oldest", "unknown counts as oldest"],
+)
+async def test_the_nodes_known_longest_are_looked_at(real_database, monkeypatch, first_seen):
+    monkeypatch.setattr(store, "MAX_NODES_PER_ENDING", 2)
+    nodes = [0xC00000A4, 0xC10000A4, 0xC20000A4]
+    async with mqtt_database.async_session() as session:
+        session.add_all(
+            Node(id=f"!{node_id:08x}", node_id=node_id, first_seen_us=seen_us)
+            for node_id, seen_us in zip(nodes, first_seen, strict=True)
+        )
+        await session.commit()
+    for node_id in nodes:
+        await hears(G1, node_id)
+    await report(1, G1, hops=1, relay=0xA4)
+    assert await relayed_by() == (0xA4, nodes[1:])
