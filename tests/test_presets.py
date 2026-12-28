@@ -204,11 +204,17 @@ async def test_the_database_process_reads_the_presets_at_startup(
     monkeypatch.chdir(tmp_path)  # importing startdb opens its log file
     import startdb
 
-    async def nothing(*args):
-        pass
+    jobs = {"load_database_from_mqtt", "daily_snapshot_at", "refresh_gateways_hourly"}
+    started = set()
 
-    for name in ("load_database_from_mqtt", "daily_snapshot_at"):
-        monkeypatch.setattr(startdb, name, nothing)
+    def stand_in(name):
+        async def job(*args):
+            started.add(name)
+
+        return job
+
+    for name in jobs:
+        monkeypatch.setattr(startdb, name, stand_in(name))
     for name in ("backup_enabled", "enabled"):
         monkeypatch.setitem(startdb.CONFIG["cleanup"], name, "False")
     url = mqtt_database.engine.url.render_as_string(hide_password=False)
@@ -221,6 +227,7 @@ async def test_the_database_process_reads_the_presets_at_startup(
     with warnings.catch_warnings():
         warnings.filterwarnings("ignore", "No path_separator", DeprecationWarning)
         await startdb.main()
+    assert started == jobs
 
     await report(2, G1, "Test")
     assert await presets(2) == ("NarrowSlow", {G1: "NarrowSlow"})

@@ -230,6 +230,20 @@ async def daily_snapshot_at(hour: int = 1, minute: int = 0):
 
 
 # -------------------------
+# Gateway check
+# -------------------------
+async def refresh_gateways_hourly():
+    # The first check waits as well: after a day offline, the gateways must report again first.
+    while True:
+        await asyncio.sleep(3600)
+        try:
+            async with db_lock:
+                await mqtt_store.refresh_gateways()
+        except Exception as e:
+            cleanup_logger.error(f"Error checking the gateways: {e}")
+
+
+# -------------------------
 # Database cleanup using ORM
 # -------------------------
 async def daily_cleanup_at(
@@ -476,6 +490,7 @@ async def main():
             )
 
         tg.create_task(daily_snapshot_at(snapshot_hour, snapshot_minute))
+        tg.create_task(refresh_gateways_hourly())
 
         if not cleanup_enabled and not backup_enabled:
             cleanup_logger.info("Daily cleanup and backups are both disabled by configuration.")

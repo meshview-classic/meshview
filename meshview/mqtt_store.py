@@ -21,6 +21,8 @@ logger = logging.getLogger(__name__)
 # fill the memory. A forgotten one is only marked again.
 MQTT_GATEWAY_CACHE: set[int] = set()
 MAX_GATEWAYS = 10_000
+# A node that has not reported a packet for this long is no gateway, until it reports again.
+GATEWAY_LIFETIME_US = 24 * 3600 * 1_000_000
 UNKNOWN_NODE_NAME = "unknown name"
 NODE_NAME_CONTROL_CHARS = re.compile(r"[\x00-\x1f\x7f]")
 MQTT_DIRECT_NODE_ID = 1
@@ -539,6 +541,21 @@ async def load_gateway_cache():
             .limit(MAX_GATEWAYS)
         )
         MQTT_GATEWAY_CACHE.update(result.scalars().all())
+
+
+async def refresh_gateways() -> None:
+    """Unmark gateways without a recent report, and forget those that the cleanup has deleted."""
+    since_us = int(time.time() * 1_000_000) - GATEWAY_LIFETIME_US
+    reporting = select(PacketSeen.node_id).where(PacketSeen.import_time_us >= since_us)
+    async with mqtt_database.async_session() as session:
+        await session.execute(
+            update(Node)
+            .where(Node.is_mqtt_gateway == True, Node.node_id.not_in(reporting))  # noqa: E712
+            .values(is_mqtt_gateway=False)
+        )
+        await session.commit()
+    MQTT_GATEWAY_CACHE.clear()
+    await load_gateway_cache()
 
 
 async def load_gateway_presets() -> None:
