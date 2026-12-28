@@ -1000,10 +1000,13 @@ async def api_packets_seen(request):
             )
 
         # --- Fetch list using your helper ---
-        rows = await store.get_packets_seen(packet_id)
+        rows = list(await store.get_packets_seen(packet_id))
+        packet = await store.get_packet(packet_id)
+        candidates = await store.get_relay_candidates(packet and packet.from_node_id, rows)
 
         items = []
-        for row in rows:  # <-- FIX: normal for-loop
+        for index, row in enumerate(rows):
+            looked_up = index < store.MAX_RELAY_REPORTS
             items.append(
                 {
                     "packet_id": row.packet_id,
@@ -1011,6 +1014,10 @@ async def api_packets_seen(request):
                     "rx_time": row.rx_time,
                     "hop_limit": row.hop_limit,
                     "hop_start": row.hop_start,
+                    "relay_node": row.relay_node or None,
+                    "relay_candidates": (
+                        candidates.get(store.relay_key(row), []) if looked_up else []
+                    ),
                     "channel": row.channel,
                     "preset": row.preset,
                     "rx_snr": finite_or_none(row.rx_snr),

@@ -5,6 +5,7 @@ from sqlalchemy import (
     LargeBinary,
     Text,
     and_,
+    bindparam,
     case,
     cast,
     func,
@@ -12,6 +13,7 @@ from sqlalchemy import (
     or_,
     select,
 )
+from sqlalchemy.orm import aliased
 
 from meshtastic.protobuf.portnums_pb2 import PortNum
 from meshview import database, models
@@ -194,6 +196,104 @@ async def get_packets_seen(packet_id):
             .order_by(PacketSeen.import_time_us.desc())
         )
         return result.scalars()
+
+
+# A made-up packet can have thousands of reports and a byte thousands of made-up nodes, so
+# relays are looked up for the latest reports only, and only a few nodes are named.
+MAX_RELAY_REPORTS = 200
+MAX_RELAY_CANDIDATES = 10
+
+
+def relay_key(report):
+    """The gateway and byte to look up for a report, or None if it has no relay to find."""
+    hop_start = report.hop_start or 0  # NULL in old rows
+    if not report.relay_node or (hop_start > 0 and report.hop_limit == hop_start):
+        return None
+    return report.node_id, report.relay_node
+
+
+def _heard_directly(heard, gateway):
+    """Whether the gateway has reported a packet of the node `heard` with 0 hops.
+
+    The nesting makes both databases start from the packets of one node, never from all
+    reports of a gateway.
+    """
+    p, s = aliased(Packet), aliased(PacketSeen)
+    # Either node can be a column of the outer query. Without correlate_except, the inner
+    # select would read that table again, and any node would count.
+    report = (
+        select(1)
+        .where(
+            s.packet_id == p.id,
+            s.node_id == gateway,
+            s.hop_start > 0,
+            s.hop_limit == s.hop_start,
+        )
+        .correlate_except(s)
+    )
+    packets = select(1).where(p.from_node_id == heard, report.exists()).correlate_except(p)
+    # Without the offset, PostgreSQL can turn this around and read all reports of the gateway.
+    return packets.offset(0).exists()
+
+
+async def get_relay_candidates(sender, reports):
+    """The nodes that can have relayed a packet to the gateways of its latest reports.
+
+    A candidate's ID ends in the reported byte, and the node and the gateway have heard each
+    other directly. Returns node IDs by (gateway, byte).
+    """
+    keys = {relay_key(report) for report in reports[:MAX_RELAY_REPORTS]} - {None}
+    if not keys:
+        return {}
+
+    # The firmware sends an ID that ends in 00 as ff, because 0 means no relay.
+    endings = {byte: (byte, 0) if byte == 0xFF else (byte,) for _, byte in keys}
+    async with database.async_session() as session:
+        ids = await session.scalars(
+            select(Node.node_id).where(
+                (Node.node_id % 256).in_([end for ends in endings.values() for end in ends])
+            )
+        )
+        by_ending = {}
+        for node_id in ids:
+            by_ending.setdefault(node_id % 256, []).append(node_id)
+
+        # One query for all gateways and bytes: building it anew for each one is slow.
+        gateway = bindparam("gateway", type_=PacketSeen.node_id.type)
+        # Written into the query: made-up nodes can be more than a query takes parameters.
+        listed = bindparam("nodes", expanding=True, literal_execute=True)
+        direct_contact = (
+            select(Node.node_id)
+            .where(
+                Node.node_id.in_(listed),
+                or_(
+                    _heard_directly(Node.node_id, gateway),
+                    # Most nodes are no gateway and report nothing. Asking that first saves
+                    # reading all packets of the gateway for each of them.
+                    and_(
+                        select(1).where(PacketSeen.node_id == Node.node_id).exists(),
+                        _heard_directly(gateway, Node.node_id),
+                    ),
+                ),
+            )
+            .order_by(Node.node_id)
+            .limit(MAX_RELAY_CANDIDATES)
+        )
+
+        candidates = {}
+        for gateway_id, byte in keys:
+            nodes = [
+                node_id
+                for end in endings[byte]
+                for node_id in by_ending.get(end, ())
+                if node_id not in (sender, gateway_id)
+            ]
+            if nodes:
+                found = await session.scalars(
+                    direct_contact, {"gateway": gateway_id, "nodes": nodes}
+                )
+                candidates[gateway_id, byte] = found.all()
+    return candidates
 
 
 # Every TRACEROUTE message stores a row under its packet id, so anyone who can publish can add
