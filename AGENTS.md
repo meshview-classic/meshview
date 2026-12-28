@@ -24,6 +24,7 @@ Meshview is a real-time monitoring and diagnostic tool for Meshtastic mesh netwo
 5. **API Layer** (`meshview/web_api/api.py`) - REST API endpoints for data access
 6. **Models** (`meshview/models.py`) - SQLAlchemy database models
 7. **Decode Payload** (`meshview/decode_payload.py`) - Protobuf message decoding
+8. **Packet Details** (`meshview/packet_details.py`) - What the API says about each packet type, and what it keeps private
 
 ### Technology Stack
 
@@ -107,6 +108,7 @@ meshview/
 - `meshview/mqtt_reader.py` - MQTT subscription and message reception
 - `meshview/mqtt_store.py` - Packet processing and storage
 - `meshview/decode_payload.py` - Protobuf decoding
+- `meshview/packet_details.py` - Details of each packet type for the API, and what stays private
 - `meshview/web.py` - Web server routes and handlers
 - `meshview/web_api/api.py` - REST API endpoints
 
@@ -143,8 +145,9 @@ Follow `docs/UI_Guidelines.md`, and use the shared `base.html`, `static/site.css
 
 1. Check `meshview/decode_payload.py` for existing decoders
 2. Add decoder function if new type
-3. Update `meshview/mqtt_store.py` to handle new packet type
-4. Update database models if new data needs storage
+3. Add the new decoder to `DETAILS` in `meshview/packet_details.py`, and to `DIRECT_IS_PRIVATE` if it holds what someone wrote
+4. Update `meshview/mqtt_store.py` to handle new packet type
+5. Update database models if new data needs storage
 
 
 ## Key Concepts

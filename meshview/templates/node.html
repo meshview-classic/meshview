@@ -323,7 +323,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         try {
             const [packet] = await fetchPackets({ from_node_id: node.node_id, portnum: 36, limit: 1 });
             const { kind, text } = packet?.details ?? {};
-            if (kind !== "status" || !text.trim()) return;
+            if (kind !== "status" || /^[\s\p{Cc}\p{Cf}]*$/u.test(text)) return;
             byId("info-status").textContent = `${mv.payloadText(packet)} (${mv.timeAgo(packet.import_time_us)})`;
             byId("info-status-row").hidden = false;
         } catch (error) {

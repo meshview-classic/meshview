@@ -28,6 +28,7 @@ from meshtastic.protobuf.telemetry_pb2 import Telemetry
 from meshview import database, mqtt_database, web
 from meshview.decode_payload import DECODE_MAP
 from meshview.models import Base, Packet
+from meshview.packet_details import DETAILS, DIRECT_IS_PRIVATE
 
 BROADCAST = 0xFFFFFFFF
 ONE_NODE = 0x55667788
@@ -429,6 +430,12 @@ async def test_the_types_of_today_are_unchanged(show, portnum, content, payload)
     assert (answer["details"], answer["payload"]) == (None, payload)
     size = len(content) if isinstance(content, bytes) else content.ByteSize()
     assert answer["payload_size"] == size
+
+
+def test_every_decoder_has_a_decision_about_direct_messages():
+    """A new decoder must not show direct messages by accident."""
+    assert DECODE_MAP.keys() - DETAILS.keys() == {1, 3, 4, 5, 67, 70, 71, 73}
+    assert DETAILS.keys() - set(DIRECT_IS_PRIVATE) == {34, 65}
 
 
 @pytest.mark.asyncio

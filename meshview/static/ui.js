@@ -633,12 +633,17 @@
         text.replace(/\{(\w+)\}/g, (placeholder, name) => values[name] ?? placeholder);
 
     // Text from the sender. It stays in one pair of quotation marks, so that it cannot pass for ours:
-    // no line breaks, and no characters that change the direction of writing.
-    const quote = text =>
-        `"${String(text)
+    // one space for any white space, as many spaces would push its words to a line of their own, and
+    // no characters that change the direction of writing. Right-to-left letters are isolated, or
+    // they would swap the numbers after them.
+    const quote = text => {
+        const words = String(text)
             .replace(/[\u202a-\u202e\u2066-\u2069\u200e\u200f\u061c]/g, "")
-            .replace(/\r\n|[\n\r\v\f\x85\u2028\u2029]/g, " ")
-            .replace(/"/g, "'")}"`;
+            .replace(/[\s\x85]+/g, " ")
+            .replace(/"/g, "'");
+        const rightToLeft = /[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc]/.test(words);
+        return rightToLeft ? `"\u2068${words}\u2069"` : `"${words}"`;
+    };
 
     // Puts the size in the text, or leaves its bracket out if the size is not known.
     const withSize = (text, size) =>
