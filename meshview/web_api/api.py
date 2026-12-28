@@ -334,6 +334,8 @@ async def api_packets(request):
                 "to_node_id": p.to_node_id,
                 "portnum": int(p.portnum) if p.portnum is not None else None,
                 "payload": (p.payload or "").strip(),
+                "payload_size": p.payload_size,
+                "details": p.details,
                 "import_time_us": p.import_time_us,
                 "channel": p.channel,
                 "preset": p.preset,
@@ -413,6 +415,8 @@ async def api_packets(request):
                 "portnum": int(p.portnum),
                 "long_name": getattr(p.from_node, "long_name", ""),
                 "payload": (p.payload or "").strip(),
+                "payload_size": p.payload_size,
+                "details": p.details,
                 "to_long_name": getattr(p.to_node, "long_name", ""),
             }
 

@@ -26,8 +26,8 @@ BROADCAST_NODE_ID = 0xFFFFFFFF
 CONTAINS_WINDOW = timedelta(hours=24)
 
 # The search reads the stored bytes, so it must only look at packets that the API shows in full.
-# Otherwise a match would reveal the rest one piece at a time: the channel key in a mesh beacon, or
-# a direct message inside a Store & Forward packet. Add a port only if nothing in it is hidden.
+# Otherwise a match would reveal the rest one piece at a time, such as a direct message inside a
+# Store & Forward packet. Add a port only if nothing in it is ever hidden.
 SEARCHABLE_PORTS = (
     PortNum.POSITION_APP,
     PortNum.NODEINFO_APP,

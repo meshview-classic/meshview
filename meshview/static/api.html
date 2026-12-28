@@ -112,6 +112,29 @@
         <tr><td>contains</td><td>Substring filter for payload. Without portnum=1, searches only the last 24 hours, and only public text messages and ports 3, 4, 5, 67, 70, 71 and 73.</td></tr>
     </table>
 
+    <h3>Content</h3>
+    <p><code>payload</code> is text. It is <code>Did not decode</code> when the content is hidden,
+    encrypted, not decoded or damaged, and <code>&lt;redacted&gt;</code> for a direct message.
+    <code>payload_size</code> is the size of the content in bytes, also when it is not shown (null if
+    the stored packet cannot be read). <code>details</code> is null for ports 1, 3, 4, 5, 67, 70, 71
+    and 73, unless their content is damaged. For all other packets it is an object with
+    <code>kind</code> and these fields. Fields that a packet does not have are left out. Texts come
+    from the sender, so escape them.</p>
+    <table>
+        <tr><th>kind</th><th>Other fields</th></tr>
+        <tr><td>status</td><td>text</td></tr>
+        <tr><td>beacon</td><td>message, channel, key (base64, empty if the offered channel has none), region, preset, slot</td></tr>
+        <tr><td>store_forward</td><td>message (such as ROUTER_HEARTBEAT), period in seconds, saved and max messages, uptime in seconds, count of history messages. The text of a replayed message never shows.</td></tr>
+        <tr><td>waypoint</td><td>name, description, latitude, longitude, expires (seconds since 1970)</td></tr>
+        <tr><td>paxcounter</td><td>wifi, ble, uptime in seconds</td></tr>
+        <tr><td>text</td><td>text (ports 10, 11 and 66)</td></tr>
+        <tr><td>redacted</td><td>None. Port 8, 10, 11, 36, 37 or 66, sent to one node instead of everyone.</td></tr>
+        <tr><td>hidden</td><td>None. Ports 6, 12 and 13 are never decoded.</td></tr>
+        <tr><td>encrypted</td><td>None. Meshview has no key for it.</td></tr>
+        <tr><td>undecoded</td><td>None. Meshview has no decoder for it.</td></tr>
+        <tr><td>damaged</td><td>None. The content or the whole packet cannot be read.</td></tr>
+    </table>
+
     <div class="example">
         <b>Example:</b><br>
         <code>/api/packets?from_node_id=123&limit=100</code>

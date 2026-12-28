@@ -2,16 +2,21 @@ import logging
 
 from google.protobuf.message import DecodeError
 
+from meshtastic.protobuf.mesh_beacon_pb2 import MeshBeacon
 from meshtastic.protobuf.mesh_pb2 import (
     MeshPacket,
     NeighborInfo,
     Position,
     RouteDiscovery,
     Routing,
+    StatusMessage,
     User,
+    Waypoint,
 )
 from meshtastic.protobuf.mqtt_pb2 import MapReport
+from meshtastic.protobuf.paxcount_pb2 import Paxcount
 from meshtastic.protobuf.portnums_pb2 import PortNum
+from meshtastic.protobuf.storeforward_pb2 import StoreAndForward
 from meshtastic.protobuf.telemetry_pb2 import Telemetry
 
 logger = logging.getLogger(__name__)
@@ -43,6 +48,14 @@ DECODE_MAP = {
     PortNum.ROUTING_APP: Routing.FromString,
     PortNum.TEXT_MESSAGE_APP: text_message,
     PortNum.MAP_REPORT_APP: MapReport.FromString,
+    PortNum.WAYPOINT_APP: Waypoint.FromString,
+    PortNum.DETECTION_SENSOR_APP: text_message,
+    PortNum.ALERT_APP: text_message,
+    PortNum.PAXCOUNTER_APP: Paxcount.FromString,
+    PortNum.NODE_STATUS_APP: StatusMessage.FromString,
+    PortNum.MESH_BEACON_APP: MeshBeacon.FromString,
+    PortNum.STORE_FORWARD_APP: StoreAndForward.FromString,
+    PortNum.RANGE_TEST_APP: text_message,
 }
 
 
@@ -71,6 +84,8 @@ def decode_payload(portnum, payload):
 
 
 def decode(packet):
+    if packet.payload is None:
+        return None, None
     try:
         mesh_packet = MeshPacket.FromString(packet.payload)
     except DecodeError:

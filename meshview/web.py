@@ -19,7 +19,16 @@ from markupsafe import Markup
 
 from meshtastic.protobuf.mesh_pb2 import Routing
 from meshtastic.protobuf.portnums_pb2 import PortNum
-from meshview import config, database, decode_payload, migrations, models, store, traceroute
+from meshview import (
+    config,
+    database,
+    decode_payload,
+    migrations,
+    models,
+    packet_details,
+    store,
+    traceroute,
+)
 from meshview.deps import check_optional_deps
 from meshview.web_api import api
 
@@ -71,6 +80,8 @@ class Packet:
     raw_mesh_packet: object
     raw_payload: object
     payload: str
+    payload_size: int | None
+    details: dict | None
     pretty_payload: Markup
     import_time_us: int
 
@@ -78,15 +89,23 @@ class Packet:
     def from_model(cls, packet):
         """Convert a Packet ORM model into a presentation-friendly Packet."""
         mesh_packet, payload = decode_payload.decode(packet)
+        details, described_payload = packet_details.describe(
+            mesh_packet, payload, packet.to_node_id == store.BROADCAST_NODE_ID
+        )
+        payload_size = None
         pretty_payload = None
 
         if mesh_packet:
+            # Only one of the two is set. Clearing the payload also removes the encrypted content.
+            payload_size = len(mesh_packet.encrypted or mesh_packet.decoded.payload)
             mesh_packet.decoded.payload = b""
             text_mesh_packet = text_format.MessageToString(mesh_packet)
         else:
             text_mesh_packet = "Did node decode"
 
-        if payload is None:
+        if described_payload is not None:
+            text_payload = described_payload
+        elif payload is None:
             text_payload = "Did not decode"
         elif (
             packet.portnum == PortNum.ROUTING_APP
@@ -134,6 +153,8 @@ class Packet:
             portnum=packet.portnum,
             data=text_mesh_packet,
             payload=text_payload,  # now always a string
+            payload_size=payload_size,
+            details=details,
             pretty_payload=pretty_payload,
             import_time_us=packet.import_time_us,  # <-- include microseconds
             raw_mesh_packet=mesh_packet,

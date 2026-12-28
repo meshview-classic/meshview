@@ -86,6 +86,8 @@ Response Example
       "portnum": 1,
       "long_name": "Alice",
       "payload": "Hello, Bob!",
+      "payload_size": 11,
+      "details": null,
       "to_long_name": "Bob",
       "reply_id": 122
     }
@@ -96,6 +98,32 @@ Response Example
 
 Notes
 - `preset` is the radio preset that the packet was heard on, such as `LongFast`, or `null` when it is unknown.
+- `payload` is text. It is `Did not decode` when the content is hidden, encrypted, not decoded or
+  damaged, and `<redacted>` for a direct message.
+- `payload_size` is the size of the content in bytes as it was sent, or of the encrypted content. It
+  is also given when the content is not shown, and `null` when the stored packet cannot be read.
+- `details` is `null` for ports 1, 3, 4, 5, 67, 70, 71 and 73, unless their content is damaged. For
+  all other packets it is an object with `kind`, and the fields below. Texts come from the sender,
+  so escape them.
+
+| `kind` | Port | Other fields |
+|---|---|---|
+| `status` | 36 | `text` |
+| `beacon` | 37 | `message`, `channel`, `key` (base64, empty if the offered channel has none), `region`, `preset`, `slot` |
+| `store_forward` | 65 | `message` (such as `ROUTER_HEARTBEAT`), `period` in seconds, `saved` and `max` messages, `uptime` in seconds, `count` of history messages |
+| `waypoint` | 8 | `name`, `description`, `latitude` and `longitude` in degrees, `expires` (seconds since 1970) |
+| `paxcounter` | 34 | `wifi`, `ble`, `uptime` in seconds |
+| `text` | 10, 11, 66 | `text` |
+| `redacted` | 8, 10, 11, 36, 37, 66 | None. It was sent to one node instead of everyone. |
+| `hidden` | 6, 12, 13 | None. Meshview never decodes these. |
+| `encrypted` | 0 | None. Meshview has no key for it. |
+| `undecoded` | All others | None. Meshview has no decoder for it. |
+| `damaged` | Any | None. The content or the whole packet cannot be read. |
+
+- Fields that a packet does not have are left out, also an unset region and a place that is not on
+  Earth. A region, preset or message that Meshview does not know shows as `unknown(99)`, with its
+  number.
+- The text of a replayed Store & Forward message never shows: `payload` has `<hidden>` instead.
 - For `portnum=1` (text messages), packets are filtered to remove sequence-only payloads.
 - `latest_import_time` is returned when available for incremental polling (microseconds).
 
