@@ -6,23 +6,31 @@ from typing import ClassVar as _ClassVar, Optional as _Optional, Union as _Union
 DESCRIPTOR: _descriptor.FileDescriptor
 
 class XModem(_message.Message):
-    __slots__ = ["buffer", "control", "crc16", "seq"]
+    __slots__ = ("control", "seq", "crc16", "buffer")
     class Control(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
-        __slots__ = []
-    ACK: XModem.Control
-    BUFFER_FIELD_NUMBER: _ClassVar[int]
-    CAN: XModem.Control
-    CONTROL_FIELD_NUMBER: _ClassVar[int]
-    CRC16_FIELD_NUMBER: _ClassVar[int]
-    CTRLZ: XModem.Control
-    EOT: XModem.Control
-    NAK: XModem.Control
+        __slots__ = ()
+        NUL: _ClassVar[XModem.Control]
+        SOH: _ClassVar[XModem.Control]
+        STX: _ClassVar[XModem.Control]
+        EOT: _ClassVar[XModem.Control]
+        ACK: _ClassVar[XModem.Control]
+        NAK: _ClassVar[XModem.Control]
+        CAN: _ClassVar[XModem.Control]
+        CTRLZ: _ClassVar[XModem.Control]
     NUL: XModem.Control
-    SEQ_FIELD_NUMBER: _ClassVar[int]
     SOH: XModem.Control
     STX: XModem.Control
-    buffer: bytes
+    EOT: XModem.Control
+    ACK: XModem.Control
+    NAK: XModem.Control
+    CAN: XModem.Control
+    CTRLZ: XModem.Control
+    CONTROL_FIELD_NUMBER: _ClassVar[int]
+    SEQ_FIELD_NUMBER: _ClassVar[int]
+    CRC16_FIELD_NUMBER: _ClassVar[int]
+    BUFFER_FIELD_NUMBER: _ClassVar[int]
     control: XModem.Control
-    crc16: int
     seq: int
+    crc16: int
+    buffer: bytes
     def __init__(self, control: _Optional[_Union[XModem.Control, str]] = ..., seq: _Optional[int] = ..., crc16: _Optional[int] = ..., buffer: _Optional[bytes] = ...) -> None: ...

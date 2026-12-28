@@ -29,6 +29,7 @@ Existing links and bookmarks keep working.
 - Security: searching packets by their content through the API (`contains`) could reveal content that Meshview does not show, piece by piece: the channel key in a mesh beacon, and direct messages sent as another type than text, such as Store & Forward. It now finds only public text messages and types whose content is always shown.
 - Security: a payload that cannot be decoded is no longer written to the log, because it can hold a direct message or a key. The log names only its port and size.
 - After an update, browsers load the new scripts and styles at once. Before, a returning visitor could get a new page with old scripts.
+- The Meshtastic protocol definitions are updated to 2.8.4, so new hardware models show their name.
 
 ## Meshview Classic 1.1.0 — December 26, 2026
 
