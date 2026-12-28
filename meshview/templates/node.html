@@ -842,7 +842,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     function packetRows(packet) {
         const from = packet.long_name || names[packet.from_node_id];
         const to = packet.to_long_name || names[packet.to_node_id];
-        const size = new TextEncoder().encode(packet.payload).length;
+        // An older server sends no size, and null means that it could not read the packet.
+        const size = packet.payload_size === undefined
+            ? new TextEncoder().encode(packet.payload).length
+            : packet.payload_size;
         return `
             <tr>
                 <td>${mv.timeHtml(packet.import_time_us)}</td>
@@ -852,10 +855,10 @@ document.addEventListener("DOMContentLoaded", async () => {
                 <td>${escapeHtml(mv.orMissing(packet.channel))}</td>
                 <td>${escapeHtml(mv.orMissing(packet.preset))}</td>
                 <td>${mv.portHtml(packet)}</td>
-                <td>${size.toLocaleString()} B</td>
+                <td>${size === null ? escapeHtml(mv.orMissing(size)) : `${size.toLocaleString()} B`}</td>
             </tr>
             <tr class="payload-row">
-                <td colspan="8" class="payload-cell">${escapeHtml(packet.payload)}</td>
+                <td colspan="8" class="payload-cell">${escapeHtml(mv.payloadText(packet))}</td>
             </tr>`;
     }
 

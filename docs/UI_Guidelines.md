@@ -141,6 +141,9 @@ Live Map also saves its filters in the browser:
   the page does not.
 - Packets in a table: `mv.packetIdHtml(packet)`, `mv.portHtml(packet)` and `mv.nodeLinkHtml(id, name)`.
   The comment above them shows the rows, including the one with the payload. Load `portmaps.js`.
+- What a packet says: `mv.payloadText(packet)`, as plain text with a line break between lines. Never
+  show `packet.payload` in its place, except as "Raw Payload" and in a CSV file. It puts the sender's
+  text in quotation marks, so that it cannot pass for ours. Escape it like any text from the mesh.
 - Messages: a `mv-messages` list, with `mv.messageRow(packet, icon)` and `mv.addMessage(list, row)`. Its
   columns are time, channel, preset, sender and message. After `mv.ready`, `mv.messagesHead(list)` adds
   their headings in a row before the list, which shows only on a desktop and while there are messages.

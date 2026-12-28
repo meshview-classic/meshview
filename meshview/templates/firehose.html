@@ -77,7 +77,7 @@ document.addEventListener("DOMContentLoaded", async () => {
                 <td>${mv.portHtml(packet)}</td>
             </tr>
             <tr class="payload-row">
-                <td colspan="7" class="payload-cell">${escapeHtml(packet.payload)}</td>
+                <td colspan="7" class="payload-cell">${escapeHtml(mv.payloadText(packet))}</td>
             </tr>`;
         return [...body.rows];
     }

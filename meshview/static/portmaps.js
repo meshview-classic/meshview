@@ -1,7 +1,7 @@
 // Shared port label/color definitions for UI pages.
 // Port numbers defined in: https://github.com/meshtastic/protobufs/blob/master/meshtastic/portnums.proto
 window.PORT_LABEL_MAP = {
-    0: "Unknown",
+    0: "Encrypted",
     1: "Text",
     2: "Remote Hardware",
     3: "Position",
@@ -14,11 +14,14 @@ window.PORT_LABEL_MAP = {
     10: "Detection Sensor",
     11: "Alert",
     12: "Key Verification",
+    13: "Remote Shell",
     32: "Reply",
     33: "IP Tunnel",
     34: "Paxcounter",
     35: "Store Forward++",
     36: "Node Status",
+    37: "Mesh Beacon",
+    38: "Paging",
     64: "Serial",
     65: "Store & Forward",
     66: "Range Test",
@@ -30,14 +33,18 @@ window.PORT_LABEL_MAP = {
     72: "ATAK",
     73: "Map Report",
     74: "Power Stress",
+    75: "LoRaWAN Bridge",
     76: "Reticulum Tunnel",
     77: "Cayenne",
+    78: "ATAK V2",
+    79: "LoRa OTA",
+    112: "GroupAlarm",
     256: "Private App",
     257: "ATAK Forwarder",
 };
 
 window.PORT_COLOR_MAP = {
-    0: "#6c757d",   // gray - Unknown
+    0: "#6c757d",   // gray - Encrypted
     1: "#1f77b4",   // blue - Text
     2: "#795548",   // brown - Remote Hardware
     3: "#2ca02c",   // green - Position
@@ -50,11 +57,14 @@ window.PORT_COLOR_MAP = {
     10: "#ff9800",  // amber - Detection Sensor
     11: "#f44336",  // bright red - Alert
     12: "#9c27b0",  // purple - Key Verification
+    13: "#5d4037",  // dark brown - Remote Shell
     32: "#00bcd4",  // cyan - Reply
     33: "#607d8b",  // blue-gray - IP Tunnel
     34: "#8d6e63",  // brown-gray - Paxcounter
     35: "#8bc34a",  // light green - Store Forward++
     36: "#4caf50",  // green - Node Status
+    37: "#d81b60",  // raspberry - Mesh Beacon
+    38: "#c0ca33",  // dark lime - Paging
     64: "#9e9e9e",  // gray - Serial
     65: "#6610f2",  // indigo - Store & Forward
     66: "#cddc39",  // lime - Range Test
@@ -66,8 +76,12 @@ window.PORT_COLOR_MAP = {
     72: "#2196f3",  // blue - ATAK
     73: "#9999ff",  // light purple - Map Report
     74: "#ff5722",  // deep orange - Power Stress
+    75: "#00897b",  // dark teal - LoRaWAN Bridge
     76: "#009688",  // teal - Reticulum Tunnel
     77: "#4db6ac",  // teal accent - Cayenne
+    78: "#1565c0",  // dark blue - ATAK V2
+    79: "#8e24aa",  // purple - LoRa OTA
+    112: "#e65100", // burnt orange - GroupAlarm
     256: "#757575", // dark gray - Private App
     257: "#1976d2", // blue - ATAK Forwarder
 };

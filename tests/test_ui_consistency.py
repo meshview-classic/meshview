@@ -8,6 +8,7 @@ import re
 import pytest
 from aiohttp.test_utils import TestClient, TestServer
 
+from meshtastic.protobuf.portnums_pb2 import PortNum
 from meshview import web
 
 PACKAGE = pathlib.Path(__file__).parent.parent / "meshview"
@@ -137,6 +138,18 @@ def test_base_texts_exist(lang):
     keys |= {"footer", "channel", "all_channels"}
     missing = sorted(key for key in keys if not LANGUAGES[lang]["base"].get(key))
     assert missing == []
+
+
+def test_every_port_has_a_name_and_a_color():
+    source = (PACKAGE / "static" / "portmaps.js").read_text(encoding="utf-8")
+    names, colors = (
+        dict(re.findall(r"""^ +(\d+): "([^"]+)",""", part, re.MULTILINE))
+        for part in source.split("window.PORT_COLOR_MAP = ")
+    )
+    ports = {str(number) for name, number in PortNum.items() if name != "MAX"}
+    assert ports - names.keys() == set()
+    assert names.keys() == colors.keys()
+    assert len({colors[port] for port in ("36", "37", "65", "66")}) == 4
 
 
 def base_name(key):

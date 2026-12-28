@@ -151,7 +151,9 @@
     /* ---------- The packet ---------- */
 
     const parsed = {};
-    for (const line of (p.payload || "").split("\n")) {
+    // Only a position and a map report: in other types, a stranger's text could look like a location.
+    const lines = [3, 73].includes(p.portnum) ? (p.payload || "").split("\n") : [];
+    for (const line of lines) {
         const [key, value] = line.split(":").map(x => x.trim());
         if (key && value !== undefined) parsed[key] = value;
     }
@@ -168,6 +170,10 @@
         .map(([label, value]) => `${label}: ${value}`)
         .join("\n");
 
+    const pre = text => `<pre>${escapeHtml(text)}</pre>`;
+    // Without details, the payload is all there is, also when it says that it is hidden.
+    const showRaw = !p.details || !["Did not decode", "<redacted>"].includes(p.payload);
+
     const field = (label, value) => `<dt>${label}:</dt><dd>${value}</dd>`;
     const card = byId("packet-card");
     card.innerHTML = `
@@ -181,8 +187,9 @@
             ${field(mv.t("channel", "Channel"), escapeHtml(mv.orMissing(p.channel)))}
             ${field(mv.t("preset", "Preset"), escapeHtml(mv.orMissing(p.preset)))}
             ${field(mv.t("port", "Port"), mv.portHtml(p))}
-            ${field(mv.t("raw_payload", "Raw Payload"), `<pre>${escapeHtml(mv.orMissing(p.payload))}</pre>`)}
-            ${telemetry ? field(mv.t("decoded_telemetry", "Decoded Telemetry"), `<pre>${escapeHtml(telemetry)}</pre>`) : ""}
+            ${p.details ? field(mv.t("content", "Content"), pre(mv.orMissing(mv.payloadText(p)))) : ""}
+            ${showRaw ? field(mv.t("raw_payload", "Raw Payload"), pre(mv.orMissing(p.payload))) : ""}
+            ${telemetry ? field(mv.t("decoded_telemetry", "Decoded Telemetry"), pre(telemetry)) : ""}
             ${lat && lon ? field(mv.t("location", "Location"), `${lat.toFixed(6)}, ${lon.toFixed(6)}`) : ""}
         </dl>`;
     status.hidden = true;

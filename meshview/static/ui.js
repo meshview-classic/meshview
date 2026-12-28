@@ -598,7 +598,7 @@
     /* ---------- Packets in a .mv-table, as on See Everything ----------
        A packet's row is followed by a row with its payload:
          <tr>...<td>${mv.packetIdHtml(packet)}</td>...<td>${mv.portHtml(packet)}</td></tr>
-         <tr class="payload-row"><td class="payload-cell" colspan="7">escaped payload</td></tr>
+         <tr class="payload-row"><td class="payload-cell" colspan="7">${escapeHtml(mv.payloadText(packet))}</td></tr>
        The page loads portmaps.js for the port names. */
 
     const notANode = text => `<span class="fst-italic text-body-secondary">${escapeHtml(text)}</span>`;
@@ -628,13 +628,139 @@
         return `<span class="toggle-btn">▶</span>${id}`;
     };
 
+    // Replaces every {name} in one go, so that a value containing "{key}" or "$&" stays as it is.
+    const fill = (text, values) =>
+        text.replace(/\{(\w+)\}/g, (placeholder, name) => values[name] ?? placeholder);
+
+    // Text from the sender. It stays in one pair of quotation marks, so that it cannot pass for ours:
+    // no line breaks, and no characters that change the direction of writing.
+    const quote = text =>
+        `"${String(text)
+            .replace(/[\u202a-\u202e\u2066-\u2069\u200e\u200f\u061c]/g, "")
+            .replace(/\r\n|[\n\r\v\f\x85\u2028\u2029]/g, " ")
+            .replace(/"/g, "'")}"`;
+
+    // Puts the size in the text, or leaves its bracket out if the size is not known.
+    const withSize = (text, size) =>
+        Number.isInteger(size) ? fill(text, { n: size }) : text.replace(/ \([^)]*\{n\}[^)]*\)/, "");
+
+    function beaconText({ message, channel, key, region, preset, slot }) {
+        const offer = [];
+        if (channel !== undefined) {
+            const text = key
+                ? mv.t("payload_beacon_channel", "Channel {name}, key {key}")
+                : mv.t("payload_beacon_no_key", "Channel {name}, no key");
+            offer.push(fill(text, { name: quote(channel), key }));
+        }
+        if (region !== undefined) offer.push(region);
+        if (preset !== undefined) offer.push(preset);
+        if (slot !== undefined) {
+            offer.push(fill(mv.t("payload_beacon_slot", "slot {n}"), { n: slot }));
+        }
+        const lines = [offer.join(", ")];
+        if (message !== undefined) lines.unshift(quote(message));
+        return lines.filter(Boolean).join("\n");
+    }
+
+    function storeForwardText({ message, period, saved, max, count }) {
+        switch (message) {
+            case "ROUTER_HEARTBEAT": {
+                const minutes = Math.round((period || 0) / 60);
+                if (minutes < 1) return mv.t("payload_heartbeat", "Heartbeat");
+                return mv.plural("payload_heartbeat_every", minutes, {
+                    one: "Heartbeat, every {n} minute",
+                    other: "Heartbeat, every {n} minutes",
+                });
+            }
+            case "ROUTER_STATS":
+                if (saved === undefined) break;
+                return fill(mv.t("payload_stats", "Statistics: {saved} of {max} messages saved"), {
+                    saved,
+                    max,
+                });
+            case "ROUTER_HISTORY":
+                if (count === undefined) break;
+                return mv.plural("payload_history", count, {
+                    one: "History: {n} message follows",
+                    other: "History: {n} messages follow",
+                });
+            case "ROUTER_TEXT_DIRECT":
+            case "ROUTER_TEXT_BROADCAST":
+                return mv.t("payload_replayed", "Replayed message (hidden)");
+            case "ROUTER_PING":
+            case "CLIENT_PING":
+                return mv.t("payload_sf_ping", "Ping");
+            case "ROUTER_PONG":
+            case "CLIENT_PONG":
+                return mv.t("payload_sf_pong", "Pong");
+            case "ROUTER_BUSY":
+                return mv.t("payload_sf_busy", "Busy");
+            case "ROUTER_ERROR":
+            case "CLIENT_ERROR":
+                return mv.t("payload_sf_error", "Error");
+            case "CLIENT_ABORT":
+                return mv.t("payload_sf_abort", "Request to stop");
+            case "CLIENT_HISTORY":
+                return mv.t("payload_sf_ask_history", "Request for history");
+            case "CLIENT_STATS":
+                return mv.t("payload_sf_ask_stats", "Request for statistics");
+        }
+        return fill(mv.t("payload_sf_other", "Message {name}"), { name: message });
+    }
+
+    function waypointText({ name, description, latitude, longitude }) {
+        const words = [name, description].filter(text => text !== undefined).map(quote);
+        const parts = words.length ? [words.join(": ")] : [];
+        if (latitude !== undefined) parts.push(latitude.toFixed(5), longitude.toFixed(5));
+        return parts.join(", ");
+    }
+
+    function detailsText(details, size) {
+        switch (details?.kind) {
+            case "status":
+            case "text":
+                return quote(details.text);
+            case "beacon":
+                return beaconText(details);
+            case "store_forward":
+                return storeForwardText(details);
+            case "waypoint":
+                return waypointText(details);
+            case "paxcounter":
+                return fill(
+                    mv.t("payload_pax", "{wifi} Wi-Fi and {ble} Bluetooth devices"),
+                    details
+                );
+            case "redacted":
+                return mv.t("payload_redacted", "Direct message (hidden)");
+            case "hidden":
+                return mv.t("payload_hidden", "Hidden");
+            case "encrypted":
+                return withSize(
+                    mv.t("payload_encrypted", "Encrypted, no key for it ({n} bytes)"),
+                    size
+                );
+            case "undecoded":
+                return withSize(mv.t("payload_undecoded", "Not decoded ({n} bytes)"), size);
+            case "damaged":
+                return withSize(mv.t("payload_damaged", "Damaged content ({n} bytes)"), size);
+        }
+        return "";
+    }
+
+    // What a packet from /api/packets says, as plain text with "\n" between lines. Escape it as usual.
+    // It is the payload for types without `details`, for kinds that this page does not know, and for a
+    // beacon or waypoint with nothing to show.
+    mv.payloadText = packet =>
+        detailsText(packet.details, packet.payload_size) || (packet.payload ?? "");
+
     // The port label, with a map pin for a position and a link for a traceroute.
     mv.portHtml = function (packet) {
         const { portnum } = packet;
         const payload = packet.payload || "";
         let html = `<span class="port-tag"
             style="background-color:${window.PORT_COLOR_MAP[portnum] || "#6c757d"}"
-            title="${escapeHtml(payload)}">${window.PORT_LABEL_MAP[portnum] || "Unknown"}</span>
+            title="${escapeHtml(mv.payloadText(packet))}">${window.PORT_LABEL_MAP[portnum] || "Unknown"}</span>
             <span class="text-secondary">(${portnum})</span>`;
         if (portnum === 3) {
             const latitude = payload.match(/latitude_i:\s*(-?\d+)/);
