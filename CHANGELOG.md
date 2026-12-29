@@ -6,9 +6,25 @@
 folder.** From another folder it fails. The Meshtastic protobufs, which Meshview decodes packets with, are no longer
 part of the repository, so `git pull` alone removes them. Without this command, Meshview stops at the start and names it.
 
+**Docker users with daily backups must copy them out before they update.** The default `backup_dir` was `./backups`,
+a folder inside the container, and updating removes the container with all backups in it. If your `config.ini` has
+this value, run this first, with your container name:
+
+```bash
+docker cp meshview:/app/backups .
+```
+
+Then set `backup_dir = /var/lib/meshview/backups` in your `config.ini`, so that new backups are kept. Look at `backup` in
+`/health` too. If its status is `error`, the last backup failed. With the old folder, all of them can have failed, with
+"Permission denied" in the log. If Docker does not find the folder, there are no backups in it.
+
 ### What you will notice
 - Direct text messages show as "Direct message (hidden)", in the site's language, on all pages, like the other types of direct messages. Before, they showed as `<redacted>`. The CSV file of a node's packets keeps `<redacted>`.
 - A public text that cannot be read shows as "Damaged content" on Chat and the Live Map too. The Live Map shows compressed texts as "Not decoded", with their size, like the other pages.
+- The daily backup now contains the newest data. Before, it copied only `packets.db` and missed what SQLite still had in `packets.db-wal`, so **backups made by earlier versions can be incomplete**.
+- Meshview receives packets during the backup, and a failed backup leaves no half file. A backup needs free space for one uncompressed copy of the database while it runs. If there is too little, it does not start, and the log says so.
+- The Docker guide explains how to [make a backup by hand](README-Docker.md#making-a-backup-by-hand) and how to [restore one](README-Docker.md#restoring-a-backup), also for manual installations.
+- New Docker configurations keep the backups in `/var/lib/meshview/backups`, next to the database.
 - A PostgreSQL password with an encoded character works, such as `%40` for `@`. Before, Meshview did not start with it. `%%40` means the same.
 
 ### API
@@ -50,6 +66,10 @@ the changes first. This is the recommended way: it keeps all packets and removes
   ```bash
   git checkout v1.1.0
   ```
+
+If that does not work, [restore a backup](README-Docker.md#restoring-a-backup) from before the update to 1.2.0. Do not start the
+new version afterwards, or it changes the database again: see "Going back to an older version" there. You lose the packets that
+came after the backup, and it can be incomplete.
 
 ## Meshview Classic 1.2.0 (December 28, 2026)
 

@@ -130,6 +130,116 @@ The backups are stored next to the database, in the same volume. To copy them ou
 docker cp meshview:/var/lib/meshview/backups .
 ```
 
+A backup needs free space for one uncompressed copy of the database while it runs. `backup` in `/health` shows
+whether the last one worked.
+
+Check `backup_dir` if your `config.ini` is from Meshview Classic 1.2.0 or older: it was `./backups`, a folder inside
+the container. Backups there are lost when the container is recreated, or cannot be written at all.
+[Copy them out](#updating) before you update.
+
+This backup, and the next two sections, are for SQLite. For PostgreSQL, use its own tools, such as `pg_dump`.
+
+### Making a backup by hand
+
+This stops Meshview, writes a backup next to the daily ones, and starts Meshview again:
+
+```bash
+docker stop meshview
+docker run --rm --volumes-from meshview --entrypoint bash ghcr.io/meshview-classic/meshview:latest -c '
+  set -e
+  cd /var/lib/meshview
+  test -f packets.db || { echo "There is no packets.db here. No backup was made."; exit 1; }
+  mkdir -p backups
+  /opt/venv/bin/python -m sqlite3 packets.db "PRAGMA wal_checkpoint(TRUNCATE)"
+  gzip -c packets.db > unfinished.gz || { rm unfinished.gz; exit 1; }
+  mv unfinished.gz backups/packets_backup_$(date +%Y%m%d_%H%M%S).db.gz
+  ls -lh backups'
+docker start meshview
+```
+
+The newest data can be in a second file, `packets.db-wal`. The line with `wal_checkpoint` moves it into `packets.db`. If you
+copy the files yourself instead, stop Meshview first, and always keep `packets.db` and `packets.db-wal` together.
+
+### Restoring a backup
+
+This restores the newest backup in `/var/lib/meshview/backups`. Your current database is not deleted: it is moved to a
+folder `old-...` next to it.
+
+```bash
+docker stop meshview
+docker run --rm --volumes-from meshview --entrypoint bash ghcr.io/meshview-classic/meshview:latest -c '
+  set -e
+  cd /var/lib/meshview
+  backup=$(ls -t backups/packets_backup_*.db.gz | head -n 1)
+  old=old-$(date +%Y%m%d-%H%M%S)
+  gunzip -c "$backup" > restored.db || { rm restored.db; exit 1; }
+  mkdir "$old"
+  for file in packets.db packets.db-wal packets.db-shm; do
+    if [ -e "$file" ]; then mv "$file" "$old"; fi
+  done
+  mv restored.db packets.db
+  echo "Restored $backup. The old database is in $old."'
+docker start meshview
+```
+
+- **If it does not say "Restored",** nothing was changed, and Meshview starts with the database it had.
+- **Another backup:** write its name in the block above, such as
+  `backup=backups/packets_backup_20261229_020000.db.gz` instead of `backup=$(...)`. This lists them all:
+
+  ```bash
+  docker run --rm --volumes-from meshview --entrypoint ls ghcr.io/meshview-classic/meshview:latest -l /var/lib/meshview/backups
+  ```
+
+- **A backup outside the container:** copy it in first, and write
+  `backup=packets_backup_20261229_020000.db.gz` in the block above.
+
+  ```bash
+  docker cp packets_backup_20261229_020000.db.gz meshview:/var/lib/meshview/
+  ```
+
+- **Going back to an older version:** write the name of a backup from before the update in the block, and leave out its last line,
+  `docker start meshview`. The new version would upgrade the restored database again. Start a container with the older image
+  and the same volumes instead. In a manual installation, check out the older version before you start Meshview.
+
+- **Do not put `packets.db` itself back with `docker cp`.** It would belong to root, and Meshview could not write to it.
+- **Never leave the old `packets.db-wal` and `packets.db-shm` beside a restored database.** They could be applied to it and
+  damage it.
+- Meshview upgrades a backup of an older version when it starts. Backups made by 1.2.0 or older can lack the newest data.
+
+### Manual installations
+
+The same works without Docker, if `packets.db` and `backups` are in your Meshview folder. Otherwise, change the paths. Stop
+Meshview first, run the commands in that folder as the user Meshview runs as, and start it again afterwards.
+
+Make a backup:
+
+```bash
+bash -c '
+  set -e
+  test -f packets.db || { echo "There is no packets.db here. No backup was made."; exit 1; }
+  mkdir -p backups
+  ./env/bin/python -m sqlite3 packets.db "PRAGMA wal_checkpoint(TRUNCATE)"
+  gzip -c packets.db > unfinished.gz || { rm unfinished.gz; exit 1; }
+  mv unfinished.gz backups/packets_backup_$(date +%Y%m%d_%H%M%S).db.gz
+  ls -lh backups'
+```
+
+Restore the newest backup:
+
+```bash
+bash -c '
+  set -e
+  backup=$(ls -t backups/packets_backup_*.db.gz | head -n 1)
+  old=old-$(date +%Y%m%d-%H%M%S)
+  gunzip -c "$backup" > restored.db || { rm restored.db; exit 1; }
+  mkdir "$old"
+  for file in packets.db packets.db-wal packets.db-shm; do
+    if [ -e "$file" ]; then mv "$file" "$old"; fi
+  done
+  mv restored.db packets.db
+  echo "Restored $backup. The old database is in $old."'
+```
+
 ## Available Tags
 
 | Tag | Description |
@@ -141,8 +251,16 @@ docker cp meshview:/var/lib/meshview/backups .
 
 ## Updating
 
-Back up your database first. Then pull the latest image and recreate the container.
-`docker restart` alone keeps running the old image.
+[Back up your database](#making-a-backup-by-hand) first. If the update goes wrong, you can [restore it](#restoring-a-backup).
+
+If `backup_dir` in your `config.ini` is `./backups`, your daily backups are inside the container, and the next step
+deletes them. Copy them out, then change the setting to `/var/lib/meshview/backups`:
+
+```bash
+docker cp meshview:/app/backups .
+```
+
+Then pull the latest image and recreate the container. `docker restart` alone keeps running the old image.
 
 ```bash
 docker pull ghcr.io/meshview-classic/meshview:latest

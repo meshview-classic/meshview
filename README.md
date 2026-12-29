@@ -179,7 +179,10 @@ If you already have separate `meshview-db` and `meshview-web` services, they kee
 
 ## Updating
 
-Back up your database first, and read [what changed](CHANGELOG.md).
+Back up your database first, and read [what changed](CHANGELOG.md). The Docker guide shows how to
+[make a backup by hand](README-Docker.md#making-a-backup-by-hand) and how to
+[restore one](README-Docker.md#restoring-a-backup), also for
+[manual installations](README-Docker.md#manual-installations).
 
 - **Docker:** see [Updating](README-Docker.md#updating) in the Docker guide.
 - **Manual installation:** run these in your Meshview folder, then restart Meshview:

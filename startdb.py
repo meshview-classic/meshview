@@ -3,7 +3,10 @@ import datetime
 import gzip
 import json
 import logging
+import re
 import shutil
+import sqlite3
+from contextlib import closing
 from pathlib import Path
 
 from sqlalchemy import delete, select
@@ -104,9 +107,70 @@ db_lock = asyncio.Lock()
 # -------------------------
 # Database backup function
 # -------------------------
+def _remove_unfinished(path: Path) -> None:
+    try:
+        path.unlink(missing_ok=True)
+    except OSError as e:
+        cleanup_logger.warning(f"Could not remove the unfinished backup {path}: {e}")
+
+
+def _remove_killed_backups(db_file: Path, backup_dir: Path) -> None:
+    """Remove what killed backups of this database left, and nothing else."""
+    name = re.compile(
+        re.escape(db_file.stem) + r"_backup_\d{8}_\d{6}\.db(\.gz)?\.tmp(-wal|-shm|-journal)?"
+    )
+    for path in list(backup_dir.iterdir()):
+        if name.fullmatch(path.name):
+            _remove_unfinished(path)
+
+
+def _check_free_space(db_file: Path, backup_dir: Path) -> None:
+    """Stop if the copy does not fit. A full disk also stops Meshview from storing packets."""
+    needed = db_file.stat().st_size
+    wal_file = db_file.with_name(f"{db_file.name}-wal")
+    if wal_file.exists():
+        needed += wal_file.stat().st_size
+    free = shutil.disk_usage(backup_dir).free
+    if needed > free:
+        raise OSError(
+            f"Not enough free space in {backup_dir}: the backup needs {needed / (1024 * 1024):.2f} MB "
+            f"for a copy of the database, and {free / (1024 * 1024):.2f} MB are free"
+        )
+
+
+def write_backup(db_file: Path, backup_file: Path) -> int:
+    """Write a compressed copy of a SQLite database that is in use. Blocks until it is done.
+
+    Returns the size of the copy before it was compressed.
+    """
+    # They can be as large as the database.
+    _remove_killed_backups(db_file, backup_file.parent)
+    _check_free_space(db_file, backup_file.parent)
+
+    compressed = backup_file.with_name(f"{backup_file.name}.tmp")
+    copy = backup_file.with_name(f"{backup_file.name.removesuffix('.gz')}.tmp")
+    try:
+        # SQLite's own copy, because the newest data is in the -wal file and not in db_file.
+        source_uri = f"{db_file.resolve().as_uri()}?mode=ro"
+        with (
+            closing(sqlite3.connect(source_uri, uri=True)) as source,
+            closing(sqlite3.connect(copy)) as target,
+        ):
+            source.backup(target)
+        size = copy.stat().st_size
+        with open(copy, "rb") as f_in, gzip.open(compressed, "wb", compresslevel=9) as f_out:
+            shutil.copyfileobj(f_in, f_out)
+        compressed.replace(backup_file)
+        return size
+    finally:
+        _remove_unfinished(compressed)
+        for ending in ("", "-wal", "-shm", "-journal"):
+            _remove_unfinished(copy.with_name(f"{copy.name}{ending}"))
+
+
 async def backup_database(database_url: str, backup_dir: str = ".") -> None:
     """
-    Create a compressed backup of the database file.
+    Create a compressed backup of the database file. Other tasks go on meanwhile.
 
     Args:
         database_url: SQLAlchemy connection string
@@ -160,13 +224,8 @@ async def backup_database(database_url: str, backup_dir: str = ".") -> None:
 
         cleanup_logger.info(f"Creating backup: {backup_file}")
 
-        # Copy and compress the database file
-        with open(db_file, 'rb') as f_in:
-            with gzip.open(backup_file, 'wb', compresslevel=9) as f_out:
-                shutil.copyfileobj(f_in, f_out)
-
-        # Get file sizes for logging
-        original_size_bytes = db_file.stat().st_size
+        # The size of the copy, because db_file lacks what is in the -wal file.
+        original_size_bytes = await asyncio.to_thread(write_backup, db_file, backup_file)
         compressed_size_bytes = backup_file.stat().st_size
         original_size = original_size_bytes / (1024 * 1024)  # MB
         compressed_size = compressed_size_bytes / (1024 * 1024)  # MB
