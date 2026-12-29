@@ -201,6 +201,7 @@ L.control.scale({
     imperial: true
 }).addTo(map);
 var nodeLayer = L.layerGroup().addTo(map);
+var circleLayer = L.layerGroup().addTo(map);
 var edgeLayer = L.layerGroup().addTo(map);
 var packetSeenLayer = L.layerGroup();
 var trafficHeatLayer = L.heatLayer([], {
@@ -219,6 +220,9 @@ var trafficHeatLayer = L.heatLayer([], {
 var nodes = [], markerById = {}, nodeMap = new Map();
 var nodesLoaded = false, nodesLoading = false;
 var selectedNodeId = null;
+var nodePopup = L.popup({ maxWidth: 320 }); // the only one of the page
+// Wider circles say nothing on a map.
+const MAX_CIRCLE_METERS = 25000;
 var activeBlinks = new Map(), lastImportTime = null;
 var activePacketSeenHighlights = [];
 var mapInterval = 0;
@@ -272,6 +276,10 @@ function buildNodePopup(node){
     const line = (label, value) => `<b>${escapeHtml(label)}</b> ${escapeHtml(mv.orMissing(value || null))}<br>`;
 
     // Leaflet's pop-ups are white.
+    const position = node.radius
+        ? line(mv.t("position_label", "Position:"),
+               mv.t("position_within", "within {distance}").replace("{distance}", mv.distance(node.radius)))
+        : "";
     return `<div data-bs-theme="light">
         <b><a href="/node/${node.node_id}">${escapeHtml(displayName)}</a></b>
         ${mv.shortNameHtml(node.node_id, node.short_name)}<br>
@@ -282,6 +290,7 @@ function buildNodePopup(node){
         ${line(mv.t("mqtt_gateway", "MQTT Gateway:"), node.is_mqtt_gateway ? mv.t("yes", "Yes") : mv.t("no", "No"))}
         ${line(mv.t("last_seen", "Last heard:"), mv.timeAgo(node.last_seen_us))}
         ${line(mv.t("firmware", "Firmware:"), node.firmware)}
+        ${position}
     </div>`;
 }
 
@@ -292,15 +301,6 @@ function hashToUnit(str){
         h = Math.imul(h, 16777619);
     }
     return (h >>> 0) / 0xffffffff;
-}
-
-function jitterLatLng(lat, lon, key){
-    const meters = 15; // small, visually separates overlaps
-    const angle = hashToUnit(String(key)) * Math.PI * 2;
-    const r = meters * (0.3 + 0.7 * hashToUnit(`r:${key}`));
-    const dLat = (r * Math.cos(angle)) / 111320;
-    const dLon = (r * Math.sin(angle)) / (111320 * Math.cos(lat * Math.PI / 180));
-    return [lat + dLat, lon + dLon];
 }
 
 function isInvalidCoord(n){
@@ -470,6 +470,7 @@ async function loadNodes(){
             node_id: n.node_id,
             lat: n.last_lat ? n.last_lat/1e7 : null,
             long: n.last_long ? n.last_long/1e7 : null,
+            radius: mv.positionRadius(n.last_lat, n.last_long),
             long_name: n.long_name || "",
             short_name: n.short_name || "",
             channel: n.channel || "",
@@ -520,8 +521,7 @@ function renderNodesOnMap(){
 
         const color = hashToColor(node.channel);
 
-        const [jLat, jLon] = jitterLatLng(node.lat, node.long, node.key);
-        const marker = L.circleMarker([jLat,jLon], {
+        const marker = L.circleMarker([node.lat, node.long], {
             radius: node.isRouter ? 9 : 7,
             color: "white",
             fillColor: color,
@@ -532,18 +532,11 @@ function renderNodesOnMap(){
         marker.nodeId = node.key;
         marker.originalColor = color;
         markerById[node.key] = marker;
-        // Built when opened, so "8 min ago" is current.
-        marker.bindPopup(() => buildNodePopup(node), {
-            autoPan: true,
-            closeButton: true
-        });
-
         marker.on('click', e => {
             if(e.originalEvent){
                 L.DomEvent.stopPropagation(e.originalEvent);
             }
-            marker.openPopup();
-            onNodeClick(node);
+            showNode(node);
         });
     });
 }
@@ -665,12 +658,36 @@ function renderUnmappedPackets(){
    ⭐ NEW: DYNAMIC EDGE LOADING
    ====================================================== */
 
-async function onNodeClick(node){
+// The pop-up, the circle of a rounded position and the links of a node.
+function showNode(node){
+    const marker = markerById[node.key];
+    openPopup(marker, buildNodePopup(node), node.radius, hashToColor(node.channel));
+    loadEdges(node);
+}
+
+function openPopup(marker, content, radius, color){
+    map.closePopup();
+    if(radius && radius <= MAX_CIRCLE_METERS){
+        L.circle(marker.getLatLng(), { radius, color, weight: 2, fillOpacity: 0.15, interactive: false })
+            .addTo(circleLayer).bringToBack();
+    }
+    nodePopup.setLatLng(marker.getLatLng()).setContent(content).openOn(map);
+}
+
+map.on("popupclose", () => circleLayer.clearLayers());
+
+function closeNode(){
+    edgeLayer.clearLayers();
+    selectedNodeId = null;
+}
+
+async function loadEdges(node){
     selectedNodeId = node.key;
     edgeLayer.clearLayers();
 
     try {
         const data = await mv.fetchJson(`/api/edges?node_id=${node.key}`);
+        if(selectedNodeId !== node.key) return; // another one was chosen meanwhile
         const edges = data.edges || [];
 
         edges.forEach(edge=>{
@@ -712,8 +729,7 @@ map.on('click', e=>{
     if(e.originalEvent.defaultPrevented) return;
 
     if(!e.originalEvent.target.classList.contains('leaflet-interactive')){
-        edgeLayer.clearLayers();
-        selectedNodeId=null;
+        closeNode();
     }
 });
 

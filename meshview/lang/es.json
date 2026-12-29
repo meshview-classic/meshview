@@ -139,6 +139,8 @@
     "role_label": "Rol:",
     "mqtt_gateway": "Gateway MQTT:",
     "last_seen": "Última escucha:",
+    "position_label": "Posición:",
+    "position_within": "a menos de {distance}",
     "firmware": "Firmware:",
     "yes": "Sí",
     "no": "No",

@@ -588,6 +588,25 @@
         }
     };
 
+    /* ---------- Positions ---------- */
+
+    // How far a node can be from its position, in meters, or null if the position is exact. Takes the
+    // whole numbers of the API. A radio that rounds cuts both to a grid and sends the middle of the
+    // cell, so both end in the same number of zero bits. An exact one hardly ever has 12 of them.
+    mv.positionRadius = function (latitude, longitude) {
+        const zeros = value => (value ? 31 - Math.clz32(value & -value) : 0);
+        const count = zeros(latitude);
+        return count >= 12 && count === zeros(longitude) ? 2 ** count * 1e-7 * 111320 : null;
+    };
+
+    // "2.9 km (1.8 mi)"
+    mv.distance = function (meters) {
+        const number = value => (value < 100 ? value.toFixed(1) : Math.round(value));
+        const metric = meters < 1000 ? `${Math.round(meters)} m` : `${number(meters / 1000)} km`;
+        const miles = meters / 1609.344;
+        return `${metric} (${miles < 0.1 ? `${Math.round(meters / 0.3048)} ft` : `${number(miles)} mi`})`;
+    };
+
     /* ---------- Messages: rows of a .mv-messages list, on Chat and Weekly Net ---------- */
 
     mv.nodeName = (longName, nodeId) =>
