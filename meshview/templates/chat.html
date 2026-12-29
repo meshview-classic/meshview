@@ -287,7 +287,8 @@ document.addEventListener("DOMContentLoaded", async () => {
             more.id = "more-channels";
             more.className = "form-select form-select-sm";
             more.setAttribute("aria-label", mv.t("more_channels", "More..."));
-            more.add(new Option(mv.t("more_channels", "More..."), "", true));
+            // Without the second "true", Safari shows the first channel as chosen.
+            more.add(new Option(mv.t("more_channels", "More..."), "", true, true));
             more.options[0].disabled = true;
             others.forEach((channel, i) => more.add(new Option(channel, i, false, isCurrent(channel))));
             if (others.some(isCurrent)) more.setAttribute("aria-current", "true");
