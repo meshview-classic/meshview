@@ -247,7 +247,7 @@
         "channel": "Channel",
         "latitude": "Latitude",
         "longitude": "Longitude",
-        "first_update": "First Update",
+        "first_update": "First heard",
         "last_update": "Last heard",
         "battery_voltage": "Battery & Voltage",
         "air_channel": "Air & Channel Utilization",

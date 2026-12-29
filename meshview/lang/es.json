@@ -234,7 +234,7 @@
     "channel": "Canal",
     "latitude": "Latitud",
     "longitude": "Longitud",
-    "first_update": "Primera actualización",
+    "first_update": "Primera escucha",
     "last_update": "Última escucha",
     "battery_voltage": "Batería y voltaje",
     "air_channel": "Tiempo en TX y ocupación del canal",

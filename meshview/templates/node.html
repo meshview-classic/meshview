@@ -136,7 +136,7 @@
         <div><strong><span data-translate-lang="mqtt_gateway">MQTT Gateway</span>:</strong> <span id="info-mqtt-gateway"></span></div>
     </div>
     <div class="mv-card">
-        <div><strong><span data-translate-lang="first_update">First Update</span>:</strong> <span id="info-first-update"></span></div>
+        <div><strong><span data-translate-lang="first_update">First heard</span>:</strong> <span id="info-first-update"></span></div>
         <div><strong><span data-translate-lang="last_update">Last heard</span>:</strong> <span id="info-last-update"></span></div>
         <div><strong><span data-translate-lang="firmware">Firmware</span>:</strong> <span id="info-firmware"></span></div>
         <div><strong><span data-translate-lang="statistics">Statistics</span>:</strong> <span id="info-stats">...</span></div>
@@ -395,7 +395,7 @@ document.addEventListener("DOMContentLoaded", async () => {
                 ${line(mv.t("role", "Role"), mv.roleName(node.role))}
                 ${line(mv.t("firmware", "Firmware"), node.firmware)}
                 ${line(mv.t("last_update", "Last heard"), mv.formatFullTime(node.last_seen_us))}
-                ${line(mv.t("first_update", "First Update"), mv.formatFullTime(node.first_seen_us))}
+                ${line(mv.t("first_update", "First heard"), mv.formatFullTime(node.first_seen_us))}
             </div>`;
     }
 

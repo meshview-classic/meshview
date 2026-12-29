@@ -245,7 +245,7 @@
         "channel": "Канал",
         "latitude": "Широта",
         "longitude": "Долгота",
-        "first_update": "Первое обновление",
+        "first_update": "Впервые слышен",
         "last_update": "Последний раз слышен",
         "battery_voltage": "Заряд и напряжение",
         "air_channel": "Время передачи и загрузка канала",
