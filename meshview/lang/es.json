@@ -154,6 +154,7 @@
     "search_no_position": "Este nodo no ha enviado ninguna posición.",
     "search_hidden": "Los filtros ocultan este nodo.",
     "search_place": "{n} de {total}",
+    "search_waiting": "Cargando los nodos...",
     "firmware": "Firmware:",
     "yes": "Sí",
     "no": "No",

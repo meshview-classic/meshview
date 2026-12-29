@@ -156,6 +156,7 @@
         "search_no_position": "Эта нода не отправляла координаты.",
         "search_hidden": "Эта нода скрыта фильтрами.",
         "search_place": "{n} из {total}",
+        "search_waiting": "Загрузка нод...",
         "firmware": "Прошивка:",
         "yes": "Да",
         "no": "Нет",

@@ -148,6 +148,7 @@
       "search_no_position": "This node has sent no position.",
       "search_hidden": "This node is hidden by the filters.",
       "search_place": "{n} of {total}",
+      "search_waiting": "Loading the nodes...",
       "firmware": "Firmware:",
       "yes": "Yes",
       "no": "No",

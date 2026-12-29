@@ -10,6 +10,7 @@
     <input type="search" class="form-control form-control-sm" id="node-search" maxlength="100" autocomplete="off"
            placeholder="Search node..." aria-label="Search node..." data-translate-lang-placeholder="search_node_placeholder">
     <button type="submit" class="btn btn-sm btn-primary" data-translate-lang="search_button">Search</button>
+    <span class="visually-hidden" id="search-result" role="status"></span>
 </form>
 <button type="button" class="btn btn-sm btn-success" onclick="shareCurrentView(this)" data-translate-lang="share_view">Share This View</button>
 <button type="button" class="btn btn-sm btn-danger" onclick="resetFiltersToDefaults()" data-translate-lang="reset_filters">Reset Filters To Defaults</button>
@@ -469,7 +470,11 @@ map.on("overlayadd", e => {
 });
 
 map.on("overlayremove", e => {
-    if(e.layer === nodeLayer) clearActiveBlinks();
+    if(e.layer === nodeLayer) {
+        clearActiveBlinks();
+        map.closePopup();
+        closeNode();
+    }
     if(e.layer === packetSeenLayer) clearPacketSeenHighlights();
 });
 
@@ -584,6 +589,7 @@ function showNodes(loaded){
         loadTrafficHeat();
     }
     openLinkedNode();
+    if(waitingSearch) searchNode(waitingSearch);
 }
 
 restoreSwitches();
@@ -626,6 +632,8 @@ const spotOf = node => spots.get(`${node.lat},${node.long}`);
 function updateSpot(spot){
     const { marker, label } = spot;
     const shown = spot.nodes.filter(isShown);
+    const sender = activeBlinks.get(marker)?.node;
+    if(sender && !isShown(sender)) clearBlinkForMarker(marker);
     if(!shown.length){
         clearBlinkForMarker(marker);
         nodeLayer.removeLayer(marker);
@@ -787,6 +795,7 @@ function openPopup(spot, node, content, radius, color){
         L.circle(latLng, { radius, color, weight: 2, fillOpacity: 0.15, interactive: false })
             .addTo(circleLayer).bringToBack();
     }
+    nodePopup.options.maxWidth = Math.min(300, map.getSize().x - 60);
     nodePopup.setLatLng(latLng).setContent(content).openOn(map);
     opened = { spot, node };
     uncoverPopup();
@@ -798,7 +807,7 @@ map.on("popupclose", () => {
 });
 
 // Moves the map as little as possible until the pop-up is on it and nothing lies on top. If there is
-// no room for that, it is only kept on the map.
+// no room for that, it is only kept on the map, and of one larger than the map the top left shows.
 function uncoverPopup(){
     const rect = element => element.getBoundingClientRect();
     const box = rect(nodePopup.getElement());
@@ -821,8 +830,14 @@ function uncoverPopup(){
     const possible = moves(box.left, box.right, "left", "right")
         .flatMap(x => moves(box.top, box.bottom, "top", "bottom").map(y => [x, y]))
         .filter(onMap).sort((a, b) => length(a) - length(b));
-    const best = possible.find(isClear) || possible[0];
-    if(best && length(best) > 0) map.panBy([-best[0], -best[1]], { animate: false });
+    // Along one side: as it is, or else at the nearer edge, where the first one wins.
+    const keep = (start, end, low, high) =>
+        Math.max(low + GAP - start, Math.min(0, high - GAP - end));
+    const best = possible.find(isClear) || [
+        keep(box.left, box.right, area.left, area.right),
+        keep(box.top, box.bottom, area.top, area.bottom)
+    ];
+    if(length(best) > 0) map.panBy([-best[0], -best[1]], { animate: false });
 }
 
 function closeNode(){
@@ -891,7 +906,9 @@ map.on('click', e=>{
 const searchForm = document.getElementById("node-search-form");
 const searchBox = document.getElementById("node-search");
 const searchButton = searchForm.querySelector("button");
+const searchResult = document.getElementById("search-result"); // for screen readers
 var lastSearch = { text: null, index: 0 }; // the same text again shows the next node
+var waitingSearch = null; // sent before the nodes were here
 
 // Why a node cannot be shown, or null if it can.
 function searchProblem(node){
@@ -925,6 +942,8 @@ function noteSearch(text){
 // Moves the map to a node, with its whole circle on it, and opens it.
 function goToNode(node){
     const latLng = L.latLng(node.lat, node.long);
+    if(!map.hasLayer(nodeLayer)) map.addLayer(nodeLayer);
+    mv.setParams({ lat: null, lng: null, zoom: null }); // of a link to another place
     if(node.radius && node.radius <= MAX_CIRCLE_METERS){
         map.fitBounds(latLng.toBounds(2 * node.radius), { maxZoom: 15, padding: [10, 10], animate: false });
     } else {
@@ -935,22 +954,34 @@ function goToNode(node){
 
 searchForm.addEventListener("submit", event => {
     event.preventDefault();
+    searchNode(searchBox.value.trim());
+});
+
+function searchNode(text){
     noteSearch("");
-    const text = searchBox.value.trim();
-    if(!text || !nodesLoaded) return;
+    searchResult.textContent = "";
+    waitingSearch = nodesLoaded ? null : text;
+    if(!text) return;
+    if(!nodesLoaded) return noteSearch(mv.t("search_waiting", "Loading the nodes..."));
 
     const found = findNodes(text);
     const index = text === lastSearch.text && found.length ? (lastSearch.index + 1) % found.length : 0;
     lastSearch = { text, index };
     const node = found[index];
     const problem = searchProblem(node);
-    if(problem) return noteSearch(problem);
+    if(problem){
+        // The node before it would look like the answer.
+        map.closePopup();
+        closeNode();
+        return noteSearch(problem);
+    }
     goToNode(node);
+    searchResult.textContent = displayName(node);
     if(found.length > 1){
         const place = { n: index + 1, total: found.length };
         noteSearch(mv.t("search_place", "{n} of {total}").replace(/\{(\w+)\}/g, (_, name) => place[name]));
     }
-});
+}
 
 // The node that a link names. If the link has a position too, the map stays there.
 function openLinkedNode(){
@@ -962,6 +993,7 @@ function openLinkedNode(){
         mv.setParams({ node_id: null });
         return noteSearch(problem);
     }
+    if(!map.hasLayer(nodeLayer)) map.addLayer(nodeLayer);
     const hasView = ["lat", "lng", "zoom"].every(name => Number.isFinite(parseFloat(mv.param(name))));
     hasView ? showNode(node) : goToNode(node);
 }
@@ -1151,7 +1183,7 @@ function blinkNode(marker,node,portnum,text){
 
     },250);
 
-    activeBlinks.set(marker, { interval, tooltipTimeout });
+    activeBlinks.set(marker, { node, interval, tooltipTimeout });
 }
 
 /* ======================================================
@@ -1207,6 +1239,7 @@ function onFilterChange(){
     if(!nodesLoaded) channelsUnsaved = true;
     saveFiltersToLocalStorage();
     writeAddress();
+    if(nodesLoaded) noteSearch(""); // it can be about a node that shows now
     updateNodeVisibility();
 }
 
@@ -1268,16 +1301,19 @@ function isShown(node){
 function updateNodeVisibility(){
     if(!map.hasLayer(nodeLayer)) return;
     spots.forEach(updateSpot);
-    if(!opened) return;
 
-    // What the pop-up shows can be hidden now, or other nodes at its spot.
-    const { spot, node } = opened;
-    if(node ? !isShown(node) : !spot.nodes.some(isShown)){
+    // The chosen node can be hidden now, with or without its pop-up.
+    const chosen = nodeMap.get(selectedNodeId);
+    if(chosen && !isShown(chosen)){
         map.closePopup();
         closeNode();
-    } else if(!node){
-        showSpot(spot);
     }
+    // What an open pop-up says about the other nodes at its spot.
+    if(!opened) return;
+    const { spot, node } = opened;
+    if(node) nodePopup.setContent(buildNodePopup(node, spot));
+    else if(spot.nodes.some(isShown)) showSpot(spot);
+    else map.closePopup();
 }
 
 /* ======================================================
