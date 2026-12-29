@@ -88,6 +88,7 @@ Response Example
       "payload": "Hello, all!",
       "payload_size": 11,
       "details": null,
+      "automatic": false,
       "to_long_name": "",
       "reply_id": 122
     }
@@ -102,6 +103,10 @@ Notes
   damaged, and `<redacted>` for a direct message.
 - `payload_size` is the size of the content in bytes as it was sent, or of the encrypted content. It
   is also given when the content is not shown, and `null` when the stored packet cannot be read.
+- `automatic` is `true` if the packet is marked as sent by a bot or script, and `false` if not. It
+  is `null` when Meshview cannot read the packet: it is damaged, encrypted, or holds neither decoded
+  nor encrypted content. The sender sets the mark, so it is no proof. Direct messages have it too.
+  Meshtastic knows it since protobufs 2.8.3.
 - `details` is `null` for ports 1, 3, 4, 5, 67, 70, 71 and 73, unless their content is damaged or it
   is a direct text message (port 1). For all other packets it is an object with `kind`, and the
   fields below. Texts come from the sender, so escape them.

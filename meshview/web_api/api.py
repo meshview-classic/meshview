@@ -336,6 +336,7 @@ async def api_packets(request):
                 "payload": (p.payload or "").strip(),
                 "payload_size": p.payload_size,
                 "details": p.details,
+                "automatic": p.automatic,
                 "import_time_us": p.import_time_us,
                 "channel": p.channel,
                 "preset": p.preset,
@@ -417,6 +418,7 @@ async def api_packets(request):
                 "payload": (p.payload or "").strip(),
                 "payload_size": p.payload_size,
                 "details": p.details,
+                "automatic": p.automatic,
                 "to_long_name": getattr(p.to_node, "long_name", ""),
             }
 

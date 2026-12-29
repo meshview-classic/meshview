@@ -120,6 +120,10 @@
     and 73, unless their content is damaged or it is a direct text message (port 1). For all other
     packets it is an object with <code>kind</code> and these fields. Fields that a packet does not
     have are left out. Texts come from the sender, so escape them.</p>
+    <p><code>automatic</code> is true if the packet is marked as sent by a bot or script, and false if
+    not. It is null when Meshview cannot read the packet: it is damaged, encrypted, or holds neither
+    decoded nor encrypted content. The sender sets the mark, so it is no proof. Direct messages have
+    it too.</p>
     <table>
         <tr><th>kind</th><th>Other fields</th></tr>
         <tr><td>status</td><td>text</td></tr>

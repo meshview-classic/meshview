@@ -60,7 +60,8 @@
       "payload_hidden": "Hidden",
       "payload_encrypted": "Encrypted, no key for it ({n} bytes)",
       "payload_undecoded": "Not decoded ({n} bytes)",
-      "payload_damaged": "Damaged content ({n} bytes)"
+      "payload_damaged": "Damaged content ({n} bytes)",
+      "sent_automatically": "Marked as automatic by the sender"
       },
    "chat": {
         "replying_to": "Replying to:",

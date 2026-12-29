@@ -63,7 +63,8 @@
     "payload_hidden": "Oculto",
     "payload_encrypted": "Cifrado, sin clave para descifrarlo ({n} bytes)",
     "payload_undecoded": "Sin decodificar ({n} bytes)",
-    "payload_damaged": "Contenido dañado ({n} bytes)"
+    "payload_damaged": "Contenido dañado ({n} bytes)",
+    "sent_automatically": "Marcado como automático por el remitente"
   },
 
   "chat": {

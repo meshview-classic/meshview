@@ -564,6 +564,14 @@
         list.before(head);
     };
 
+    // The sign of a packet that its sender marked as automatic, or "". Anyone can set the mark, so
+    // the words say who did. Only true counts: null means unknown, and older servers send nothing.
+    mv.automaticHtml = function (packet) {
+        if (packet.automatic !== true) return "";
+        const words = escapeHtml(mv.t("sent_automatically", "Marked as automatic by the sender"));
+        return `<span role="img" title="${words}" aria-label="${words}">🤖</span>`;
+    };
+
     // A packet from /api/packets as a row: time, channel, preset, sender and message. Its link to the
     // packet shows the icon. On phones the preset follows the channel in brackets, unless the row has
     // the class mv-channel-only: the preset is unknown, or the same as the channel.
@@ -581,7 +589,7 @@
             <span>${escapeHtml(mv.orMissing(packet.preset))}</span>
             <span><a href="/node/${packet.from_node_id}">${escapeHtml(
                 mv.nodeName(packet.long_name, packet.from_node_id)
-            )}</a></span>
+            )}</a> ${mv.automaticHtml(packet)}</span>
             <span>${escapeHtml(mv.payloadText(packet)).replace(/\n/g, "<br>")}</span>`;
         return row;
     };
@@ -759,7 +767,8 @@
     mv.payloadText = packet =>
         detailsText(packet.details, packet.payload_size) || (packet.payload ?? "");
 
-    // The port label, with a map pin for a position and a link for a traceroute.
+    // The port label, with a map pin for a position, a link for a traceroute and the sign of an
+    // automatic packet.
     mv.portHtml = function (packet) {
         const { portnum } = packet;
         const payload = packet.payload || "";
@@ -780,7 +789,7 @@
             const traceId = payload.match(/ID:\s*(\d+)/i)?.[1] || packet.id;
             html += ` <a class="ms-1" href="/traceroute/${traceId}">⮕</a>`;
         }
-        return html;
+        return `${html} ${mv.automaticHtml(packet)}`;
     };
 
     document.addEventListener("click", event => {

@@ -42,6 +42,9 @@ logger = logging.getLogger(__name__)
 SEQ_REGEX = re.compile(r"seq \d+")
 CONFIG = config.CONFIG
 
+# Bit 2 of Data.bitfield. The app of the sender sets it for a message that nobody typed.
+AUTOMATIC_FLAG = 4
+
 env = Environment(loader=PackageLoader("meshview"), autoescape=select_autoescape())
 
 
@@ -84,6 +87,7 @@ class Packet:
     details: dict | None
     pretty_payload: Markup
     import_time_us: int
+    automatic: bool | None  # as the sender says; None if the packet cannot be read
 
     @classmethod
     def from_model(cls, packet):
@@ -94,8 +98,12 @@ class Packet:
         )
         payload_size = None
         pretty_payload = None
+        automatic = None
 
         if mesh_packet:
+            # Before the payload is cleared: that turns any packet into a decoded one.
+            if mesh_packet.WhichOneof("payload_variant") == "decoded":
+                automatic = bool(mesh_packet.decoded.bitfield & AUTOMATIC_FLAG)
             # Only one of the two is set. Clearing the payload also removes the encrypted content.
             payload_size = len(mesh_packet.encrypted or mesh_packet.decoded.payload)
             mesh_packet.decoded.payload = b""
@@ -157,6 +165,7 @@ class Packet:
             import_time_us=packet.import_time_us,  # <-- include microseconds
             raw_mesh_packet=mesh_packet,
             raw_payload=payload,
+            automatic=automatic,
         )
 
 

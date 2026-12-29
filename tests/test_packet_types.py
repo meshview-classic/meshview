@@ -39,11 +39,13 @@ NOT_DECODED = "Did not decode"
 LoRa = Config.LoRaConfig
 
 
-def stored(portnum, content, *, to=BROADCAST, packet_id=1):
+def stored(portnum, content, *, to=BROADCAST, packet_id=1, bitfield=None):
     """A packet of the last hour, as the database process stores it."""
     message = MeshPacket(id=packet_id, to=to)
     message.decoded.portnum = portnum
     message.decoded.payload = content if isinstance(content, bytes) else content.SerializeToString()
+    if bitfield is not None:
+        message.decoded.bitfield = bitfield
     return row(message.SerializeToString(), portnum=portnum, to=to, packet_id=packet_id)
 
 
@@ -60,7 +62,10 @@ def row(payload, *, portnum=0, to=BROADCAST, packet_id=1):
 
 @pytest_asyncio.fixture
 async def show(monkeypatch):
-    """Store one packet and return what the API says about it, the same in both forms."""
+    """Store one packet and return what the API says about it, the same in both forms.
+
+    Without names of fields, it returns those about the content.
+    """
     engine = create_async_engine("sqlite+aiosqlite:///:memory:")
     sessions = async_sessionmaker(engine)
     monkeypatch.setattr(database, "async_session", sessions)
@@ -69,7 +74,8 @@ async def show(monkeypatch):
 
     async with TestClient(TestServer(web.create_app())) as client:
 
-        async def ask(packet):
+        async def ask(packet, *fields):
+            fields = fields or ("details", "payload", "payload_size")
             async with sessions() as session:
                 await session.merge(packet)
                 await session.commit()
@@ -78,7 +84,7 @@ async def show(monkeypatch):
                 response = await client.get("/api/packets", params=query)
                 assert response.status == 200
                 [answer] = (await response.json())["packets"]
-                answers.append({k: answer[k] for k in ("details", "payload", "payload_size")})
+                answers.append({k: answer[k] for k in fields})
             assert answers[0] == answers[1]
             return answers[0]
 
@@ -332,6 +338,45 @@ async def test_a_text_that_is_not_utf8_is_damaged(show, portnum):
     # Field 1 of both is a text, here of the byte 0xff.
     answer = await show(stored(portnum, b"\x0a\x01\xff"))
     assert answer["details"] == {"kind": "damaged"}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("bitfield", "automatic"),
+    [(4, True), (5, True), (7, True), (0, False), (3, False), (8, False), (None, False)],
+)
+async def test_a_packet_marked_as_automatic(show, bitfield, automatic):
+    packet = stored(PortNum.TEXT_MESSAGE_APP, b"Hello", bitfield=bitfield)
+    assert await show(packet, "automatic", "payload") == {
+        "automatic": automatic,
+        "payload": "Hello",
+    }
+
+
+@pytest.mark.asyncio
+async def test_a_direct_text_shows_the_mark_only(show):
+    packet = stored(PortNum.TEXT_MESSAGE_APP, b"Hello", to=ONE_NODE, bitfield=4)
+    assert await show(packet, "automatic", "details", "payload") == {
+        "automatic": True,
+        "details": {"kind": "redacted"},
+        "payload": "<redacted>",
+    }
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "packet",
+    [
+        encrypted(b"x" * 48),
+        encrypted(b""),
+        row(b"\xff\xff"),
+        row(None),
+        row(MeshPacket(id=1).SerializeToString()),
+    ],
+    ids=["encrypted", "encrypted and empty", "damaged", "no packet", "neither"],
+)
+async def test_no_mark_without_readable_content(show, packet):
+    assert await show(packet, "automatic") == {"automatic": None}
 
 
 NEEDLE = b"needle0123456789"

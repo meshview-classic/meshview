@@ -141,6 +141,9 @@ Live Map also saves its filters in the browser:
   the page does not.
 - Packets in a table: `mv.packetIdHtml(packet)`, `mv.portHtml(packet)` and `mv.nodeLinkHtml(id, name)`.
   The comment above them shows the rows, including the one with the payload. Load `portmaps.js`.
+- A packet that its sender marked as automatic: `mv.automaticHtml(packet)`, a robot sign with the
+  words as tooltip and for screen readers, or nothing. `mv.messageRow` and `mv.portHtml` contain it
+  already. Anyone can set the mark, so never write that a sender is a bot.
 - What a packet says: `mv.payloadText(packet)`, as plain text with a line break between lines. Never
   show `packet.payload` in its place, except as "Raw Payload" and in a CSV file. It puts the sender's
   text in quotation marks, so that it cannot pass for ours, except for normal text messages. Escape it

@@ -174,6 +174,13 @@
     // Without details, the payload is all there is, also when it says that it is hidden.
     const showRaw = !p.details || !["Did not decode", "<redacted>"].includes(p.payload);
 
+    // Written out next to the sign. Screen readers get the words from the sign.
+    const automatic = p.automatic === true
+        ? `<span aria-hidden="true">${escapeHtml(
+            mv.t("sent_automatically", "Marked as automatic by the sender")
+        )}</span>`
+        : "";
+
     const field = (label, value) => `<dt>${label}:</dt><dd>${value}</dd>`;
     const card = byId("packet-card");
     card.innerHTML = `
@@ -186,7 +193,7 @@
             ${field(mv.t("to_node", "To Node"), mv.nodeLinkHtml(p.to_node_id, nodeName(p.to_node_id)))}
             ${field(mv.t("channel", "Channel"), escapeHtml(mv.orMissing(p.channel)))}
             ${field(mv.t("preset", "Preset"), escapeHtml(mv.orMissing(p.preset)))}
-            ${field(mv.t("port", "Port"), mv.portHtml(p))}
+            ${field(mv.t("port", "Port"), `${mv.portHtml(p)} ${automatic}`)}
             ${p.details ? field(mv.t("content", "Content"), pre(mv.orMissing(mv.payloadText(p)))) : ""}
             ${showRaw ? field(mv.t("raw_payload", "Raw Payload"), pre(mv.orMissing(p.payload))) : ""}
             ${telemetry ? field(mv.t("decoded_telemetry", "Decoded Telemetry"), pre(telemetry)) : ""}

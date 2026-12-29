@@ -19,6 +19,7 @@ Then set `backup_dir = /var/lib/meshview/backups` in your `config.ini`, so that 
 "Permission denied" in the log. If Docker does not find the folder, there are no backups in it.
 
 ### What you will notice
+- Packets that their sender marked as automatic, such as those of bots and scripts, show a robot sign (🤖): on Chat and Weekly Net after the sender, on See Everything and the page of a node beside the packet type, and on the page of the packet with the words "Marked as automatic by the sender". The sender's app sets this mark, so it is no proof, and a bot can leave it out. Meshtastic has it since protobufs 2.8.3. Stored packets show it too.
 - Direct text messages show as "Direct message (hidden)", in the site's language, on all pages, like the other types of direct messages. Before, they showed as `<redacted>`. The CSV file of a node's packets keeps `<redacted>`.
 - A public text that cannot be read shows as "Damaged content" on Chat and the Live Map too. The Live Map shows compressed texts as "Not decoded", with their size, like the other pages.
 - The daily backup now contains the newest data. Before, it copied only `packets.db` and missed what SQLite still had in `packets.db-wal`, so **backups made by earlier versions can be incomplete**.
@@ -28,6 +29,7 @@ Then set `backup_dir = /var/lib/meshview/backups` in your `config.ini`, so that 
 - A PostgreSQL password with an encoded character works, such as `%40` for `@`. Before, Meshview did not start with it. `%%40` means the same.
 
 ### API
+- `/api/packets` has the new field `automatic`: `true` if the sender marked the packet as automatic, `false` if not, and `null` if Meshview cannot read the packet.
 - `details` of a direct text message in `/api/packets` is now `{"kind": "redacted"}` instead of `null`. `payload` stays `<redacted>`. If you have a tool that reads `details`, check that it expects this.
 - A direct text that cannot be read gets the same, instead of `Did not decode` and the kind `damaged`.
 
