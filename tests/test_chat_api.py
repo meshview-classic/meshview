@@ -202,3 +202,111 @@ async def test_checked_until(ask):
 @pytest.mark.parametrize("before", ["x", str(2**70)])
 async def test_bad_before(ids, before):
     assert await ids([stored(1)], portnum=1, before=before) == [1]
+
+
+THUMB = "👍".encode()
+
+
+def reaction_to(packet_id, reply_id, emoji, *, to=ALL, payload=THUMB, port=1):
+    message = MeshPacket(id=packet_id, to=to)
+    message.decoded.portnum = port
+    message.decoded.payload = payload
+    message.decoded.reply_id = reply_id
+    message.decoded.emoji = emoji
+    packet = stored(packet_id, to=to, port=port)
+    packet.payload = message.SerializeToString()
+    return packet
+
+
+async def both_forms(ask, packet_id, packets=()):
+    [listed] = (await ask(packets))["packets"]
+    [alone] = (await ask(packet_id=packet_id))["packets"]
+    return listed, alone
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("emoji", "reply_id", "to", "reaction"),
+    [
+        (1, 7, ALL, True),
+        (128077, 7, ALL, True),
+        (0, 7, ALL, False),
+        (1, 0, ALL, False),
+        (1, 7, NODE, False),  # nothing more about a direct message
+    ],
+)
+async def test_reaction(ask, emoji, reply_id, to, reaction):
+    for packet in await both_forms(ask, 1, [reaction_to(1, reply_id, emoji, to=to)]):
+        assert packet["reaction"] is reaction
+
+
+@pytest.mark.asyncio
+async def test_other_ports_and_unreadable_packets_are_no_reactions(ask):
+    encrypted = stored(3, port=0)
+    encrypted.payload = MeshPacket(id=3, to=ALL, encrypted=b"??").SerializeToString()
+    damaged = stored(4)
+    damaged.payload = b"\xff\xff"
+    packets = [
+        reaction_to(1, 7, 1, port=PortNum.TELEMETRY_APP),
+        reaction_to(2, 7, 1, payload=b"\xff"),  # no text
+        encrypted,
+        damaged,
+    ]
+    answer = await ask(packets)
+    assert [packet["reaction"] for packet in answer["packets"]] == [False] * 4
+
+
+@pytest.mark.asyncio
+async def test_one_packet_has_its_reply_id(ask):
+    for packet in await both_forms(ask, 1, [reaction_to(1, 7, 0)]):
+        assert packet["reply_id"] == 7
+
+
+@pytest.mark.asyncio
+async def test_a_packet_without_a_reply_has_no_reply_id(ask):
+    for packet in await both_forms(ask, 1, [stored(1)]):
+        assert "reply_id" not in packet
+
+
+@pytest.fixture
+def channel_packets():
+    old = -13 * 24 * 3600 * 1_000_000
+    return [
+        stored(1, channel="Old", at=old),
+        stored(2, channel="Test", preset="NarrowSlow"),
+        stored(3, channel="Test", preset="NarrowSlow"),
+        stored(4, channel="Test"),
+        stored(5, channel="Test", preset="NarrowSlow", to=NODE),
+        stored(6, channel="PKI", to=NODE),
+        stored(7, channel=None),
+        stored(8, channel="Test", preset="LongFast"),
+        stored(9, channel="Sensors", port=PortNum.PRIVATE_APP, to=NODE),
+    ]
+
+
+@pytest.mark.asyncio
+async def test_channel_counts(ask, channel_packets):
+    assert await ask(channel_packets, "/api/channels", portnum=1) == {
+        "channels": ["Old", "Test"],
+        "presets": [
+            {"channel": "Old", "preset": None, "count": 1},
+            {"channel": "Test", "preset": "LongFast", "count": 1},
+            {"channel": "Test", "preset": "NarrowSlow", "count": 2},
+            {"channel": "Test", "preset": None, "count": 1},
+        ],
+    }
+    answer = await ask(path="/api/channels", portnum=int(PortNum.PRIVATE_APP))
+    assert answer["presets"] == [{"channel": "Sensors", "preset": None, "count": 1}]
+
+
+@pytest.mark.asyncio
+async def test_channels_without_portnum_are_unchanged(ask, channel_packets):
+    answer = await ask(channel_packets, "/api/channels")
+    assert sorted(answer["channels"]) == ["PKI", "Sensors", "Test"]
+    assert all(set(entry) == {"channel", "preset"} for entry in answer["presets"])
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("portnum", ["x", str(2**40)])
+async def test_channels_with_a_bad_portnum(ask, portnum):
+    await ask(path="/api/channels", status=400, portnum=portnum)

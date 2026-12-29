@@ -562,6 +562,16 @@ async def get_packet_stats(
         }
 
 
+def _by_channel_and_preset(rows):
+    """Rows that start with a channel and a preset, as they come by channel, then by preset with
+    the unknown (None) last. Those without a channel are left out."""
+    rows = [tuple(row) for row in rows if row[0] is not None]
+    # The presets are sorted here: the databases do not agree on the order of their names.
+    place = {channel: i for i, channel in enumerate(dict.fromkeys(row[0] for row in rows))}
+    rows.sort(key=lambda row: (place[row[0]], row[1] is None, row[1] or ""))
+    return rows
+
+
 async def get_channel_presets_in_period(
     period_type: str = "hour", length: int = 24
 ) -> list[tuple[str, str | None]]:
@@ -592,12 +602,23 @@ async def get_channel_presets_in_period(
 
         result = await session.execute(stmt)
 
-        pairs = [(channel, preset) for channel, preset in result if channel is not None]
-        # The presets are sorted here: the databases do not agree on the order of their names.
-        place = {channel: i for i, channel in enumerate(dict.fromkeys(c for c, _ in pairs))}
-        pairs.sort(key=lambda pair: (place[pair[0]], pair[1] is None, pair[1] or ""))
+        return _by_channel_and_preset(result)
 
-        return pairs
+
+async def get_channel_counts(portnum: int) -> list[tuple[str, str | None, int]]:
+    """Counts all stored packets of a type by (channel, preset), in the order of
+    get_channel_presets_in_period. Direct text messages are left out."""
+    conditions = [Packet.portnum == portnum]
+    if portnum == PortNum.TEXT_MESSAGE_APP:
+        conditions.append(Packet.to_node_id + 0 == BROADCAST_NODE_ID)  # as in get_text_page
+    async with database.async_session() as session:
+        result = await session.execute(
+            select(Packet.channel, Packet.preset, func.count())
+            .where(*conditions)
+            .group_by(Packet.channel, Packet.preset)
+            .order_by(Packet.channel)
+        )
+        return _by_channel_and_preset(result)
 
 
 async def get_total_packet_count(

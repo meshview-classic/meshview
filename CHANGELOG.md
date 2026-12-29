@@ -10,6 +10,8 @@
 
 ### API
 - `/api/packets` has the new filters `channel`, `preset` and `before`. With `portnum=1`, the new fields `next_before` and `checked_until` say how to get older and newer messages.
+- `/api/packets` has the new field `reaction`: `true` if the sender marked a public text message as a reaction to another one. `reply_id` is now also there with `packet_id=`.
+- `/api/channels` has the new parameter `portnum`: the channels of all stored packets of that type, with their number.
 
 ## Meshview Classic 1.2.1 (December 29, 2026)
 

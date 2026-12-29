@@ -88,6 +88,7 @@ class Packet:
     pretty_payload: Markup
     import_time_us: int
     automatic: bool | None  # as the sender says; None if the packet cannot be read
+    reaction: bool  # a public text that its sender marked as a reaction to another message
 
     @classmethod
     def from_model(cls, packet):
@@ -99,11 +100,19 @@ class Packet:
         payload_size = None
         pretty_payload = None
         automatic = None
+        reaction = False
 
         if mesh_packet:
             # Before the payload is cleared: that turns any packet into a decoded one.
             if mesh_packet.WhichOneof("payload_variant") == "decoded":
                 automatic = bool(mesh_packet.decoded.bitfield & AUTOMATIC_FLAG)
+            # Damaged and direct texts have details.
+            reaction = (
+                packet.portnum == PortNum.TEXT_MESSAGE_APP
+                and details is None
+                and mesh_packet.decoded.emoji != 0
+                and mesh_packet.decoded.reply_id != 0
+            )
             # Only one of the two is set. Clearing the payload also removes the encrypted content.
             payload_size = len(mesh_packet.encrypted or mesh_packet.decoded.payload)
             mesh_packet.decoded.payload = b""
@@ -166,6 +175,7 @@ class Packet:
             raw_mesh_packet=mesh_packet,
             raw_payload=payload,
             automatic=automatic,
+            reaction=reaction,
         )
 
 

@@ -221,6 +221,18 @@ def init_api_module(packet_class, seq_regex, lang_dir):
 
 @routes.get("/api/channels")
 async def api_channels(request: web.Request):
+    portnum = _query_int(request, "portnum")
+    if portnum is not None:
+        if not 0 <= portnum < 2**31:  # the column has 32 bits on PostgreSQL
+            return web.json_response({"error": "portnum is out of range"}, status=400)
+        counts = await store.get_channel_counts(portnum)
+        return web.json_response(
+            {
+                "channels": list(dict.fromkeys(channel for channel, _, _ in counts)),
+                "presets": [{"channel": c, "preset": p, "count": n} for c, p, n in counts],
+            }
+        )
+
     period_type = request.query.get("period_type", "hour")
     length = _query_int(request, "length", 24, 1, MAX_PERIOD_LENGTH)
 
@@ -299,6 +311,11 @@ async def api_nodes(request):
         return web.json_response({"error": "Failed to fetch nodes"}, status=500)
 
 
+def _reply_id(packet):
+    """The id of the message that a packet answers, or None or 0."""
+    return getattr(getattr(packet.raw_mesh_packet, "decoded", None), "reply_id", None)
+
+
 @routes.get("/api/packets")
 async def api_packets(request):
     try:
@@ -338,12 +355,15 @@ async def api_packets(request):
                 "payload_size": p.payload_size,
                 "details": p.details,
                 "automatic": p.automatic,
+                "reaction": p.reaction,
                 "import_time_us": p.import_time_us,
                 "channel": p.channel,
                 "preset": p.preset,
                 "long_name": getattr(p.from_node, "long_name", ""),
                 "short_name": getattr(p.from_node, "short_name", ""),
             }
+            if reply_id := _reply_id(p):
+                data["reply_id"] = reply_id
             return web.json_response({"packets": [data]})
 
         # --- Parse limit ---
@@ -432,15 +452,11 @@ async def api_packets(request):
                 "payload_size": p.payload_size,
                 "details": p.details,
                 "automatic": p.automatic,
+                "reaction": p.reaction,
                 "to_long_name": getattr(p.to_node, "long_name", ""),
             }
 
-            reply_id = getattr(
-                getattr(getattr(p, "raw_mesh_packet", None), "decoded", None),
-                "reply_id",
-                None,
-            )
-            if reply_id:
+            if reply_id := _reply_id(p):
                 packet_dict["reply_id"] = reply_id
 
             packets_data.append(packet_dict)

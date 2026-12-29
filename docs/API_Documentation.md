@@ -93,6 +93,7 @@ Response Example
       "payload_size": 11,
       "details": null,
       "automatic": false,
+      "reaction": false,
       "to_long_name": "",
       "reply_id": 122
     }
@@ -113,6 +114,9 @@ Notes
   is `null` when Meshview cannot read the packet: it is damaged, encrypted, or holds neither decoded
   nor encrypted content. The sender sets the mark, so it is no proof. Direct messages have it too.
   Meshtastic knows it since protobufs 2.8.3.
+- `reaction` is `true` if the sender marked a public text message as a reaction to the one in `reply_id`, else `false`. Its
+  `payload` is usually an emoji, but can be any text. It is always `false` for a direct message.
+- `reply_id` is the `id` of the message that this one answers. It is left out if there is none.
 - `details` is `null` for ports 1, 3, 4, 5, 67, 70, 71 and 73, unless their content is damaged or it
   is a direct text message (port 1). For all other packets it is an object with `kind`, and the
   fields below. Texts come from the sender, so escape them.
@@ -153,6 +157,9 @@ Returns channels seen in a time period.
 Query Parameters
 - `period_type` (optional, string): `hour` or `day`. Default: `hour`.
 - `length` (optional, int): Number of periods to look back. Default: `24`.
+- `portnum` (optional, int): The channels of all stored packets of this type, whatever the period. Each entry of `presets`
+  then has a `count` of packets. For `portnum=1`, only messages to everyone count, so a channel with nothing but direct
+  messages is missing.
 
 Response Example
 ```json

@@ -135,6 +135,9 @@
     not. It is null when Meshview cannot read the packet: it is damaged, encrypted, or holds neither
     decoded nor encrypted content. The sender sets the mark, so it is no proof. Direct messages have
     it too.</p>
+    <p><code>reaction</code> is true if the sender marked a public text message as a reaction to the one in
+    <code>reply_id</code>. Its payload is usually an emoji, but can be any text. <code>reply_id</code> is the id
+    of the message that this one answers, and left out if there is none.</p>
     <table>
         <tr><th>kind</th><th>Other fields</th></tr>
         <tr><td>status</td><td>text</td></tr>
@@ -196,6 +199,7 @@
         <tr><th>Parameter</th><th>Description</th></tr>
         <tr><td>period_type</td><td>hour (default) or day</td></tr>
         <tr><td>length</td><td>Number of periods to look back (default 24)</td></tr>
+        <tr><td>portnum</td><td>The channels of all stored packets of this type, whatever the period, with a count in each entry of presets. For portnum=1, only messages to everyone count.</td></tr>
     </table>
 
     <div class="example">
