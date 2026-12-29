@@ -121,7 +121,7 @@ body { margin: 0; font-family: monospace; background: #121212; color: #eee; }
                           <b>Channel:</b> ${escapeHtml(node.channel)}<br>
                           <b>Model:</b> ${escapeHtml(node.hw_model)}<br>
                           <b>Role:</b> ${escapeHtml(node.role)}<br>`;
-        if(node.last_seen_us) popupContent+=`<b>Last seen:</b> ${timeAgoFromUs(node.last_seen_us)}<br>`;
+        if(node.last_seen_us) popupContent+=`<b>Last heard:</b> ${timeAgoFromUs(node.last_seen_us)}<br>`;
         if(node.firmware) popupContent+=`<b>Firmware:</b> ${escapeHtml(node.firmware)}<br>`;
 
         marker.on('click', e=>{

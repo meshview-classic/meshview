@@ -98,15 +98,15 @@
             <div><span class="legend-box" style="background-color: #049acd"></span><span data-translate-lang="neighbor">Neighbor</span></div>
         </div>
         <div>
-            <div><span class="legend-box circle" style="background-color: #ff5733"></span><code>ROUTER</code></div>
-            <div><span class="legend-box circle" style="background-color: #b65224"></span><code>ROUTER_LATE</code></div>
+            <div><span class="legend-box circle" style="background-color: #ff5733"></span><span>Router</span></div>
+            <div><span class="legend-box circle" style="background-color: #b65224"></span><span>Router Late</span></div>
         </div>
         <div>
-            <div><span class="legend-box circle" style="background-color: #007bff"></span><code>CLIENT</code></div>
-            <div><span class="legend-box circle" style="background-color: #00c3ff"></span><code>CLIENT_MUTE</code></div>
+            <div><span class="legend-box circle" style="background-color: #007bff"></span><span>Client</span></div>
+            <div><span class="legend-box circle" style="background-color: #00c3ff"></span><span>Client Mute</span></div>
         </div>
         <div>
-            <div><span class="legend-box circle" style="background-color: #049acd"></span><code>CLIENT_BASE</code></div>
+            <div><span class="legend-box circle" style="background-color: #049acd"></span><span>Client Base</span></div>
             <div><span class="legend-box circle" style="background-color: #ffbf00"></span><span data-translate-lang="other">Other</span></div>
         </div>
         <div>
@@ -323,7 +323,7 @@ function selectNode(id) {
     link.href = `/node/${n.node_id}`;
     document.getElementById("node-short-name").innerHTML =
         mv.shortNameHtml(n.node_id, n.short_name) || escapeHtml(mv.orMissing(null));
-    document.getElementById("node-role").textContent = mv.orMissing(n.role);
+    document.getElementById("node-role").textContent = mv.roleName(n.role);
     document.getElementById("node-hw-model").textContent = mv.orMissing(n.hw_model);
 }
 

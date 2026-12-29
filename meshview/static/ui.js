@@ -89,14 +89,16 @@
     };
 
     // Replaces the options after the first ("All"). The selected value stays selected, as the last
-    // option if it is not among them. Names come from the mesh, so they are set as text.
-    mv.fillSelect = function (select, values) {
+    // option if it is not among them. `label` gives the text of an option, its value stays. Names
+    // come from the mesh, so they are set as text.
+    mv.fillSelect = function (select, values, label = value => value) {
         const selected = select.value;
+        const add = value => select.add(new Option(label(value), value));
         select.length = 1;
-        for (const value of values) select.add(new Option(value, value));
+        for (const value of values) add(value);
         select.value = selected;
         if (select.value !== selected) {
-            select.add(new Option(selected, selected));
+            add(selected);
             select.value = selected;
         }
     };
@@ -310,6 +312,29 @@
         value === null || value === undefined || value === ""
             ? mv.t("missing", "N/A")
             : String(value);
+
+    /* ---------- Roles ---------- */
+
+    // The names of the Meshtastic apps, the same in every language. A Map, because a role from the
+    // mesh could be named like a property of an object, such as "constructor".
+    const ROLE_NAMES = new Map([
+        ["CLIENT", "Client"],
+        ["CLIENT_BASE", "Client Base"],
+        ["CLIENT_HIDDEN", "Client Hidden"],
+        ["CLIENT_MUTE", "Client Mute"],
+        ["LOST_AND_FOUND", "Lost and Found"],
+        ["REPEATER", "Repeater"],
+        ["ROUTER", "Router"],
+        ["ROUTER_CLIENT", "Router Client"],
+        ["ROUTER_LATE", "Router Late"],
+        ["SENSOR", "Sensor"],
+        ["TAK", "TAK"],
+        ["TAK_TRACKER", "TAK Tracker"],
+        ["TRACKER", "Tracker"],
+    ]);
+
+    // The name of a role: an unknown one as it is, a missing one "N/A". Escape the result as usual.
+    mv.roleName = role => ROLE_NAMES.get(role) ?? mv.orMissing(role);
 
     /* ---------- Times: microseconds since 1970, in the browser's language and zone ---------- */
 

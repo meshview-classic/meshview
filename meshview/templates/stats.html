@@ -225,7 +225,8 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
         return Array.from(counts, ([name, value]) => ({
             name,
-            label: name === "Unknown" ? mv.t("unknown", "Unknown") : name,
+            label: name === "Unknown" ? mv.t("unknown", "Unknown")
+                : field === "role" ? mv.roleName(name) : name,
             value,
         }));
     }

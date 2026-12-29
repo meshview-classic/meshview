@@ -220,7 +220,10 @@ or with `mv.closePopup(element)`. Clean up on its `mv:close` event. To enlarge a
   texts. It replaces `{n}` with the number. The language files hold `key_one` and `key_other` in
   English, plus `key_many` in Spanish and `key_few` and `key_many` in Russian.
 - The tests check that each text has the same placeholders in all languages.
-- Port, role, hardware and channel names stay as they are.
+- Port, hardware and channel names stay as they are.
+- Roles go through `mv.roleName`, which gives the names of the Meshtastic apps, the same in every
+  language. Escape the result. CSV files, the address and the API keep the raw value, such as
+  `ROUTER_LATE`.
 
 ## Text from the mesh
 

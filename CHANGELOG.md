@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### What you will notice
+- Roles carry the names of the Meshtastic apps, such as "Router Late" instead of `ROUTER_LATE`: on Nodes, the page of a node and its map, Live Map, Mesh Graphs and the role charts of Stats. CSV files, links and the API keep the values as before, and so does the kiosk on screen.
+- "Last Seen", and "Last Update" on the page of a node, are now "Last heard", as in the apps. The CSV file of Nodes has the new word as its column heading. Its values did not change.
+
 ## Meshview Classic 1.2.1 (December 29, 2026)
 
 This release makes the daily backup complete: before, it could miss the newest data. Short names now look as in the

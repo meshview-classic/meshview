@@ -8,6 +8,7 @@ import re
 import pytest
 from aiohttp.test_utils import TestClient, TestServer
 
+from meshtastic.protobuf.config_pb2 import Config
 from meshtastic.protobuf.portnums_pb2 import PortNum
 from meshview import web
 
@@ -150,6 +151,13 @@ def test_every_port_has_a_name_and_a_color():
     assert ports - names.keys() == set()
     assert names.keys() == colors.keys()
     assert len({colors[port] for port in ("36", "37", "65", "66")}) == 4
+
+
+def test_every_role_has_a_name():
+    source = (PACKAGE / "static" / "ui.js").read_text(encoding="utf-8")
+    table = re.search(r"ROLE_NAMES = new Map\(\[(.*?)\]\);", source, re.DOTALL)
+    names = dict(re.findall(r'''\["(\w+)", "([^"]+)"\]''', table[1] if table else ""))
+    assert names.keys() == set(Config.DeviceConfig.Role.keys())
 
 
 def base_name(key):

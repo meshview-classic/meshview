@@ -137,7 +137,7 @@
     </div>
     <div class="mv-card">
         <div><strong><span data-translate-lang="first_update">First Update</span>:</strong> <span id="info-first-update"></span></div>
-        <div><strong><span data-translate-lang="last_update">Last Update</span>:</strong> <span id="info-last-update"></span></div>
+        <div><strong><span data-translate-lang="last_update">Last heard</span>:</strong> <span id="info-last-update"></span></div>
         <div><strong><span data-translate-lang="firmware">Firmware</span>:</strong> <span id="info-firmware"></span></div>
         <div><strong><span data-translate-lang="statistics">Statistics</span>:</strong> <span id="info-stats">...</span></div>
         <div id="info-status-row" hidden><strong><span data-translate-lang="status">Status</span>:</strong> <span id="info-status"></span></div>
@@ -287,7 +287,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             channel: node.channel,
             lat: position?.[0].toFixed(6),
             lon: position?.[1].toFixed(6),
-            role: node.role,
+            role: mv.roleName(node.role),
             "hw-model": node.hw_model,
             "mqtt-gateway": node.is_mqtt_gateway ? mv.t("yes", "Yes") : mv.t("no", "No"),
             "first-update": mv.formatFullTime(node.first_seen_us),
@@ -392,9 +392,9 @@ document.addEventListener("DOMContentLoaded", async () => {
                 ${line(mv.t("node_id", "Node ID"), node.node_id)}
                 ${line(mv.t("hw_model", "Hardware Model"), node.hw_model)}
                 ${line(mv.t("channel", "Channel"), node.channel)}
-                ${line(mv.t("role", "Role"), node.role)}
+                ${line(mv.t("role", "Role"), mv.roleName(node.role))}
                 ${line(mv.t("firmware", "Firmware"), node.firmware)}
-                ${line(mv.t("last_update", "Last Update"), mv.formatFullTime(node.last_seen_us))}
+                ${line(mv.t("last_update", "Last heard"), mv.formatFullTime(node.last_seen_us))}
                 ${line(mv.t("first_update", "First Update"), mv.formatFullTime(node.first_seen_us))}
             </div>`;
     }

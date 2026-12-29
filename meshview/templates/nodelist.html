@@ -92,7 +92,7 @@
                 <th data-sort="last_long"><span data-translate-lang="last_long">Last Longitude</span> <span class="sort-icon"></span></th>
                 <th data-sort="channel"><span data-translate-lang="channel">Channel</span> <span class="sort-icon"></span></th>
                 <th data-sort="is_mqtt_gateway"><span data-translate-lang="mqtt_gateway">MQTT</span> <span class="sort-icon"></span></th>
-                <th data-sort="last_seen_us"><span data-translate-lang="last_seen">Last Seen</span> <span class="sort-icon"></span></th>
+                <th data-sort="last_seen_us"><span data-translate-lang="last_seen">Last heard</span> <span class="sort-icon"></span></th>
                 <th><span data-translate-lang="favorite">Favorite</span></th>
             </tr>
         </thead>
@@ -221,7 +221,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     function fillFilters() {
         for (const [field, select] of filters) {
             const values = new Set(allNodes.map(node => node[field]).filter(Boolean));
-            mv.fillSelect(select, [...values].sort());
+            mv.fillSelect(select, [...values].sort(), field === "role" ? mv.roleName : undefined);
         }
     }
 
@@ -266,7 +266,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             )}</a></td>
             <td>${orMissing(node.hw_model)}</td>
             <td>${orMissing(node.firmware)}</td>
-            <td>${orMissing(node.role)}</td>
+            <td>${escapeHtml(mv.roleName(node.role))}</td>
             <td>${orMissing(coordinate(node.last_lat, 7))}</td>
             <td>${orMissing(coordinate(node.last_long, 7))}</td>
             <td>${orMissing(node.channel)}</td>
@@ -289,11 +289,11 @@ document.addEventListener("DOMContentLoaded", async () => {
             )}</a>
             <div>${orMissing(node.hw_model)},
                 ${escapeHtml(mv.t("firmware", "Firmware"))} ${orMissing(node.firmware)}</div>
-            <div>${orMissing(node.role)}, ${orMissing(node.channel)}</div>
+            <div>${escapeHtml(mv.roleName(node.role))}, ${orMissing(node.channel)}</div>
             <div>ID: ${node.node_id}</div>
             <div>${escapeHtml(mv.t("location", "Location"))}:
                 ${position.some(Boolean) ? position.map(orMissing).join(", ") : orMissing(null)}</div>
-            <div>${escapeHtml(mv.t("last_seen", "Last Seen"))} ${lastSeenHtml(node.last_seen_us)}</div>
+            <div>${escapeHtml(mv.t("last_seen", "Last heard"))} ${lastSeenHtml(node.last_seen_us)}</div>
         </div>`;
     };
 

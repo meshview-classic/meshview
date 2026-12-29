@@ -278,9 +278,9 @@ function buildNodePopup(node){
         ${line(mv.t("node_id", "Node ID:"), node.node_id)}
         ${line(mv.t("channel_label", "Channel:"), node.channel)}
         ${line(mv.t("model_label", "Model:"), node.hw_model)}
-        ${line(mv.t("role_label", "Role:"), node.role)}
+        ${line(mv.t("role_label", "Role:"), mv.roleName(node.role))}
         ${line(mv.t("mqtt_gateway", "MQTT Gateway:"), node.is_mqtt_gateway ? mv.t("yes", "Yes") : mv.t("no", "No"))}
-        ${line(mv.t("last_seen", "Last seen:"), mv.timeAgo(node.last_seen_us))}
+        ${line(mv.t("last_seen", "Last heard:"), mv.timeAgo(node.last_seen_us))}
         ${line(mv.t("firmware", "Firmware:"), node.firmware)}
     </div>`;
 }
