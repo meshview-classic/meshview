@@ -113,6 +113,8 @@
     </table>
 
     <h3>Content</h3>
+    <p><code>long_name</code> and <code>short_name</code> are the names of the sender, empty when the
+    node is unknown, and null when it has not sent a name yet.</p>
     <p><code>payload</code> is text. It is <code>Did not decode</code> when the content is hidden,
     encrypted, not decoded or damaged, and <code>&lt;redacted&gt;</code> for a direct message.
     <code>payload_size</code> is the size of the content in bytes, also when it is not shown (null if

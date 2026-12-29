@@ -210,6 +210,29 @@ body.ready {
     font-size: 0.75rem;
 }
 
+/* A short name, from mv.shortNameHtml. The border keeps dark colors visible on dark pages. As an
+   inline block, it keeps the direction of its text to itself. */
+.mv-short-name {
+    display: inline-block;
+    min-width: calc(3.6em + 16px); /* the text has 3.6em, besides the padding */
+    max-width: 8em;
+    padding: 2px 8px;
+    overflow: hidden;
+    border-radius: 8px;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.22);
+    font-size: 0.8rem;
+    font-weight: 500;
+    line-height: 1.35;
+    text-align: center;
+    text-overflow: ellipsis;
+    vertical-align: middle;
+    white-space: nowrap;
+}
+/* In the white pop-ups of maps, light colors are the ones that need it. */
+[data-bs-theme="light"] .mv-short-name {
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.22);
+}
+
 /* ---------- Phones ---------- */
 @media (max-width: 768px) {
     .mv-menu {

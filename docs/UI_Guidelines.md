@@ -144,6 +144,10 @@ Live Map also saves its filters in the browser:
 - A packet that its sender marked as automatic: `mv.automaticHtml(packet)`, a robot sign with the
   words as tooltip and for screen readers, or nothing. `mv.messageRow` and `mv.portHtml` contain it
   already. Anyone can set the mark, so never write that a sender is a bot.
+- A short name: `mv.shortNameHtml(nodeId, shortName)`, a label in the color that the node has in the
+  Android app, or nothing without a name. Where a cell would be empty, follow it with
+  `|| escapeHtml(mv.orMissing(null))`. `mv.messageRow` contains it already. White pop-ups need
+  `data-bs-theme="light"` around it, for its border. `mv.nodeColors(nodeId)` gives the colors alone.
 - What a packet says: `mv.payloadText(packet)`, as plain text with a line break between lines. Never
   show `packet.payload` in its place, except as "Raw Payload" and in a CSV file. It puts the sender's
   text in quotation marks, so that it cannot pass for ours, except for normal text messages. Escape it

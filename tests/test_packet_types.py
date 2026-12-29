@@ -28,7 +28,7 @@ from meshtastic.protobuf.storeforward_pb2 import StoreAndForward
 from meshtastic.protobuf.telemetry_pb2 import Telemetry
 from meshview import database, mqtt_database, web
 from meshview.decode_payload import DECODE_MAP
-from meshview.models import Base, Packet
+from meshview.models import Base, Node, Packet
 from meshview.packet_details import DETAILS, DIRECT_IS_PRIVATE
 
 BROADCAST = 0xFFFFFFFF
@@ -377,6 +377,17 @@ async def test_a_direct_text_shows_the_mark_only(show):
 )
 async def test_no_mark_without_readable_content(show, packet):
     assert await show(packet, "automatic") == {"automatic": None}
+
+
+@pytest.mark.asyncio
+async def test_the_names_of_the_sender(show):
+    packet = stored(PortNum.TEXT_MESSAGE_APP, b"Hello")
+    assert await show(packet, "long_name", "short_name") == {"long_name": "", "short_name": ""}
+    packet.from_node = Node(id="!00000005", node_id=5, long_name="Hill Top", short_name="HILL")
+    assert await show(packet, "long_name", "short_name") == {
+        "long_name": "Hill Top",
+        "short_name": "HILL",
+    }
 
 
 NEEDLE = b"needle0123456789"

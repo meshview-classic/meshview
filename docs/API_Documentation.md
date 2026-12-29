@@ -85,6 +85,7 @@ Response Example
       "to_node_id": 4294967295,
       "portnum": 1,
       "long_name": "Alice",
+      "short_name": "ALIC",
       "payload": "Hello, all!",
       "payload_size": 11,
       "details": null,
@@ -98,6 +99,8 @@ Response Example
 ```
 
 Notes
+- `long_name` and `short_name` are the names of the sender. They are empty when the node is unknown,
+  and `null` when it has not sent a name yet. Texts come from the sender, so escape them.
 - `preset` is the radio preset that the packet was heard on, such as `LongFast`, or `null` when it is unknown.
 - `payload` is text. It is `Did not decode` when the content is hidden, encrypted, not decoded or
   damaged, and `<redacted>` for a direct message.

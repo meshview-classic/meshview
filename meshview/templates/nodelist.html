@@ -260,7 +260,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     const rowHtml = node => `
         <tr>
-            <td>${orMissing(node.short_name)}</td>
+            <td>${mv.shortNameHtml(node.node_id, node.short_name) || orMissing(null)}</td>
             <td><a href="/node/${node.node_id}">${escapeHtml(
                 mv.nodeName(node.long_name, node.node_id)
             )}</a></td>
@@ -280,7 +280,8 @@ document.addEventListener("DOMContentLoaded", async () => {
         return `
         <div class="mv-card small mb-2">
             <div class="d-flex justify-content-between fs-6">
-                <b>${escapeHtml(node.short_name || node.long_name || node.node_id)}</b>
+                <b>${mv.shortNameHtml(node.node_id, node.short_name)
+                    || escapeHtml(node.long_name || node.node_id)}</b>
                 ${starHtml(node)}
             </div>
             <a href="/node/${node.node_id}">${escapeHtml(

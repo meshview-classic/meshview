@@ -564,6 +564,30 @@
         list.before(head);
     };
 
+    // The colors of a node in the official Android app (NodeColors.kt): the last three bytes of its
+    // ID are red, green and blue. Anything but a number gives black.
+    mv.nodeColors = function (nodeId) {
+        const color = nodeId & 0xffffff;
+        const [r, g, b] = [color >> 16, (color >> 8) & 0xff, color & 0xff];
+        const light = (r * 0.299 + g * 0.587 + b * 0.114) / 255 > 0.5;
+        return {
+            background: `#${color.toString(16).padStart(6, "0")}`,
+            text: light ? "#000000" : "#ffffff",
+        };
+    };
+
+    // A short name as a label in the color of its node, or "" without one. The tooltip has the whole
+    // name, because the label cuts long ones.
+    mv.shortNameHtml = function (nodeId, shortName) {
+        const name = String(shortName ?? "").trim();
+        // Invisible characters alone are no name. Within one they stay: they join emoji.
+        if (!name.replace(/[\p{Cf}\s]/gu, "")) return "";
+        const html = escapeHtml(name);
+        const { background, text } = mv.nodeColors(nodeId);
+        return `<span class="mv-short-name" title="${html}"
+            style="background:${background};color:${text}">${html}</span>`;
+    };
+
     // The sign of a packet that its sender marked as automatic, or "". Anyone can set the mark, so
     // the words say who did. Only true counts: null means unknown, and older servers send nothing.
     mv.automaticHtml = function (packet) {
@@ -587,9 +611,10 @@
             <span><a href="/packet/${packet.id}" title="${escapeHtml(details)}">${escapeHtml(icon)}</a>
                 ${escapeHtml(mv.orMissing(packet.channel))}</span>
             <span>${escapeHtml(mv.orMissing(packet.preset))}</span>
-            <span><a href="/node/${packet.from_node_id}">${escapeHtml(
-                mv.nodeName(packet.long_name, packet.from_node_id)
-            )}</a> ${mv.automaticHtml(packet)}</span>
+            <span>${mv.shortNameHtml(packet.from_node_id, packet.short_name)}
+                <a href="/node/${packet.from_node_id}">${escapeHtml(
+                    mv.nodeName(packet.long_name, packet.from_node_id)
+                )}</a> ${mv.automaticHtml(packet)}</span>
             <span>${escapeHtml(mv.payloadText(packet)).replace(/\n/g, "<br>")}</span>`;
         return row;
     };

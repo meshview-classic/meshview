@@ -283,7 +283,6 @@ document.addEventListener("DOMContentLoaded", async () => {
         const texts = {
             "node-id": node.node_id,
             id: node.id,
-            "short-name": node.short_name,
             "long-name": node.long_name,
             channel: node.channel,
             lat: position?.[0].toFixed(6),
@@ -296,6 +295,8 @@ document.addEventListener("DOMContentLoaded", async () => {
             firmware: node.firmware,
         };
         for (const [name, text] of Object.entries(texts)) byId(`info-${name}`).textContent = mv.orMissing(text || null);
+        byId("info-short-name").innerHTML =
+            mv.shortNameHtml(node.node_id, node.short_name) || escapeHtml(mv.orMissing(null));
         byId("node-info").hidden = false;
         loadCounts(node);
         loadContact(node);
@@ -383,11 +384,11 @@ document.addEventListener("DOMContentLoaded", async () => {
     function mapPopupHtml(node) {
         const line = (label, text) => `<b>${escapeHtml(label)}:</b> ${escapeHtml(mv.orMissing(text || null))}<br>`;
         return `
-            <div style="font-size:0.9em">
+            <div data-bs-theme="light" style="font-size:0.9em">
                 <a href="/node/${node.node_id}" style="color:inherit; text-decoration:underline;">
                     <b>${escapeHtml(node.long_name || node.short_name || node.node_id)}</b>
                 </a>
-                ${node.short_name ? ` (${escapeHtml(node.short_name)})` : ""}<br>
+                ${mv.shortNameHtml(node.node_id, node.short_name)}<br>
                 ${line(mv.t("node_id", "Node ID"), node.node_id)}
                 ${line(mv.t("hw_model", "Hardware Model"), node.hw_model)}
                 ${line(mv.t("channel", "Channel"), node.channel)}
