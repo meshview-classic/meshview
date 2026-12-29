@@ -6,11 +6,44 @@
 folder.** From another folder it fails. The Meshtastic protobufs, which Meshview decodes packets with, are no longer
 part of the repository, so `git pull` alone removes them. Without this command, Meshview stops at the start and names it.
 
+### What you will notice
+- A PostgreSQL password with an encoded character works, such as `%40` for `@`. Before, Meshview did not start with it. `%%40` means the same.
+
 ### Commands and installation
+- `alembic` stops with a message when it cannot find the address of the database. Before, it created an empty `packets.db` and worked on that, always so in Docker. `create_migration.py` stops too, and no longer prints the address, which can hold a password.
+- If the address cannot be read, for example because of an `@` or `:` in the password, both say so without showing any of it.
+- The new environment variable `MESHVIEW_CONFIG` names the configuration file for Meshview and `alembic`. `--config` wins over it.
+- The Docker image sets `MESHVIEW_CONFIG` to `/etc/meshview/config.ini`. A container started with a command of its own, without `--config`, now reads that file instead of `/app/config.ini`. To keep the old one, add `--config /app/config.ini` to the command, or `-e MESHVIEW_CONFIG=/app/config.ini` to `docker run`.
 - pip now downloads the Meshtastic protobufs from GitHub, checks them and generates the Python code. The version is still 2.8.4, so Meshview decodes the same as before.
 - Installing needs access to GitHub as well as to PyPI. On Linux (x86, ARM 64 and ARMv7), macOS and Windows it needs nothing else. Other systems also need a C++ compiler and more time.
 - The published Docker images contain the protobufs already. If you build the image yourself, the build needs access to GitHub.
 - [Updating the protobufs](docs/Updating-Protobufs.md) takes one command that pins a release, and no separate environment.
+
+### Going back to 1.1.0
+Going back to 1.2.0 needs no command for the database. Start the older version with the same configuration and data.
+
+1.1.0 does not start with the database of 1.2.0 or later: its log says "Can't locate revision". Stop Meshview and undo
+the changes first. This is the recommended way: it keeps all packets and removes only the presets and relays.
+
+- **Docker:** run this with your container name, then start a container with the `1.1.0` image and the same volumes.
+
+  ```bash
+  docker run --rm --volumes-from meshview --entrypoint /opt/venv/bin/alembic ghcr.io/meshview-classic/meshview:1.2.1 downgrade 44612e74a798
+  ```
+
+  If your container starts with another `--config` path, add `-e MESHVIEW_CONFIG=PATH` with that path after `--rm`.
+  If it reaches PostgreSQL by a container name, add `--network NAME` there too, with the name of the network they share.
+
+- **Manual installation:** run these in your Meshview folder, then start Meshview. If your configuration is not
+  `config.ini` in that folder, put `MESHVIEW_CONFIG=PATH` before the first command.
+
+  ```bash
+  ./env/bin/alembic downgrade 44612e74a798
+  ```
+
+  ```bash
+  git checkout v1.1.0
+  ```
 
 ## Meshview Classic 1.2.0 (December 28, 2026)
 

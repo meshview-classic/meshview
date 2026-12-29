@@ -37,7 +37,8 @@ def get_alembic_config(database_url: str) -> Config:
     alembic_ini = Path(__file__).parent.parent / "alembic.ini"
 
     config = Config(str(alembic_ini))
-    config.set_main_option("sqlalchemy.url", database_url)
+    # A % has a meaning of its own there, and a password can hold one, as in %40.
+    config.set_main_option("sqlalchemy.url", database_url.replace("%", "%%"))
 
     return config
 

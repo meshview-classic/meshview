@@ -19,23 +19,12 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from alembic.config import Config
+from alembic.util import CommandError
 
 from alembic import command
 
-# Create Alembic config
+# Create Alembic config. alembic/env.py finds the database, if one is needed.
 alembic_cfg = Config("alembic.ini")
-
-# Set database URL from meshview config
-try:
-    from meshview.config import CONFIG
-
-    database_url = CONFIG["database"]["connection_string"]
-    alembic_cfg.set_main_option("sqlalchemy.url", database_url)
-    print(f"Using database URL from config: {database_url}")
-except Exception as e:
-    print(f"Warning: Could not load meshview config: {e}")
-    print("Using default database URL")
-    alembic_cfg.set_main_option("sqlalchemy.url", "sqlite+aiosqlite:///packets.db")
 
 # Generate blank migration
 try:
@@ -44,6 +33,9 @@ try:
     print("✓ Successfully created blank migration!")
     print("\nNow edit the generated file in alembic/versions/")
     print("Add your custom upgrade() and downgrade() logic")
+except CommandError as e:
+    print(f"✗ Error creating migration: {e}")
+    sys.exit(1)
 except Exception as e:
     print(f"✗ Error creating migration: {e}")
     import traceback

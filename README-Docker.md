@@ -163,6 +163,32 @@ docker compose pull
 docker compose up -d
 ```
 
+## Running Alembic
+
+Meshview updates its database by itself at the start. You need `alembic` only to look at the version of
+the database, or to undo changes before you go back to an older release. This shows the version:
+
+```bash
+docker exec meshview /opt/venv/bin/alembic current
+```
+
+Stop Meshview before you change the database, and run the command in a container of its own with the same
+volumes. Use the image your container has now, not the older one. For example, this is how you
+[go back to 1.1.0](CHANGELOG.md#going-back-to-110):
+
+```bash
+docker stop meshview
+docker run --rm --volumes-from meshview --entrypoint /opt/venv/bin/alembic \
+  ghcr.io/meshview-classic/meshview:1.2.1 downgrade 44612e74a798
+```
+
+`alembic` finds the database through the configuration file in the variable `MESHVIEW_CONFIG`, which the
+image sets to `/etc/meshview/config.ini`. If your container starts with another `--config` path, add
+`-e MESHVIEW_CONFIG=PATH` after `docker exec` or `docker run`.
+
+`--volumes-from` shares the volumes, but not the network. If Meshview reaches PostgreSQL by a container name, add
+`--network NAME` after `docker run`, with the name of the network they share. `docker network ls` lists them.
+
 ## Logs
 
 View container logs:

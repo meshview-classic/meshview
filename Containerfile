@@ -75,6 +75,9 @@ RUN apt-get update && \
 ARG GIT_REVISION=""
 ENV MESHVIEW_GIT_REVISION=${GIT_REVISION}
 
+# The default of --config, also for alembic
+ENV MESHVIEW_CONFIG=/etc/meshview/config.ini
+
 # Drop privileges
 USER ${APP_USER}
 

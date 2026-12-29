@@ -231,7 +231,20 @@ Database URL is read from `config.ini`:
 connection_string = sqlite+aiosqlite:///packets.db
 ```
 
-Alembic automatically uses this configuration through `meshview/migrations.py`.
+Meshview passes this address to Alembic through `meshview/migrations.py`. The `alembic` command and
+`create_migration.py` read it from the config themselves, in `alembic/env.py`. If they find no address, they
+stop with a message and change nothing.
+
+Run them in the Meshview folder. For a config with another name or place, set `MESHVIEW_CONFIG`:
+
+```bash
+MESHVIEW_CONFIG=/path/to/config.ini ./env/bin/alembic current
+```
+
+Do not use `alembic --config`: that option is for `alembic.ini`. For Docker, see
+[Running Alembic](../README-Docker.md#running-alembic).
+
+In a PostgreSQL address, encode special characters in the password, such as `%40` for `@`.
 
 ## Important Notes
 

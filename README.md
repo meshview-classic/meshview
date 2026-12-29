@@ -109,6 +109,8 @@ Then set the connection in `config.ini`:
 connection_string = postgresql+asyncpg://meshview:change_me@localhost:5432/meshview
 ```
 
+Encode special characters in the password: write `%40` for `@`, `%3A` for `:` and `%2F` for `/`.
+
 ### Deleting old data
 
 The database grows until you turn on the daily cleanup. It keeps the last 14 days here:
@@ -131,7 +133,7 @@ code 1, so that Docker or systemd can restart both.
 
 | Option of `mvrun.py` | What it does | Default |
 |---|---|---|
-| `--config` | The configuration file | `config.ini` |
+| `--config` | The configuration file | The variable `MESHVIEW_CONFIG`, else `config.ini` |
 | `--pid_dir` | The folder for the PID files | `.` |
 | `--py_exec` | The Python to run the two processes with | The one running `mvrun.py` |
 

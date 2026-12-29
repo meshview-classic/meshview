@@ -102,7 +102,11 @@ def main():
     parser = argparse.ArgumentParser(
         description="Run the database process and the web server together."
     )
-    parser.add_argument('--config', help="Path to the configuration file.", default='config.ini')
+    parser.add_argument(
+        '--config',
+        help="Path to the configuration file (default: MESHVIEW_CONFIG, else config.ini).",
+        default=os.environ.get('MESHVIEW_CONFIG') or 'config.ini',
+    )
     parser.add_argument('--pid_dir', help="PID files path.", default='.')
     parser.add_argument('--py_exec', help="Path to the Python executable.", default=sys.executable)
     args = parser.parse_args()
