@@ -8,6 +8,9 @@
 - "Seen By" on the page of a packet rates the SNR of each report as the Android app does: Good, Fair, Bad or None, by the radio preset. The pop-ups of its map show the word too. Reports without a known preset, such as those of older packets, or without a measurement keep the number alone.
 - The number beside a packet type, such as (67), is a lighter gray, because it was hard to read.
 
+### API
+- `/api/packets` has the new filters `channel`, `preset` and `before`. With `portnum=1`, the new fields `next_before` and `checked_until` say how to get older and newer messages.
+
 ## Meshview Classic 1.2.1 (December 29, 2026)
 
 This release makes the daily backup complete: before, it could miss the newest data. Short names now look as in the

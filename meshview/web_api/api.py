@@ -305,9 +305,10 @@ async def api_packets(request):
         # --- Parse query parameters ---
         packet_id_str = request.query.get("packet_id")
         limit_str = request.query.get("limit", "50")
-        since_str = request.query.get("since")
         portnum_str = request.query.get("portnum")
         contains = request.query.get("contains")
+        channel = request.query.get("channel") or None
+        preset = request.query.get("preset") or None
 
         # NEW — explicit filters
         from_node_id_str = request.query.get("from_node_id")
@@ -351,13 +352,15 @@ async def api_packets(request):
         except ValueError:
             limit = 50
 
-        # --- Parse since timestamp ---
-        since = None
-        if since_str:
-            try:
-                since = parse_db_int(since_str)
-            except ValueError:
-                logger.warning("Invalid 'since' value (expected microseconds): %r", since_str)
+        # --- Parse timestamps ---
+        times = {"since": None, "before": None}
+        for name in times:
+            value = request.query.get(name)
+            if value:
+                try:
+                    times[name] = parse_db_int(value)
+                except ValueError:
+                    logger.warning("Invalid %r value (expected microseconds): %r", name, value)
 
         # --- Parse portnum ---
         portnum = None
@@ -377,15 +380,23 @@ async def api_packets(request):
             return web.json_response({"packets": []})
 
         # --- Fetch packets using explicit filters ---
-        packets = await store.get_packets(
-            from_node_id=from_node_id,
-            to_node_id=to_node_id,
-            node_id=node_id,
-            portnum=portnum,
-            after=since,
-            contains=contains,
-            limit=limit,
-        )
+        filters = {
+            "from_node_id": from_node_id,
+            "to_node_id": to_node_id,
+            "node_id": node_id,
+            "after": times["since"],
+            "before": times["before"],
+            "channel": channel,
+            "preset": preset,
+            "contains": contains,
+            "limit": limit,
+        }
+        page = None
+        if portnum == PortNum.TEXT_MESSAGE_APP:
+            page = await store.get_text_page(**filters)
+            packets = page.packets
+        else:
+            packets = await store.get_packets(portnum=portnum, **filters)
 
         ui_packets = [Packet.from_model(p) for p in packets]
 
@@ -444,6 +455,11 @@ async def api_packets(request):
         response = {"packets": packets_data}
         if latest_import_time is not None:
             response["latest_import_time"] = latest_import_time
+        # Texts can be left out above, so their number does not tell whether older ones exist.
+        if page and page.next_before is not None:
+            response["next_before"] = page.next_before
+        if page and page.checked_until is not None:
+            response["checked_until"] = page.checked_until
 
         return web.json_response(response)
 

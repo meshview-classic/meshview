@@ -1,3 +1,4 @@
+from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from itertools import islice
 
@@ -16,7 +17,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import aliased
 
 from meshtastic.protobuf.portnums_pb2 import PortNum
-from meshview import database, models
+from meshview import database
 from meshview.models import Node, Packet, PacketSeen, Traceroute
 
 BROADCAST_NODE_ID = 0xFFFFFFFF
@@ -67,6 +68,136 @@ async def get_node(node_id):
         return result.scalar_one_or_none()
 
 
+def _packet_conditions(from_node_id, to_node_id, node_id, portnum, after, before):
+    conditions = []
+
+    # Strict FROM filter
+    if from_node_id is not None:
+        conditions.append(Packet.from_node_id == from_node_id)
+
+    # Strict TO filter
+    if to_node_id is not None:
+        conditions.append(Packet.to_node_id == to_node_id)
+
+    # Legacy node_id (either direction)
+    if node_id is not None:
+        conditions.append(or_(Packet.from_node_id == node_id, Packet.to_node_id == node_id))
+
+    # Port filter
+    if portnum is not None:
+        conditions.append(Packet.portnum == portnum)
+
+    # Timestamp filters using microseconds
+    if after is not None:
+        conditions.append(Packet.import_time_us > after)
+    if before is not None:
+        conditions.append(Packet.import_time_us < before)
+    return conditions
+
+
+async def _channel_conditions(session, conditions, channel, preset):
+    """Conditions for a channel, in capital or small letters, and for a preset or "unknown".
+
+    `conditions` are the others of the query: only the channels of its packets are compared.
+    """
+    added = []
+    if channel is not None:
+        # In Python, because SQLite knows the small letters of ASCII only.
+        names = await session.scalars(select(Packet.channel).where(*conditions).distinct())
+        wanted = channel.lower()
+        added.append(Packet.channel.in_([n for n in names if n and n.lower() == wanted]))
+    if preset == "unknown":
+        added.append(Packet.preset.is_(None))
+    elif preset is not None:
+        # A radio names the channel without a name after its preset, so that tells it as well.
+        added.append(
+            or_(Packet.preset == preset, and_(Packet.preset.is_(None), Packet.channel == preset))
+        )
+    return added
+
+
+@dataclass
+class TextPage:
+    """Text messages, newest first, and how to go on."""
+
+    packets: list[Packet]
+    next_before: int | None  # the `before` of the next page, None if nothing older is stored
+    checked_until: int | None  # the time of the newest stored text, also if it does not match
+
+
+async def get_text_page(
+    *,
+    from_node_id=None,
+    to_node_id=None,
+    node_id=None,
+    after=None,
+    before=None,
+    channel=None,
+    preset=None,
+    contains=None,
+    limit=50,
+) -> TextPage:
+    """One page of text messages. A search reads MAX_SEARCHED_TEXTS of them at most, so it can
+    find nothing and still have a next page. Messages of one time can be on two pages."""
+    conditions = _packet_conditions(
+        from_node_id, to_node_id, node_id, PortNum.TEXT_MESSAGE_APP, after, before
+    )
+    newest_first = Packet.import_time_us.desc()
+    async with database.async_session() as session:
+        # Before the messages: one that arrives in between must count as not checked.
+        checked_until = await session.scalar(
+            select(Packet.import_time_us)
+            .where(Packet.portnum == PortNum.TEXT_MESSAGE_APP, Packet.import_time_us.is_not(None))
+            .order_by(newest_first)
+            .limit(1)
+        )
+        if contains:
+            # Direct messages stay out, or the answer would tell what they contain. The "+ 0" keeps
+            # SQLite from using the index on to_node_id: most packets are broadcasts, so it would
+            # read nearly all of them.
+            conditions.append(Packet.to_node_id + 0 == BROADCAST_NODE_ID)
+        conditions += await _channel_conditions(session, conditions, channel, preset)
+
+        if contains:
+            # Compared here: SQL would stop at the first zero byte of the packet. The packet around
+            # the text can match too, so the caller checks the decoded text.
+            texts = (
+                await session.execute(
+                    select(Packet.id, Packet.payload, Packet.import_time_us)
+                    .where(*conditions)
+                    .order_by(newest_first)
+                    .limit(MAX_SEARCHED_TEXTS)
+                )
+            ).all()
+            wanted = contains.casefold()  # unlike lower(), gives Σ one form
+            found = (
+                (packet_id, time_us)
+                for packet_id, payload, time_us in texts
+                if payload and wanted in payload.decode("utf-8", errors="replace").casefold()
+            )
+            hits = list(islice(found, limit + 1))
+            last_us = None
+            if len(hits) > limit:
+                last_us = hits[limit - 1][1]
+            elif len(texts) == MAX_SEARCHED_TEXTS:
+                last_us = texts[-1].import_time_us
+            conditions = [Packet.id.in_([packet_id for packet_id, _ in hits[:limit]])]
+
+        rows = await session.scalars(
+            select(Packet).where(*conditions).order_by(newest_first).limit(limit + 1)
+        )
+        packets = rows.all()
+        if not contains:
+            last_us = packets[limit - 1].import_time_us if len(packets) > limit else None
+
+        next_before = None
+        if last_us is not None:
+            # Others can have the same time as the last one. The next page starts with them again,
+            # unless it would be this page once more.
+            next_before = last_us if last_us + 1 == before else last_us + 1
+        return TextPage(packets[:limit], next_before, checked_until)
+
+
 async def get_packets(
     from_node_id=None,
     to_node_id=None,
@@ -75,86 +206,47 @@ async def get_packets(
     after=None,
     contains=None,  # substring search
     limit=50,
+    before=None,
+    channel=None,
+    preset=None,
 ):
+    if portnum == PortNum.TEXT_MESSAGE_APP:
+        page = await get_text_page(
+            from_node_id=from_node_id,
+            to_node_id=to_node_id,
+            node_id=node_id,
+            after=after,
+            before=before,
+            channel=channel,
+            preset=preset,
+            contains=contains,
+            limit=limit,
+        )
+        return page.packets
+
     async with database.async_session() as session:
-        stmt = select(models.Packet)
-        conditions = []
-
-        # Strict FROM filter
-        if from_node_id is not None:
-            conditions.append(models.Packet.from_node_id == from_node_id)
-
-        # Strict TO filter
-        if to_node_id is not None:
-            conditions.append(models.Packet.to_node_id == to_node_id)
-
-        # Legacy node_id (either direction)
-        if node_id is not None:
-            conditions.append(
-                or_(
-                    models.Packet.from_node_id == node_id,
-                    models.Packet.to_node_id == node_id,
-                )
-            )
-
-        # Port filter
-        if portnum is not None:
-            conditions.append(models.Packet.portnum == portnum)
-
-        # Timestamp filter using microseconds
-        if after is not None:
-            conditions.append(models.Packet.import_time_us > after)
-
-        # Text messages are compared here: SQL would stop at the first zero byte of the packet.
-        # The packet around the text can match too, so the caller checks the decoded text.
-        if contains and portnum == PortNum.TEXT_MESSAGE_APP:
-            # Direct messages stay out, as below. The "+ 0" keeps SQLite from using the index on
-            # to_node_id: most packets are broadcasts, so it would read nearly all of them.
-            conditions.append(models.Packet.to_node_id + 0 == BROADCAST_NODE_ID)
-            texts = await session.execute(
-                select(models.Packet.id, models.Packet.payload)
-                .where(*conditions)
-                .order_by(models.Packet.import_time_us.desc())
-                .limit(MAX_SEARCHED_TEXTS)
-            )
-            wanted = contains.casefold()  # unlike lower(), gives Σ one form
-            found = (
-                packet_id
-                for packet_id, payload in texts
-                if payload and wanted in payload.decode("utf-8", errors="replace").casefold()
-            )
-            conditions = [models.Packet.id.in_(list(islice(found, limit)))]
+        conditions = _packet_conditions(from_node_id, to_node_id, node_id, portnum, after, before)
 
         # Case-insensitive substring search on payload (BLOB → TEXT)
-        elif contains:
+        if contains:
             window_start = datetime.now(timezone.utc) - CONTAINS_WINDOW  # noqa: UP017
-            conditions.append(
-                models.Packet.import_time_us > int(window_start.timestamp() * 1_000_000)
-            )
+            conditions.append(Packet.import_time_us > int(window_start.timestamp() * 1_000_000))
             conditions.append(_payload_contains(session.get_bind().dialect.name, contains))
             # Direct text messages are shown as "<redacted>", so they stay out as well.
             conditions.append(
                 or_(
-                    models.Packet.portnum.in_(SEARCHABLE_PORTS),
+                    Packet.portnum.in_(SEARCHABLE_PORTS),
                     and_(
-                        models.Packet.portnum == PortNum.TEXT_MESSAGE_APP,
-                        models.Packet.to_node_id == BROADCAST_NODE_ID,
+                        Packet.portnum == PortNum.TEXT_MESSAGE_APP,
+                        Packet.to_node_id == BROADCAST_NODE_ID,
                     ),
                 )
             )
 
-        # Apply WHERE conditions
-        if conditions:
-            stmt = stmt.where(and_(*conditions))
-
-        # Order by newest first
-        stmt = stmt.order_by(models.Packet.import_time_us.desc())
-
-        # Limit
-        stmt = stmt.limit(limit)
-
-        # Run query
-        result = await session.execute(stmt)
+        conditions += await _channel_conditions(session, conditions, channel, preset)
+        result = await session.execute(
+            select(Packet).where(*conditions).order_by(Packet.import_time_us.desc()).limit(limit)
+        )
         return result.scalars().all()
 
 

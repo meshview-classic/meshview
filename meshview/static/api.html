@@ -105,12 +105,21 @@
         <tr><td>packet_id</td><td>Return exactly one packet</td></tr>
         <tr><td>limit</td><td>Max number of results (1–100)</td></tr>
         <tr><td>since</td><td>Only packets newer than import_time_us</td></tr>
+        <tr><td>before</td><td>Only packets older than import_time_us</td></tr>
+        <tr><td>channel</td><td>Filter by channel, in capital or small letters</td></tr>
+        <tr><td>preset</td><td>Filter by radio preset, such as LongFast, or unknown. A name also finds packets without a preset on the channel of that name.</td></tr>
         <tr><td>from_node_id</td><td>Filter by sender node</td></tr>
         <tr><td>to_node_id</td><td>Filter by destination node</td></tr>
         <tr><td>node_id</td><td>Legacy: match either from or to</td></tr>
         <tr><td>portnum</td><td>Filter by port number</td></tr>
         <tr><td>contains</td><td>Substring filter for payload. Without portnum=1, searches only the last 24 hours, and only public text messages and ports 3, 4, 5, 67, 70, 71 and 73.</td></tr>
     </table>
+
+    <h3>Pages of messages</h3>
+    <p>With <code>portnum=1</code>, the answer has <code>next_before</code> when older messages are stored: use it as
+    <code>before</code> for the next page. A page can be empty and still have it, and a message can be on two
+    pages. <code>checked_until</code> is the time of the newest stored message, also if it does not match: use it
+    as <code>since</code> to ask only for what came later.</p>
 
     <h3>Content</h3>
     <p><code>long_name</code> and <code>short_name</code> are the names of the sender, empty when the

@@ -65,7 +65,10 @@ Query Parameters
 - `limit` (optional, int): Max packets to return, clamped 1-1000. Default: `50`.
 - `since` (optional, int): Only packets imported after this microsecond timestamp.
 - `portnum` (optional, int): Filter by port number.
-- `contains` (optional, string): Payload substring filter. Without `portnum=1` it searches only the last 24 hours, because the search cannot use an index, and only public text messages and the types whose content is always shown: ports 3, 4, 5, 67, 70, 71 and 73. With `portnum=1` it searches the newest 20,000 public messages; direct messages are never found.
+- `contains` (optional, string): Payload substring filter. Without `portnum=1` it searches only the last 24 hours, because the search cannot use an index, and only public text messages and the types whose content is always shown: ports 3, 4, 5, 67, 70, 71 and 73. With `portnum=1` it searches the newest 20,000 public messages in the time range; direct messages are never found.
+- `before` (optional, int): Only packets imported before this microsecond timestamp.
+- `channel` (optional, string): Only packets of this channel, in capital or small letters.
+- `preset` (optional, string): Only packets heard on this radio preset, such as `LongFast`. It also finds packets without a preset on the channel of exactly that name. `unknown` finds all packets without a preset.
 - `from_node_id` (optional, int): Filter by sender node ID.
 - `to_node_id` (optional, int): Filter by recipient node ID.
 - `node_id` (optional, int): Legacy filter matching either from or to node ID.
@@ -134,6 +137,11 @@ Notes
 - The text of a replayed Store & Forward message never shows: `payload` has `<hidden>` instead.
 - For `portnum=1` (text messages), packets are filtered to remove sequence-only payloads.
 - `latest_import_time` is returned when available for incremental polling (microseconds).
+- `next_before` is only there for `portnum=1`, when older messages are stored. Use it as `before` for the next page. A page
+  can be empty and still have it: sequence-only payloads are removed, and a search stops after 20,000 messages. Messages
+  imported at the same time can be on two pages, so compare their `id`.
+- `checked_until` is only there for `portnum=1`: the import time of the newest stored text message, also if it does not
+  match. Use it as `since` to ask only for what came later.
 
 ---
 
