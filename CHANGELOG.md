@@ -4,6 +4,8 @@
 
 ### What you will notice
 - Live Map shows how rough a position is. Most radios round it on purpose, often to 700 m or 3 km. A click on such a node draws a circle around it, and the pop-up says "within 2.9 km". Dots now stand exactly on the position that the node sent. Before, they were moved by up to 15 m.
+- Nodes at the same spot share one dot with their number on Live Map, and a click lists them. Before, they covered each other, and only the top one could be clicked. The dot is gray if they are on different channels, and the number counts only what the filters show.
+- The pop-ups of Live Map no longer hide under the legend and the other boxes, where there is room.
 - Chat reaches back to the oldest stored message: "Show older messages" below the list adds 100 at a time. Before, it showed the newest 100 of all channels only, so a quiet channel could look empty.
 - Chat has a tab for each radio preset, with a button for each of its channels, instead of the drop-down. Nodes on different presets cannot hear each other, so "Test" on two presets is two conversations. All channels with stored public messages are there, not only those of the last 24 hours. Old links keep working, and `/chat?preset=NarrowSlow` is new. Messages without a known preset are under "All Presets", and those on a channel named after a preset also under that preset.
 - Chat shows reactions as badges below their message, such as "👍 2", instead of a row for each. A click shows who sent them and when. A reaction whose message is not on the page stays a row, and so does every reaction in a search.

@@ -129,6 +129,28 @@
         border-bottom: 1px dotted #e0e0e0;
     }
     #unmapped-list li:last-child { border-bottom: none; }
+    /* The number on the dot of several nodes. Clicks go through to the dot. */
+    .spot-count {
+        color: #fff;
+        font: 700 13px/24px sans-serif;
+        text-align: center;
+        text-shadow: 0 0 3px #000, 0 0 1px #000;
+    }
+    .spot-list {
+        max-height: min(300px, 32vh);
+        margin-top: 4px;
+        overflow-y: auto;
+        overflow-wrap: anywhere;
+    }
+    .spot-list div { padding: 2px 0; }
+    .leaflet-popup-content .btn-link {
+        padding: 0;
+        border: 0;
+        font-size: inherit;
+        text-align: left;
+        vertical-align: baseline;
+    }
+
     .unmapped-node { font-weight: 400; color: #000; }
     .unmapped-empty { color: #666; font-style: italic; }
 
@@ -217,12 +239,20 @@ var trafficHeatLayer = L.heatLayer([], {
     }
 });
 // Data structures
-var nodes = [], markerById = {}, nodeMap = new Map();
+var nodes = [], nodeMap = new Map();
+// Nodes with the same position share a spot, { nodes, marker, label }, and markerById has its marker
+// for each of them. The label is the number, on the map while more than one node shows.
+var spots = new Map(), markerById = {};
 var nodesLoaded = false, nodesLoading = false;
 var selectedNodeId = null;
-var nodePopup = L.popup({ maxWidth: 320 }); // the only one of the page
+var nodePopup = L.popup({ maxWidth: 300, autoPan: false }); // the only one of the page
 // Wider circles say nothing on a map.
 const MAX_CIRCLE_METERS = 25000;
+// Anyone can send made-up nodes.
+const MAX_LISTED_NODES = 100;
+const MIXED_COLOR = "#5c636a"; // the nodes of a spot are on several channels
+// What the pop-up shows: one node, or the list of a spot.
+var opened = null; // { spot, node }, the node is null for the list
 var activeBlinks = new Map(), lastImportTime = null;
 var activePacketSeenHighlights = [];
 var mapInterval = 0;
@@ -271,17 +301,58 @@ function hashToColor(str){
     return c;
 }
 
-function buildNodePopup(node){
-    const displayName = node.long_name || node.short_name || mv.nodeName("", node.node_id);
+const withinText = radius =>
+    mv.t("position_within", "within {distance}").replace("{distance}", mv.distance(radius));
+
+// An element for a pop-up. A button with data-node shows that node, one without a value the list.
+// Leaflet's pop-ups are white.
+function popupElement(html, spot){
+    const element = document.createElement("div");
+    element.dataset.bsTheme = "light";
+    element.innerHTML = html;
+    element.querySelectorAll("button[data-node]").forEach(button => {
+        button.addEventListener("click", event => {
+            // The button is gone when Leaflet looks where the click was, so it would count as one
+            // on the map and close the pop-up.
+            event.stopPropagation();
+            const node = spot.nodes.find(n => String(n.key) === button.dataset.node);
+            node ? showNode(node) : showSpot(spot);
+            nodePopup.getElement()?.querySelector("button[data-node]")?.focus();
+        });
+    });
+    return element;
+}
+
+const displayName = node => node.long_name || node.short_name || mv.nodeName("", node.node_id);
+
+function buildListPopup(spot, shown){
+    const sorted = [...shown].sort((a, b) => displayName(a).localeCompare(displayName(b)));
+    const count = mv.plural("nodes_here", shown.length, { one: "{n} node", other: "{n} nodes" });
+    const radius = shown[0].radius;
+    const rest = sorted.length - MAX_LISTED_NODES;
+    return popupElement(`
+        <b>${escapeHtml(radius ? `${count}, ${withinText(radius)}` : count)}</b>
+        <div class="spot-list">${sorted.slice(0, MAX_LISTED_NODES).map(node => `
+            <div>${mv.shortNameHtml(node.node_id, node.short_name)}
+                <button type="button" class="btn btn-link" data-node="${escapeHtml(node.key)}">${
+                    escapeHtml(displayName(node))}</button></div>`).join("")}
+            ${rest > 0 ? `<div>${escapeHtml(mv.plural("nodes_more", rest,
+                { one: "and {n} more", other: "and {n} more" }))}</div>` : ""}
+        </div>`, spot);
+}
+
+function buildNodePopup(node, spot){
     const line = (label, value) => `<b>${escapeHtml(label)}</b> ${escapeHtml(mv.orMissing(value || null))}<br>`;
 
-    // Leaflet's pop-ups are white.
     const position = node.radius
-        ? line(mv.t("position_label", "Position:"),
-               mv.t("position_within", "within {distance}").replace("{distance}", mv.distance(node.radius)))
+        ? line(mv.t("position_label", "Position:"), withinText(node.radius))
         : "";
-    return `<div data-bs-theme="light">
-        <b><a href="/node/${node.node_id}">${escapeHtml(displayName)}</a></b>
+    const back = spot.nodes.filter(isShown).length > 1
+        ? `<button type="button" class="btn btn-link" data-node="">◀ ${
+            escapeHtml(mv.t("back_to_list", "Back to the list"))}</button><br>`
+        : "";
+    return popupElement(`${back}
+        <b><a href="/node/${node.node_id}">${escapeHtml(displayName(node))}</a></b>
         ${mv.shortNameHtml(node.node_id, node.short_name)}<br>
         ${line(mv.t("node_id", "Node ID:"), node.node_id)}
         ${line(mv.t("channel_label", "Channel:"), node.channel)}
@@ -290,8 +361,7 @@ function buildNodePopup(node){
         ${line(mv.t("mqtt_gateway", "MQTT Gateway:"), node.is_mqtt_gateway ? mv.t("yes", "Yes") : mv.t("no", "No"))}
         ${line(mv.t("last_seen", "Last heard:"), mv.timeAgo(node.last_seen_us))}
         ${line(mv.t("firmware", "Firmware:"), node.firmware)}
-        ${position}
-    </div>`;
+        ${position}`, spot);
 }
 
 function hashToUnit(str){
@@ -352,7 +422,7 @@ function fetchNewPackets(){
               const marker = markerById[pkt.from_node_id];
               const nodeData = nodeMap.get(pkt.from_node_id);
               if(marker && nodeData) {
-                  blinkNode(marker, nodeData.long_name, pkt.portnum, mv.payloadText(pkt));
+                  if(isShown(nodeData)) blinkNode(marker, nodeData, pkt.portnum, mv.payloadText(pkt));
               } else {
                   addUnmappedPacket(pkt, nodeData);
               }
@@ -518,27 +588,54 @@ loadNodes();
 function renderNodesOnMap(){
     nodes.forEach(node=>{
         if(isInvalidCoord(node)) return;
-
-        const color = hashToColor(node.channel);
-
-        const marker = L.circleMarker([node.lat, node.long], {
-            radius: node.isRouter ? 9 : 7,
-            color: "white",
-            fillColor: color,
-            fillOpacity: 1,
-            weight: 0.7
-        }).addTo(nodeLayer);
-
-        marker.nodeId = node.key;
-        marker.originalColor = color;
-        markerById[node.key] = marker;
-        marker.on('click', e => {
-            if(e.originalEvent){
-                L.DomEvent.stopPropagation(e.originalEvent);
-            }
-            showNode(node);
-        });
+        const position = `${node.lat},${node.long}`;
+        if(!spots.has(position)) spots.set(position, createSpot(node));
+        const spot = spots.get(position);
+        spot.nodes.push(node);
+        markerById[node.key] = spot.marker;
     });
+}
+
+function createSpot({ lat, long }){
+    const spot = {
+        nodes: [],
+        marker: L.circleMarker([lat, long], { color: "white", fillOpacity: 1, weight: 0.7 }),
+        label: L.marker([lat, long], { interactive: false, keyboard: false })
+    };
+    spot.marker.on('click', e => {
+        if(e.originalEvent){
+            L.DomEvent.stopPropagation(e.originalEvent);
+        }
+        showSpot(spot);
+    });
+    return spot;
+}
+
+const spotOf = node => spots.get(`${node.lat},${node.long}`);
+
+// Draws a spot for the nodes that the filters show.
+function updateSpot(spot){
+    const { marker, label } = spot;
+    const shown = spot.nodes.filter(isShown);
+    if(!shown.length){
+        clearBlinkForMarker(marker);
+        nodeLayer.removeLayer(marker);
+        nodeLayer.removeLayer(label);
+        return;
+    }
+    const colors = new Set(shown.map(node => hashToColor(node.channel)));
+    marker.originalColor = colors.size > 1 ? MIXED_COLOR : [...colors][0];
+    // A flashing dot gets the color when it is done.
+    if(!activeBlinks.has(marker)) marker.setStyle({ fillColor: marker.originalColor });
+    marker.setRadius(shown.length > 1 ? 12 : shown[0].isRouter ? 9 : 7);
+    marker.setStyle({ weight: shown.length > 1 ? 2 : 0.7 });
+    nodeLayer.addLayer(marker);
+    if(shown.length > 1){
+        label.setIcon(L.divIcon({ className: "spot-count", html: String(shown.length), iconSize: [24, 24] }));
+        nodeLayer.addLayer(label);
+    } else {
+        nodeLayer.removeLayer(label);
+    }
 }
 
 /* ======================================================
@@ -660,21 +757,63 @@ function renderUnmappedPackets(){
 
 // The pop-up, the circle of a rounded position and the links of a node.
 function showNode(node){
-    const marker = markerById[node.key];
-    openPopup(marker, buildNodePopup(node), node.radius, hashToColor(node.channel));
+    const spot = spotOf(node);
+    openPopup(spot, node, buildNodePopup(node, spot), node.radius, hashToColor(node.channel));
     loadEdges(node);
 }
 
-function openPopup(marker, content, radius, color){
-    map.closePopup();
-    if(radius && radius <= MAX_CIRCLE_METERS){
-        L.circle(marker.getLatLng(), { radius, color, weight: 2, fillOpacity: 0.15, interactive: false })
-            .addTo(circleLayer).bringToBack();
-    }
-    nodePopup.setLatLng(marker.getLatLng()).setContent(content).openOn(map);
+// A click on a dot: its node, or the list if the filters show several.
+function showSpot(spot){
+    const shown = spot.nodes.filter(isShown);
+    if(shown.length === 1) return showNode(shown[0]);
+    closeNode();
+    openPopup(spot, null, buildListPopup(spot, shown), shown[0].radius, spot.marker.originalColor);
 }
 
-map.on("popupclose", () => circleLayer.clearLayers());
+function openPopup(spot, node, content, radius, color){
+    map.closePopup();
+    const latLng = spot.marker.getLatLng();
+    if(radius && radius <= MAX_CIRCLE_METERS){
+        L.circle(latLng, { radius, color, weight: 2, fillOpacity: 0.15, interactive: false })
+            .addTo(circleLayer).bringToBack();
+    }
+    nodePopup.setLatLng(latLng).setContent(content).openOn(map);
+    opened = { spot, node };
+    uncoverPopup();
+}
+
+map.on("popupclose", () => {
+    circleLayer.clearLayers();
+    opened = null;
+});
+
+// Moves the map as little as possible until the pop-up is on it and nothing lies on top. If there is
+// no room for that, it is only kept on the map.
+function uncoverPopup(){
+    const rect = element => element.getBoundingClientRect();
+    const box = rect(nodePopup.getElement());
+    const area = rect(map.getContainer());
+    const covers = ["#map-legend", "#unmapped-packets", ".leaflet-control-layers", ".leaflet-control-zoom"]
+        .map(selector => document.querySelector(selector)).filter(Boolean).map(rect);
+    const GAP = 6;
+    // Where the pop-up can go: as it is, at an edge of the map, or beside one of the boxes.
+    const moves = (start, end, low, high) => [
+        0, area[low] + GAP - start, area[high] - GAP - end,
+        ...covers.flatMap(cover => [cover[high] + GAP - start, cover[low] - GAP - end])
+    ];
+    const onMap = ([x, y]) =>
+        box.left + x >= area.left && box.right + x <= area.right
+        && box.top + y >= area.top && box.bottom + y <= area.bottom;
+    const isClear = ([x, y]) => covers.every(cover =>
+        box.right + x <= cover.left || box.left + x >= cover.right
+        || box.bottom + y <= cover.top || box.top + y >= cover.bottom);
+    const length = ([x, y]) => Math.hypot(x, y);
+    const possible = moves(box.left, box.right, "left", "right")
+        .flatMap(x => moves(box.top, box.bottom, "top", "bottom").map(y => [x, y]))
+        .filter(onMap).sort((a, b) => length(a) - length(b));
+    const best = possible.find(isClear) || possible[0];
+    if(best && length(best) > 0) map.panBy([-best[0], -best[1]], { animate: false });
+}
 
 function closeNode(){
     edgeLayer.clearLayers();
@@ -699,6 +838,7 @@ async function loadEdges(node){
             const color = edge.type === "neighbor" ? "#049acd" : "orange";
             const fLatLng = getNodeLatLng(f);
             const tLatLng = getNodeLatLng(t);
+            if(fLatLng.lat === tLatLng.lat && fLatLng.lng === tLatLng.lng) return; // at one spot
             const line  = L.polyline([[fLatLng.lat, fLatLng.lng], [tLatLng.lat, tLatLng.lng]], {
                 color, weight: 3
             }).addTo(edgeLayer);
@@ -854,7 +994,7 @@ async function showPacketSeenNodes(pkt){
     }
 }
 
-function blinkNode(marker,longName,portnum,text){
+function blinkNode(marker,node,portnum,text){
     if(!isNodeVisibleForPackets(marker)) return;
 
     if(activeBlinks.has(marker)){
@@ -866,7 +1006,7 @@ function blinkNode(marker,longName,portnum,text){
     const blinkDurationMs = map.hasLayer(packetSeenLayer) ? 15000 : tooltipDurationMs;
     const fastBlinkStartMs = blinkDurationMs - 3000;
     const blinkColor = "yellow";
-    const safeName = escapeHtml(mv.nodeName(longName, marker.nodeId));
+    const safeName = escapeHtml(mv.nodeName(node.long_name, node.key));
     const portLabel = portMap[portnum] || `Port ${portnum ?? "?"}`;
     const payloadText = text.trim();
     const showPayload = isTextPort(portnum) && payloadText;
@@ -1026,28 +1166,25 @@ function saveFiltersToLocalStorage(){
     localStorage.setItem("mapFilters", JSON.stringify(state));
 }
 
+function isShown(node){
+    return (!routerOnlyBox.checked || node.isRouter)
+        && (!mqttOnlyBox.checked || node.is_mqtt_gateway)
+        && Boolean(channelBoxes.get(node.channel)?.checked);
+}
+
 function updateNodeVisibility(){
     if(!map.hasLayer(nodeLayer)) return;
+    spots.forEach(updateSpot);
+    if(!opened) return;
 
-    const routerOnly = routerOnlyBox.checked;
-    const mqttOnly = mqttOnlyBox.checked;
-
-    nodes.forEach(n=>{
-        const marker = markerById[n.key];
-        if(marker){
-            const visible =
-                (!routerOnly || n.isRouter) &&
-                (!mqttOnly || n.is_mqtt_gateway) &&
-                channelBoxes.get(n.channel)?.checked;
-
-            if(visible){
-                nodeLayer.addLayer(marker);
-            } else {
-                clearBlinkForMarker(marker);
-                nodeLayer.removeLayer(marker);
-            }
-        }
-    });
+    // What the pop-up shows can be hidden now, or other nodes at its spot.
+    const { spot, node } = opened;
+    if(node ? !isShown(node) : !spot.nodes.some(isShown)){
+        map.closePopup();
+        closeNode();
+    } else if(!node){
+        showSpot(spot);
+    }
 }
 
 /* ======================================================
