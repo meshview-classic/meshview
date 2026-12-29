@@ -336,6 +336,47 @@
     // The name of a role: an unknown one as it is, a missing one "N/A". Escape the result as usual.
     mv.roleName = role => ROLE_NAMES.get(role) ?? mv.orMissing(role);
 
+    /* ---------- Signal ---------- */
+
+    // The spreading factor of each radio preset that mqtt_store.py knows.
+    const SPREADING_FACTORS = new Map([
+        ["ShortFast", 7], ["ShortTurbo", 7], ["NarrowFast", 7], ["TinyFast", 7],
+        ["ShortSlow", 8], ["NarrowSlow", 8], ["TinySlow", 8],
+        ["MediumFast", 9], ["MediumTurbo", 9], ["LiteFast", 9],
+        ["MediumSlow", 10], ["LiteSlow", 10],
+        ["LongFast", 11], ["LongMod", 11], ["LongModerate", 11], ["LongTurbo", 11],
+        ["LongSlow", 12], ["VeryLongSlow", 12], ["VLongSlow", 12],
+    ]);
+
+    // The rating of the Meshtastic Android app: "good", "fair", "bad" or "none", by how far the SNR
+    // is above the limit of the preset. null without a known preset or a measurement. An SNR and
+    // RSSI of 0 together mean "not measured".
+    mv.signalQuality = function (snr, rssi, preset) {
+        const factor = SPREADING_FACTORS.get(preset);
+        if (factor === undefined || snr === null || snr === undefined) return null;
+        if (snr === 0 && rssi === 0) return null;
+        const margin = snr - (-7.5 - 2.5 * (factor - 7));
+        if (margin > 0) return "good";
+        if (margin > -5.5) return "fair";
+        return margin >= -7.5 ? "bad" : "none";
+    };
+
+    const SIGNAL_WORDS = {
+        good: () => mv.t("signal_good", "Good"),
+        fair: () => mv.t("signal_fair", "Fair"),
+        bad: () => mv.t("signal_bad", "Bad"),
+        none: () => mv.t("signal_none", "None"),
+    };
+
+    // The SNR, and its rating if it has one.
+    mv.signalHtml = function (snr, rssi, preset) {
+        const number = escapeHtml(mv.orMissing(snr));
+        const quality = mv.signalQuality(snr, rssi, preset);
+        return quality
+            ? `${number} <span class="mv-signal-${quality}">${escapeHtml(SIGNAL_WORDS[quality]())}</span>`
+            : number;
+    };
+
     /* ---------- Times: microseconds since 1970, in the browser's language and zone ---------- */
 
     function formatDate(us, options) {

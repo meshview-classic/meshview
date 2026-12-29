@@ -10,7 +10,7 @@ from aiohttp.test_utils import TestClient, TestServer
 
 from meshtastic.protobuf.config_pb2 import Config
 from meshtastic.protobuf.portnums_pb2 import PortNum
-from meshview import web
+from meshview import mqtt_store, web
 
 PACKAGE = pathlib.Path(__file__).parent.parent / "meshview"
 TEMPLATES = PACKAGE / "templates"
@@ -158,6 +158,13 @@ def test_every_role_has_a_name():
     table = re.search(r"ROLE_NAMES = new Map\(\[(.*?)\]\);", source, re.DOTALL)
     names = dict(re.findall(r'''\["(\w+)", "([^"]+)"\]''', table[1] if table else ""))
     assert names.keys() == set(Config.DeviceConfig.Role.keys())
+
+
+def test_every_preset_has_a_spreading_factor():
+    source = (PACKAGE / "static" / "ui.js").read_text(encoding="utf-8")
+    table = re.search(r"SPREADING_FACTORS = new Map\(\[(.*?)\]\);", source, re.DOTALL)
+    factors = dict(re.findall(r'''\["(\w+)", (\d+)\]''', table[1] if table else ""))
+    assert factors.keys() == mqtt_store.PRESET_NAMES
 
 
 def base_name(key):

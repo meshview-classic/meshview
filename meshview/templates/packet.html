@@ -283,7 +283,7 @@
                 ${distance}<br>
                 <b>${mv.t("signal", "Signal")}</b><br>
                 RSSI: ${mv.orMissing(s.rx_rssi)}<br>
-                SNR: ${mv.orMissing(s.rx_snr)}<br><br>
+                SNR: ${mv.signalHtml(s.rx_snr, s.rx_rssi, s.preset)}<br><br>
                 <b>${mv.t("hops", "Hops")}</b>: ${hops}/${mv.orMissing(s.hop_start)}
             </div>`);
     }
@@ -319,7 +319,7 @@
                         <tr>
                             <td>${mv.nodeLinkHtml(s.node_id, nodeName(s.node_id))}</td>
                             <td>${mv.orMissing(s.rx_rssi)}</td>
-                            <td>${mv.orMissing(s.rx_snr)}</td>
+                            <td>${mv.signalHtml(s.rx_snr, s.rx_rssi, s.preset)}</td>
                             <td>${hops}/${mv.orMissing(s.hop_start)}</td>
                             <td>${relayedBy(s)}</td>
                             <td>${escapeHtml(mv.orMissing(s.channel))}</td>

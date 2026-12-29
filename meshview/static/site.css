@@ -92,6 +92,21 @@ body.ready {
     background: #2a2a2a;
 }
 
+/* The word after the SNR, from mv.signalHtml. Only in tables: the white pop-ups of maps show it in
+   their own text color. */
+.mv-table .mv-signal-good {
+    color: #3fb86d;
+}
+.mv-table .mv-signal-fair {
+    color: #e8a33e;
+}
+.mv-table .mv-signal-bad {
+    color: #ff8800;
+}
+.mv-table .mv-signal-none {
+    color: #ff897d;
+}
+
 /* A payload row follows its packet's row and shows while that one has the class "expanded". */
 .mv-table tbody .payload-row {
     display: none;
