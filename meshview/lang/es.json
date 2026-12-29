@@ -73,6 +73,9 @@
 
   "chat": {
     "replying_to": "Respondiendo a:",
+    "all_presets": "Todos los preajustes",
+    "unknown_preset": "Preajuste desconocido",
+    "more_channels": "Más...",
     "search_placeholder": "Buscar mensajes...",
     "show_older": "Mostrar mensajes más antiguos",
     "nothing_yet": "Aún no se ha encontrado nada, pero hay mensajes más antiguos guardados.",

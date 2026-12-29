@@ -55,6 +55,7 @@ Always small: `btn btn-sm` and one of these.
 | `btn-danger` | clear or reset | Clear Filters |
 | `btn-warning` | favorites | Show Favorites |
 | `btn-outline-secondary text-light` | everything else | Expand, Pause, Next |
+| `btn-light` with `aria-current="true"` | the chosen one of a row, the others as above | the channels of Chat |
 
 A short message about a button goes beside it with `mv.note(button, text)`, never in an `alert()`. It
 disappears after 5 seconds. With `mv.note(button, text, { stays: true })` it stays until your page
@@ -67,6 +68,9 @@ to copy by hand.
 Put them in a `mv-tools` row, with `form-select form-select-sm` or `form-control form-control-sm`.
 A channel filter starts on "All Channels", and `mv.loadChannels(select)` adds the rest. If it stands
 alone, give it a "Channel" label.
+
+Chat has a tab for each preset and a button for each of its channels instead, because it shows conversations.
+They list the channels with stored public messages, from `/api/channels?portnum=1`.
 
 For a list of packets, use `mv.channelFilter(select)` instead, after `mv.ready`. A channel used on
 several radio presets then has one entry for each, such as "Test (NarrowSlow)". It reads `channel` and
@@ -109,7 +113,7 @@ functions are in `ui.js`, under "The address":
 | | `sort` | the `data-sort` name of a column | `short_name` |
 | | `order` | `asc`, `desc` | `asc` |
 | `/chat`, `/firehose` | `channel` | channel name | all |
-| | `preset` | preset name, `unknown`; only together with `channel` | all |
+| | `preset` | preset name, `unknown`; on `/firehose` only together with `channel` | all |
 | `/chat` | `search` | text, trimmed | none |
 | `/top` | `channel` | channel name | all |
 | | `page` | from 1 | 1 |

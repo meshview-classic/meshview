@@ -4,6 +4,7 @@
 
 ### What you will notice
 - Chat reaches back to the oldest stored message: "Show older messages" below the list adds 100 at a time. Before, it showed the newest 100 of all channels only, so a quiet channel could look empty.
+- Chat has a tab for each radio preset, with a button for each of its channels, instead of the drop-down. Nodes on different presets cannot hear each other, so "Test" on two presets is two conversations. All channels with stored public messages are there, not only those of the last 24 hours. Old links keep working, and `/chat?preset=NarrowSlow` is new. Messages without a known preset are under "All Presets", and those on a channel named after a preset also under that preset.
 - Chat has a search for public messages, in the chosen channel. Direct messages are never found.
 - Roles carry the names of the Meshtastic apps, such as "Router Late" instead of `ROUTER_LATE`: on Nodes, the page of a node and its map, Live Map, Mesh Graphs, the role charts of Stats, the kiosk and the traceroute pictures at `/graph/traceroute/{packet_id}`. CSV files, links and the API keep the values as before.
 - "Last Seen", and "Last Update" on the page of a node, are now "Last heard", as in the apps. "First Update" there is "First heard". The CSV file of Nodes has the new word as its column heading. Its values did not change.

@@ -116,7 +116,7 @@
         }
     };
 
-    // The channel filter of Chat and See Everything, kept in the address as `channel` and `preset`.
+    // The channel filter of See Everything, kept in the address as `channel` and `preset`.
     // A channel used on several known presets gets one entry for each, and one for "unknown". Every
     // entry holds its channel and preset as data, because a channel can be named like another entry.
     // Call it after mv.ready.

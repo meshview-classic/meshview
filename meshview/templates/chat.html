@@ -8,10 +8,6 @@
 <input type="search" id="message-search" class="form-control form-control-sm" maxlength="200"
        placeholder="Search messages..." aria-label="Search messages..." autocomplete="off"
        data-translate-lang-placeholder="search_placeholder">
-<label for="channel-filter" class="small" data-translate-lang="channel">Channel</label>
-<select id="channel-filter" class="form-select form-select-sm">
-    <option value="" data-translate-lang="all_channels">All Channels</option>
-</select>
 {% endblock %}
 
 {% block css %}
@@ -23,8 +19,46 @@
 #chat-log > .flash { animation: flash 3.5s ease-out; }
 
 #message-search { width: 240px; }
+
+/* The presets as tabs, and the channels of the chosen one as buttons. */
+#preset-tabs { margin-bottom: 10px; }
+#preset-tabs .nav-link {
+    padding: 5px 12px;
+    color: var(--bs-link-color);
+}
+#preset-tabs .active { color: #fff; }
+#channel-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 12px;
+}
+#preset-tabs .nav-link,
+#channel-buttons button {
+    max-width: calc(20ch + 26px); /* anyone can invent a name */
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+#more-channels {
+    width: auto;
+    max-width: calc(20ch + 40px);
+}
+#more-channels[aria-current] { border-color: #fff; }
+
 @media (max-width: 768px) {
+    .mv-tools,
     #message-search { width: 100%; }
+    /* Each stays in one row and scrolls sideways, as the menu does. */
+    #preset-tabs,
+    #channel-buttons {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        overflow-y: hidden;
+        scrollbar-width: none;
+    }
+    #preset-tabs > *,
+    #channel-buttons > * { flex: none; }
 }
 
 .replying-to {
@@ -37,6 +71,8 @@
 {% endblock %}
 
 {% block body %}
+<ul class="nav nav-tabs" id="preset-tabs" hidden></ul>
+<div id="channel-buttons" role="group"></div>
 <div class="mv-messages" id="chat-log"></div>
 <p class="mv-empty" id="chat-empty" hidden></p>
 <p class="text-center mt-3">
@@ -48,7 +84,8 @@
 document.addEventListener("DOMContentLoaded", async () => {
     const list = document.getElementById("chat-log");
     const empty = document.getElementById("chat-empty");
-    const select = document.getElementById("channel-filter");
+    const presetTabs = document.getElementById("preset-tabs");
+    const channelButtons = document.getElementById("channel-buttons");
     const searchBox = document.getElementById("message-search");
     const olderButton = document.getElementById("show-older");
     const handled = new Map(); // packet id -> { packet, row }; the filter left it out if row is null
@@ -57,7 +94,11 @@ document.addEventListener("DOMContentLoaded", async () => {
     const LATE_PRESET_US = 30 * 1e6;
     // After this many pages, a refresh starts the list again, such as in a tab that was asleep.
     const MAX_REFRESH_PAGES = 10;
-    let search = "";
+    const MAX_BUTTONS = 6;
+    // The filters, as in the address: null for all presets or all channels. A preset can also be
+    // "unknown".
+    const chosen = { preset: null, channel: null, search: "" };
+    let counts = []; // of the stored messages: { channel, preset, count }
     // These belong to the messages on show, and restart() sets them back.
     let checkedUntil = null; // the server has looked at all messages up to this time
     let olderThan = null; // where "Show older messages" goes on, null if there are none
@@ -78,13 +119,134 @@ document.addEventListener("DOMContentLoaded", async () => {
         return line;
     }
 
+    const sameChannel = (a, b) => (a || "").toLowerCase() === (b || "").toLowerCase();
+
+    // A radio names its channel without a name after the preset, so that tells the preset as well.
+    const onPreset = ({ preset, channel }, wanted) =>
+        wanted === "unknown" ? !preset : (preset || channel) === wanted;
+
+    const inView = packet =>
+        (!chosen.preset || onPreset(packet, chosen.preset))
+        && (!chosen.channel || sameChannel(packet.channel, chosen.channel));
+
+    // The channels with messages on a preset, or on any, the busiest first. "Test" and "test" are
+    // one channel, spelled like the first of them.
+    function channelsOf(preset) {
+        const channels = new Map();
+        for (const entry of counts) {
+            if (!entry.channel || (preset && !onPreset(entry, preset))) continue;
+            const key = entry.channel.toLowerCase();
+            if (!channels.has(key)) channels.set(key, { name: entry.channel, count: 0 });
+            channels.get(key).count += entry.count || 0;
+        }
+        return busiestFirst([...channels.values()]);
+    }
+
+    const busiestFirst = list =>
+        list.sort((a, b) => b.count - a.count || a.name.localeCompare(b.name)).map(({ name }) => name);
+
+    function presetNames() {
+        const known = new Set(counts.map(({ preset }) => preset).filter(Boolean));
+        return busiestFirst([...known].map(name => ({
+            name,
+            count: counts.filter(entry => onPreset(entry, name))
+                .reduce((sum, { count }) => sum + (count || 0), 0),
+        })));
+    }
+
+    // Names come from the mesh and from the address, so they are set as text.
+    function filterButton(text, isChosen, classes, choice) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = classes;
+        button.textContent = button.title = text;
+        if (isChosen) button.setAttribute("aria-current", "true");
+        button.addEventListener("click", () => choose(choice));
+        return button;
+    }
+
+    // Replaces the content of a row, keeps the focus on what is chosen, and shows it on phones.
+    function fillRow(row, children) {
+        const focused = row.contains(document.activeElement);
+        row.replaceChildren(...children);
+        const current = row.querySelector("[aria-current]");
+        if (!current) return;
+        if (focused) current.focus();
+        const [outer, inner] = [row, current].map(element => element.getBoundingClientRect());
+        row.scrollLeft += inner.left + inner.width / 2 - (outer.left + outer.width / 2);
+    }
+
+    function showFilters() {
+        const presets = presetNames();
+        if (chosen.preset && !presets.includes(chosen.preset)) presets.push(chosen.preset);
+        presetTabs.hidden = presets.length < 2 && !chosen.preset;
+        fillRow(presetTabs, [null, ...presets].map(preset => {
+            const isChosen = preset === chosen.preset;
+            let text = preset ?? mv.t("all_presets", "All Presets");
+            if (preset === "unknown") text = mv.t("unknown_preset", "Unknown preset");
+            const item = document.createElement("li");
+            item.className = "nav-item";
+            item.append(filterButton(text, isChosen, `nav-link${isChosen ? " active" : ""}`, { preset }));
+            return item;
+        }));
+
+        const channels = channelsOf(chosen.preset);
+        const isCurrent = channel => sameChannel(channel, chosen.channel);
+        const shown = channels.slice(0, MAX_BUTTONS);
+        const others = channels.slice(MAX_BUTTONS);
+        if (chosen.channel && !channels.some(isCurrent)) shown.push(chosen.channel);
+        const row = [null, ...shown].map(channel => filterButton(
+            channel ?? mv.t("all_channels", "All Channels"),
+            isCurrent(channel),
+            `btn btn-sm ${isCurrent(channel) ? "btn-light" : "btn-outline-secondary text-light"}`,
+            { channel }
+        ));
+        if (others.length) {
+            const more = document.createElement("select");
+            more.id = "more-channels";
+            more.className = "form-select form-select-sm";
+            more.setAttribute("aria-label", mv.t("more_channels", "More..."));
+            more.add(new Option(mv.t("more_channels", "More..."), "", true));
+            more.options[0].disabled = true;
+            others.forEach((channel, i) => more.add(new Option(channel, i, false, isCurrent(channel))));
+            if (others.some(isCurrent)) more.setAttribute("aria-current", "true");
+            more.addEventListener("change", () => choose({ channel: others[more.value] }));
+            row.push(more);
+        }
+        fillRow(channelButtons, row);
+    }
+
+    // Applies a click on a tab or button, or a new search.
+    function choose(change) {
+        Object.assign(chosen, change);
+        // Another preset keeps the channel only if it has that channel.
+        if ("preset" in change && !channelsOf(chosen.preset).some(name => sameChannel(name, chosen.channel))) {
+            chosen.channel = null;
+        }
+        mv.setParams(chosen);
+        showFilters();
+        restart();
+    }
+
+    // A failure only leaves out what the address does not name.
+    async function loadChannels() {
+        try {
+            const { channels = [], presets, error } = await mv.fetchJson("/api/channels?portnum=1");
+            if (error) console.error("Failed to load the channels:", error);
+            counts = presets ?? channels.map(channel => ({ channel }));
+            showFilters();
+        } catch (error) {
+            console.error("Failed to load the channels:", error);
+        }
+    }
+
     // Lists a new message. If its preset has arrived since, updates, adds or removes it.
     function handlePacket(packet, flash) {
         const before = handled.get(packet.id);
         // A preset never changes, so an answer without it is just older.
         if (before && (before.packet.preset || !packet.preset)) return;
 
-        const row = filter.matches(packet) ? mv.messageRow(packet, "🔎") : null;
+        const row = inView(packet) ? mv.messageRow(packet, "🔎") : null;
         handled.set(packet.id, { packet, row });
         if (!row) {
             before?.row?.remove();
@@ -104,13 +266,13 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     // A page of the messages that the filters let through. A refresh asks without the preset and
-    // leaves that to filter.matches(), because a preset can arrive after its message.
+    // leaves that to inView(), because a preset can arrive after its message.
     function askFor({ since, before }) {
         const params = new URLSearchParams({ portnum: 1, limit: 100 });
         const values = {
-            channel: mv.param("channel"),
-            preset: since ? null : mv.param("preset"),
-            contains: search,
+            channel: chosen.channel,
+            preset: since ? null : chosen.preset,
+            contains: chosen.search,
             since,
             before,
         };
@@ -201,27 +363,25 @@ document.addEventListener("DOMContentLoaded", async () => {
     await mv.ready;
     mv.messagesHead(list);
 
-    const filter = mv.channelFilter(select);
-    select.addEventListener("change", () => {
-        filter.writeAddress();
-        restart();
-    });
+    chosen.preset = mv.param("preset") || null;
+    chosen.channel = mv.param("channel") || null;
+    searchBox.value = chosen.search = (mv.param("search") ?? "").trim();
+    mv.setParams(chosen);
+    presetTabs.setAttribute("aria-label", mv.t("preset", "Preset"));
+    channelButtons.setAttribute("aria-label", mv.t("channel", "Channel"));
+    showFilters();
 
-    searchBox.value = search = (mv.param("search") ?? "").trim();
-    mv.setParams({ search });
     let typing;
     searchBox.addEventListener("input", () => {
         clearTimeout(typing);
         typing = setTimeout(() => {
-            if (searchBox.value.trim() === search) return;
-            search = searchBox.value.trim();
-            mv.setParams({ search });
-            restart();
+            const search = searchBox.value.trim();
+            if (search !== chosen.search) choose({ search });
         }, 250);
     });
     olderButton.addEventListener("click", loadOlder);
 
-    filter.load();
+    loadChannels();
     load();
     setInterval(load, 5000);
 });
