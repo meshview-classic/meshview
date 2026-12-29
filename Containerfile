@@ -20,6 +20,7 @@ RUN chown -R ${APP_USER}:${APP_USER} /app
 
 # Copy deps first for caching
 COPY --chown=${APP_USER}:${APP_USER} pyproject.toml uv.lock* requirements*.txt ./
+COPY --chown=${APP_USER}:${APP_USER} protobufs/ ./protobufs/
 
 # Optional: wheels-only to avoid slow source builds
 ENV UV_NO_BUILD=1
@@ -28,8 +29,10 @@ RUN uv venv /opt/venv
 ENV VIRTUAL_ENV=/opt/venv
 ENV PATH="$VIRTUAL_ENV/bin:$PATH"
 
+# pip and not uv: with wheels only, uv refuses to build the local package ./protobufs, pip does
+# --no-compile: uv writes no .pyc files either, and they make the image larger
 RUN uv pip install --no-cache-dir --upgrade pip \
- && if [ -f requirements.txt ]; then uv pip install --only-binary=:all: -r requirements.txt; fi
+ && pip install --no-cache-dir --no-compile --only-binary=:all: -r requirements.txt
 
 # Copy app code
 COPY --chown=${APP_USER}:${APP_USER} . .
@@ -49,6 +52,7 @@ RUN rm -rf /app/.git* && \
   find /app/docs -type f ! -name COVERAGE.md -delete && \
   rm -rf /app/pyproject.toml && \
   rm -rf /app/requirements.txt && \
+  find /app/protobufs -mindepth 1 ! -name pin.json -delete && \
   rm -rf /app/screenshots
 
 # Prepare /app and /opt to copy

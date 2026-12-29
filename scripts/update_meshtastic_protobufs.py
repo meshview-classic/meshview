@@ -1,169 +1,68 @@
 #!/usr/bin/env python3
+"""Pin the Meshtastic protobufs of a release. See docs/Updating-Protobufs.md."""
+
 import argparse
+import json
 import re
-import shutil
 import subprocess
 import sys
-import tempfile
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "protobufs"))
+import sources  # noqa: E402
 
-def run(cmd, cwd=None):
-    subprocess.run(cmd, cwd=cwd, check=True)
-
-
-def clone_ref(repo, ref, tmp_path):
-    if re.fullmatch(r"[0-9a-fA-F]{40}", ref):
-        run(["git", "clone", "--no-checkout", "--depth", "1", repo, str(tmp_path)])
-        run(["git", "fetch", "--depth", "1", "origin", ref], cwd=tmp_path)
-        run(["git", "checkout", "--detach", "FETCH_HEAD"], cwd=tmp_path)
-        return
-
-    run(["git", "clone", "--depth", "1", "--branch", ref, repo, str(tmp_path)])
+REPO = "https://github.com/meshtastic/protobufs.git"
 
 
-def stage_meshtastic_package(proto_root, tmp_path):
-    """Map upstream meshtastic/*.proto files to Meshview's vendored package path."""
-    if proto_root != tmp_path / "meshtastic":
-        return tmp_path, proto_root
+def release_tag(value):
+    if not re.fullmatch(r"v\d+\.\d+\.\d+", value):
+        raise argparse.ArgumentTypeError("use a release tag, such as v2.8.4")
+    return value
 
-    stage_root = tmp_path / "_meshview_proto_stage"
-    staged_proto_root = stage_root / "meshtastic" / "protobuf"
-    staged_proto_root.mkdir(parents=True, exist_ok=True)
 
-    for proto in sorted(proto_root.glob("*.proto")):
-        text = proto.read_text(encoding="utf-8")
-        text = text.replace('import "meshtastic/', 'import "meshtastic/protobuf/')
-        text = text.replace('import "nanopb.proto"', 'import "meshtastic/protobuf/nanopb.proto"')
-        text = text.replace("package meshtastic;", "package meshtastic.protobuf;")
-        # Custom options are qualified with the upstream package name too.
-        text = text.replace("(meshtastic.", "(meshtastic.protobuf.")
-        # A leading dot makes a name absolute.
-        text = text.replace(" .meshtastic.", " .meshtastic.protobuf.")
-        (staged_proto_root / proto.name).write_text(text, encoding="utf-8")
-
-    nanopb = tmp_path / "nanopb.proto"
-    if nanopb.exists():
-        shutil.copy2(nanopb, staged_proto_root / "nanopb.proto")
-
-    return stage_root, staged_proto_root
+def find_commit(tag):
+    """Return the commit of a tag, or None if there is no such tag."""
+    ref = f"refs/tags/{tag}"
+    # An annotated tag has an ID of its own. The commit is then on the line that ends with ^{}.
+    output = subprocess.check_output(["git", "ls-remote", REPO, ref, f"{ref}^{{}}"], text=True)
+    commits = {name: commit for commit, name in (line.split() for line in output.splitlines())}
+    return commits.get(f"{ref}^{{}}", commits.get(ref))
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Update Meshtastic protobufs")
-    parser.add_argument(
-        "--repo",
-        default="https://github.com/meshtastic/protobufs.git",
-        help="Meshtastic protobufs repo URL",
-    )
-    parser.add_argument(
-        "--ref",
-        default="master",
-        help="Git ref to fetch (branch, tag, or commit)",
-    )
+    parser = argparse.ArgumentParser(description="Pin the Meshtastic protobufs of a release")
+    parser.add_argument("--ref", required=True, type=release_tag, metavar="TAG", help="vX.Y.Z")
     parser.add_argument(
         "--check",
         action="store_true",
-        help="Only check if protobufs are up to date for the given ref",
+        help="only say whether this release is the pinned one: exit code 0 if it is, 1 if not",
     )
     args = parser.parse_args()
 
-    repo_root = Path(__file__).resolve().parents[1]
-    out_root = repo_root
+    try:
+        commit = find_commit(args.ref)
+    except subprocess.CalledProcessError:
+        return "Could not read the tags of meshtastic/protobufs, see the message of git above."
+    if commit is None:
+        return f"meshtastic/protobufs has no tag {args.ref}."
 
-    with tempfile.TemporaryDirectory(prefix="meshtastic-protobufs-") as tmp:
-        tmp_path = Path(tmp)
-        print(f"Cloning {args.repo} ({args.ref}) into {tmp_path}...")
-        clone_ref(args.repo, args.ref, tmp_path)
-        upstream_rev = (
-            subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=tmp_path).decode().strip()
-        )
+    if args.check:
+        pin = sources.read_pin()
+        if pin["commit"] == commit:
+            print(f"Up to date: {args.ref} ({commit})")
+            return 0
+        print(f"Pinned: {pin['tag']} ({pin['commit']}). {args.ref} is {commit}")
+        return 1
 
-        rev_file = out_root / "meshtastic" / "protobuf" / "UPSTREAM_REV.txt"
-        current_rev = None
-        if rev_file.exists():
-            current_rev = rev_file.read_text(encoding="utf-8").strip()
-
-        if args.check:
-            if current_rev == upstream_rev:
-                print(f"Up to date: {current_rev}")
-                return 0
-            print(f"Out of date. Local: {current_rev or 'unknown'} / Upstream: {upstream_rev}")
-            return 1
-
-        proto_root = None
-        # Common locations in the meshtastic/protobufs repo
-        candidates = [
-            tmp_path / "meshtastic" / "protobuf",
-            tmp_path / "meshtastic",
-            tmp_path / "protobufs",
-            tmp_path / "protobuf",
-            tmp_path / "proto",
-        ]
-        for candidate in candidates:
-            if candidate.exists() and list(candidate.glob("*.proto")):
-                proto_root = candidate
-                break
-
-        if proto_root is None:
-            # Fallback: search for any directory containing .proto files
-            for candidate in tmp_path.rglob("*.proto"):
-                proto_root = candidate.parent
-                break
-
-        if proto_root is None:
-            print("Proto root not found in cloned repo.", file=sys.stderr)
-            return 1
-
-        protos = sorted(proto_root.glob("*.proto"))
-        if not protos:
-            print(f"No .proto files found in {proto_root}", file=sys.stderr)
-            return 1
-
-        proto_base, proto_root = stage_meshtastic_package(proto_root, tmp_path)
-        protos = sorted(proto_root.glob("*.proto"))
-        rel_protos = [str(p.relative_to(proto_base)) for p in protos]
-
-        protoc = shutil.which("protoc")
-        if protoc:
-            cmd = [
-                protoc,
-                f"-I{proto_base}",
-                f"--python_out={out_root}",
-                f"--pyi_out={out_root}",
-                *rel_protos,
-            ]
-            print("Running protoc...")
-            run(cmd, cwd=tmp_path)
-        else:
-            try:
-                import grpc_tools.protoc  # noqa: F401
-            except Exception:
-                print(
-                    "protoc not found. Install it with your package manager, "
-                    "or install grpcio-tools and re-run.",
-                    file=sys.stderr,
-                )
-                return 1
-            cmd = [
-                sys.executable,
-                "-m",
-                "grpc_tools.protoc",
-                f"-I{proto_base}",
-                f"--python_out={out_root}",
-                f"--pyi_out={out_root}",
-                *rel_protos,
-            ]
-            print("Running grpc_tools.protoc...")
-            run(cmd, cwd=tmp_path)
-
-        rev_file.parent.mkdir(parents=True, exist_ok=True)
-        rev_file.write_text(upstream_rev + "\n", encoding="utf-8")
-
-    print("Protobufs updated in meshtastic/protobuf/.")
-    print("Review changes and commit them if desired.")
+    files = sources.download(commit)
+    if "meshtastic/mesh.proto" not in files:
+        return f"{args.ref} has no meshtastic/mesh.proto. Were the files moved?"
+    pin = {"tag": args.ref, "commit": commit, "sha256": sources.digest(files)}
+    sources.PIN_FILE.write_text(json.dumps(pin, indent=2) + "\n", encoding="utf-8")
+    print(f"Pinned {args.ref} ({commit}), {len(files)} files.")
+    print("Now run: ./env/bin/pip install -r requirements.txt")
     return 0
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    sys.exit(main())

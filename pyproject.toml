@@ -36,11 +36,16 @@ asyncio_default_fixture_loop_scope = "function"
 # Linting
 target-version = "py313"
 line-length = 100
-extend-exclude = ["build", "dist", ".venv", "meshtastic/protobuf", "nanopb_pb2.py", "*.md"]
+extend-exclude = ["build", "dist", ".venv", "*.md"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]     # pick your rulesets
 ignore = ["E501"]                       # example; let formatter handle line length
+
+[tool.ruff.lint.isort]
+# Generated at install. A clone from before 1.2.1 can still have an empty meshtastic folder, and
+# ruff would then sort these imports differently than in a new clone.
+known-first-party = ["meshtastic"]
 
 [tool.ruff.format]
 quote-style = "preserve"

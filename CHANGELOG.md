@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+**Manual installations must run `./env/bin/pip install -r requirements.txt` after `git pull`, in the Meshview
+folder.** From another folder it fails. The Meshtastic protobufs, which Meshview decodes packets with, are no longer
+part of the repository, so `git pull` alone removes them. Without this command, Meshview stops at the start and names it.
+
+### Commands and installation
+- pip now downloads the Meshtastic protobufs from GitHub, checks them and generates the Python code. The version is still 2.8.4, so Meshview decodes the same as before.
+- Installing needs access to GitHub as well as to PyPI. On Linux (x86, ARM 64 and ARMv7), macOS and Windows it needs nothing else. Other systems also need a C++ compiler and more time.
+- The published Docker images contain the protobufs already. If you build the image yourself, the build needs access to GitHub.
+- [Updating the protobufs](docs/Updating-Protobufs.md) takes one command that pins a release, and no separate environment.
+
 ## Meshview Classic 1.2.0 (December 28, 2026)
 
 This release closes two leaks of private content, so it is recommended for everyone. It also shows more

@@ -1,0 +1,22 @@
+# pip builds this package on your machine: see docs/Updating-Protobufs.md
+
+[build-system]
+# These are only in pip's temporary build environment, never in env/
+requires = ["setuptools", "grpcio-tools==1.86.1", "certifi"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "meshview-protobufs"
+description = "The Meshtastic protobufs that Meshview decodes packets with"
+requires-python = ">=3.13"
+dependencies = ["protobuf>=7.37.1,<8.0.0"]
+dynamic = ["version"]  # the tag in pin.json
+
+[tool.uv]
+# Without this, uv does not see a change of the last two and reuses an old build
+cache-keys = [
+    { file = "pyproject.toml" },
+    { file = "setup.py" },
+    { file = "sources.py" },
+    { file = "pin.json" },
+]

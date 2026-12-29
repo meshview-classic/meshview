@@ -2,6 +2,10 @@
 env/
 .venv/
 
+# What pip leaves behind when it builds the protobufs
+protobufs/build/
+*.egg-info/
+
 # Local configuration, which can hold passwords
 /config.ini
 .env

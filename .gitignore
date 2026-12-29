@@ -31,6 +31,8 @@ screenshots/*
 
 # Python
 python/nanopb
+protobufs/build/
+*.egg-info/
 __pycache__/
 *.pyc
 *.pyo

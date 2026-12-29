@@ -55,6 +55,7 @@ meshview/
 │   ├── templates/       # Jinja2 HTML templates
 │   ├── web_api/         # API route handlers
 │   └── *.py            # Core modules
+├── protobufs/            # Package that generates meshtastic.protobuf when pip installs it
 ├── main.py              # Web server entry point
 ├── startdb.py           # Database manager entry point
 ├── mvrun.py             # Combined runner (starts both services)
@@ -104,6 +105,11 @@ meshview/
 - `meshview/migrations.py` - Runs migrations, and lets the web server wait for them
 - `alembic/versions/` - Migration scripts
 
+### Protobufs
+- `protobufs/pin.json` - The Meshtastic release that Meshview uses
+- `protobufs/sources.py` - Downloads, checks and generates it during `pip install`
+- `meshview/__init__.py` - Stops Meshview when another release is installed
+
 ### Core Logic
 - `meshview/mqtt_reader.py` - MQTT subscription and message reception
 - `meshview/mqtt_store.py` - Packet processing and storage
@@ -140,6 +146,10 @@ Follow `docs/UI_Guidelines.md`, and use the shared `base.html`, `static/site.css
 2. Add route in `meshview/web.py`
 3. Add navigation link if needed (check existing templates for pattern)
 4. Add static assets if needed in `meshview/static/`
+
+### Updating the Meshtastic Protobufs
+
+Follow `docs/Updating-Protobufs.md`. The generated code is not in the repository: pip downloads the release named in `protobufs/pin.json` and generates `meshtastic.protobuf`. After a change of `pin.json`, run `./env/bin/pip install -r requirements.txt`, or Meshview does not start.
 
 ### Processing New Packet Types
 
