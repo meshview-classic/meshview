@@ -590,8 +590,8 @@ be determined.
 Response Example
 ```json
 {
-  "version": "classic 1.2.0",
-  "release_date": "2026-12-28",
+  "version": "classic 1.2.1",
+  "release_date": "2026-12-29",
   "git_revision": "6bf80672fe30df6ffca74331c23815d920bd1d1b",
   "git_revision_short": "6bf8067"
 }

@@ -1,6 +1,11 @@
 # Changelog
 
-## Unreleased
+## Meshview Classic 1.2.1 (December 29, 2026)
+
+This release makes the daily backup complete: before, it could miss the newest data. Short names now look as in the
+official Android app, and packets that a bot marked as automatic show a robot sign. The database does not change.
+
+### Upgrading to Meshview Classic 1.2.1
 
 **Manual installations must run `./env/bin/pip install -r requirements.txt` after `git pull`, in the Meshview
 folder.** From another folder it fails. The Meshtastic protobufs, which Meshview decodes packets with, are no longer
@@ -17,6 +22,9 @@ docker cp meshview:/app/backups .
 Then set `backup_dir = /var/lib/meshview/backups` in your `config.ini`, so that new backups are kept. Look at `backup` in
 `/health` too. If its status is `error`, the last backup failed. With the old folder, all of them can have failed, with
 "Permission denied" in the log. If Docker does not find the folder, there are no backups in it.
+
+From 1.1.0 or older, also read [Upgrading to Meshview Classic 1.2.0](#upgrading-to-meshview-classic-120). From Meshview
+3.0.9.1, follow [Upgrading to Meshview Classic 1.0.0](#upgrading-to-meshview-classic-100). Those steps install the latest release.
 
 ### What you will notice
 - Packets that their sender marked as automatic, such as those of bots and scripts, show a robot sign (🤖): on Chat and Weekly Net after the sender, on See Everything and the page of a node beside the packet type, and on the page of the packet with the words "Marked as automatic by the sender". The sender's app sets this mark, so it is no proof, and a bot can leave it out. Meshtastic has it since protobufs 2.8.3. Stored packets show it too.
