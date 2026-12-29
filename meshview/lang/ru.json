@@ -74,6 +74,7 @@
         "sent_automatically": "Отмечено отправителем как автоматическое"
     },
     "chat": {
+        "reactions": "Реакции",
         "replying_to": "В ответ на:",
         "all_presets": "Все пресеты",
         "unknown_preset": "Неизвестный пресет",

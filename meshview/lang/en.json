@@ -68,6 +68,7 @@
       "sent_automatically": "Marked as automatic by the sender"
       },
    "chat": {
+        "reactions": "Reactions",
         "replying_to": "Replying to:",
         "all_presets": "All Presets",
         "unknown_preset": "Unknown preset",

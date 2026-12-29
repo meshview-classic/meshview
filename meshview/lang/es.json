@@ -72,6 +72,7 @@
   },
 
   "chat": {
+    "reactions": "Reacciones",
     "replying_to": "Respondiendo a:",
     "all_presets": "Todos los preajustes",
     "unknown_preset": "Preajuste desconocido",

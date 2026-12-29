@@ -161,6 +161,9 @@ Live Map also saves its filters in the browser:
   columns are time, channel, preset, sender and message. After `mv.ready`, `mv.messagesHead(list)` adds
   their headings in a row before the list, which shows only on a desktop and while there are messages.
   On phones the preset follows the channel in brackets, unless it is unknown or the same.
+- Reactions on Chat are badges below their message. The text of a reaction is whatever its sender likes, so only a
+  short one without letters, digits, spaces and signs for the direction of writing becomes a badge. Never loosen
+  that: "👍 99" could pass for a count.
 - The radio preset of a packet always follows its channel, as `mv.orMissing(packet.preset)`.
 - Boxes: `mv-card`.
 - A missing value is `mv.orMissing(value)`, which gives "N/A". A number that is still loading is "...",

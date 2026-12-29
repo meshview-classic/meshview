@@ -61,6 +61,27 @@
     #channel-buttons > * { flex: none; }
 }
 
+.chat-reactions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 6px;
+    margin: 4px 0 2px;
+}
+/* The text comes from the sender, so it is kept inside. */
+.chat-reaction {
+    max-width: 12em;
+    padding: 0 8px;
+    overflow: hidden;
+    border: 1px solid #495057;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.06);
+    color: #fff;
+    font-size: 0.85em;
+    line-height: 1.6;
+    white-space: nowrap;
+}
+.chat-reaction:hover { background: rgba(255, 255, 255, 0.16); }
+
 .replying-to {
     font-size: 0.8em;
     color: #aaa;
@@ -80,6 +101,12 @@
             data-translate-lang="show_older" hidden>Show older messages</button>
 </p>
 
+<div class="mv-pop" id="reactions-pop" hidden>
+    <div class="mv-card">
+        <div class="mv-wrap"><table class="mv-table"><tbody></tbody></table></div>
+    </div>
+</div>
+
 <script>
 document.addEventListener("DOMContentLoaded", async () => {
     const list = document.getElementById("chat-log");
@@ -88,13 +115,17 @@ document.addEventListener("DOMContentLoaded", async () => {
     const channelButtons = document.getElementById("channel-buttons");
     const searchBox = document.getElementById("message-search");
     const olderButton = document.getElementById("show-older");
-    const handled = new Map(); // packet id -> { packet, row }; the filter left it out if row is null
+    // packet id -> { packet, row }. Without a row, the filter left it out or it is a badge.
+    const handled = new Map();
+    const reactions = new Map(); // message id -> Map of packet id -> reaction to it, in this view
     // A preset can arrive after its message, when another gateway reports it. Nearly always within
     // this time, so each refresh asks for the last messages again.
     const LATE_PRESET_US = 30 * 1e6;
     // After this many pages, a refresh starts the list again, such as in a tab that was asleep.
     const MAX_REFRESH_PAGES = 10;
     const MAX_BUTTONS = 6;
+    const MAX_BADGES = 8;
+    const MAX_LISTED_REACTIONS = 100;
     // The filters, as in the address: null for all presets or all channels. A preset can also be
     // "unknown".
     const chosen = { preset: null, channel: null, search: "" };
@@ -240,29 +271,145 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
     }
 
-    // Lists a new message. If its preset has arrived since, updates, adds or removes it.
+    function flashRow(row) {
+        row.classList.add("flash");
+        setTimeout(() => row.classList.remove("flash"), 2500);
+    }
+
+    function listRow(packet) {
+        const row = mv.messageRow(packet, "🔎");
+        if (packet.reply_id) row.lastElementChild.append(replyLine(packet.reply_id));
+        mv.addMessage(list, row);
+        handled.set(packet.id, { packet, row });
+        return row;
+    }
+
+    // The text of a reaction that can be a badge, or null. It is whatever its sender likes, so
+    // nothing that could pass for a number or for words of ours. The others stay normal replies.
+    function badgeText(packet) {
+        if (packet.reaction !== true || !packet.reply_id || packet.reply_id === packet.id) return null;
+        const text = String(packet.payload ?? "").trim();
+        if (text.length > 16 || /[\p{L}\p{N}\s\p{Cc}\p{Bidi_Control}]/u.test(text)) return null;
+        return text.replace(/[\p{Cf}\p{M}\u2800]/gu, "") ? text : null;
+    }
+
+    // Search results are single messages. Their reactions are not loaded.
+    const isReaction = packet => !chosen.search && badgeText(packet) !== null;
+
+    // Only a message with a row takes badges, and never a reaction, as that can become a badge.
+    function takesBadges(id) {
+        const message = handled.get(id);
+        return Boolean(message?.row) && !isReaction(message.packet);
+    }
+
+    // The latest reaction of each node with each emoji, the newest first.
+    function countedReactions(id) {
+        const newestFirst = [...(reactions.get(id)?.values() ?? [])]
+            .sort((a, b) => b.import_time_us - a.import_time_us);
+        const counted = new Map();
+        for (const packet of newestFirst) {
+            // The sign after an emoji that asks for color makes no difference.
+            const emoji = badgeText(packet).replace(/\ufe0f/g, "");
+            const key = `${packet.from_node_id} ${emoji}`;
+            if (!counted.has(key)) counted.set(key, { packet, emoji });
+        }
+        return [...counted.values()];
+    }
+
+    function showBadges(id) {
+        if (!takesBadges(id)) return;
+        const cell = handled.get(id).row.lastElementChild;
+        cell.querySelector(".chat-reactions")?.remove();
+        const groups = new Map(); // emoji -> { text, count }, the oldest first
+        for (const { packet, emoji } of countedReactions(id).reverse()) {
+            if (!groups.has(emoji)) groups.set(emoji, { text: badgeText(packet), count: 0 });
+            groups.get(emoji).count++;
+        }
+        if (!groups.size) return;
+
+        const sorted = [...groups.values()].sort((a, b) => b.count - a.count);
+        const labels = sorted.slice(0, MAX_BADGES).map(({ text, count }) => `${text} ${count}`);
+        if (sorted.length > MAX_BADGES) labels.push(`+${sorted.length - MAX_BADGES}`);
+        const line = document.createElement("div");
+        line.className = "chat-reactions";
+        for (const label of labels) {
+            const button = document.createElement("button");
+            button.type = "button";
+            button.className = "chat-reaction";
+            button.textContent = label;
+            button.setAttribute("aria-label", `${mv.t("reactions", "Reactions")}: ${label}`);
+            button.addEventListener("click", () => openReactions(id));
+            line.append(button);
+        }
+        cell.append(line);
+    }
+
+    function openReactions(id) {
+        const pop = document.getElementById("reactions-pop");
+        const details = escapeHtml(mv.t("view_packet_details", "View packet details"));
+        pop.querySelector("tbody").innerHTML = countedReactions(id).slice(0, MAX_LISTED_REACTIONS)
+            .map(({ packet }) => `
+                <tr>
+                    <td>${escapeHtml(badgeText(packet))}</td>
+                    <td>${mv.shortNameHtml(packet.from_node_id, packet.short_name)}
+                        <a href="/node/${packet.from_node_id}">${escapeHtml(
+                            mv.nodeName(packet.long_name, packet.from_node_id)
+                        )}</a></td>
+                    <td>${mv.timeHtml(packet.import_time_us)}</td>
+                    <td><a href="/packet/${packet.id}" title="${details}">🔎</a></td>
+                </tr>`)
+            .join("");
+        mv.openPopup(pop, mv.t("reactions", "Reactions"));
+    }
+
+    // Lists a new message, or adds a new reaction to the message it belongs to. If the preset of a
+    // known one has arrived since, updates, adds or removes it.
     function handlePacket(packet, flash) {
         const before = handled.get(packet.id);
         // A preset never changes, so an answer without it is just older.
         if (before && (before.packet.preset || !packet.preset)) return;
 
-        const row = inView(packet) ? mv.messageRow(packet, "🔎") : null;
-        handled.set(packet.id, { packet, row });
-        if (!row) {
+        const visible = inView(packet);
+        const message = isReaction(packet) ? packet.reply_id : null;
+        if (message !== null) {
+            if (!reactions.has(message)) reactions.set(message, new Map());
+            const known = reactions.get(message);
+            if (visible) known.set(packet.id, packet);
+            else known.delete(packet.id);
+            if (takesBadges(message)) {
+                handled.set(packet.id, { packet, row: null });
+                showBadges(message);
+                if (flash && visible && !before) flashRow(handled.get(message).row);
+                return;
+            }
+        }
+
+        if (!visible) {
             before?.row?.remove();
+            handled.set(packet.id, { packet, row: null });
+            // Its reactions can still be in this view, and need rows of their own then.
+            if (before?.row && message === null) {
+                for (const reaction of reactions.get(packet.id)?.values() ?? []) listRow(reaction);
+            }
             return;
         }
         if (before?.row) {
-            row.lastElementChild.replaceWith(before.row.lastElementChild); // with its reply line
+            const row = mv.messageRow(packet, "🔎");
+            row.lastElementChild.replaceWith(before.row.lastElementChild); // with all that is below it
             before.row.replaceWith(row);
+            handled.set(packet.id, { packet, row });
             return;
         }
-        if (packet.reply_id) row.lastElementChild.append(replyLine(packet.reply_id));
-        if (flash) {
-            row.classList.add("flash");
-            setTimeout(() => row.classList.remove("flash"), 2500);
+        const row = listRow(packet);
+        if (flash) flashRow(row);
+        if (message !== null) return;
+        // Reactions that were here before their message.
+        for (const id of reactions.get(packet.id)?.keys() ?? []) {
+            const reaction = handled.get(id);
+            reaction.row?.remove();
+            reaction.row = null;
         }
-        mv.addMessage(list, row);
+        showBadges(packet.id);
     }
 
     // A page of the messages that the filters let through. A refresh asks without the preset and
@@ -352,6 +499,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         checkedUntil = olderThan = null;
         loaded = false;
         handled.clear();
+        reactions.clear();
         list.replaceChildren();
         empty.hidden = true;
         olderButton.hidden = true;
