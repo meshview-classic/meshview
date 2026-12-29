@@ -5,6 +5,9 @@
 {% block lang_section %}chat{% endblock %}
 
 {% block page_tools %}
+<input type="search" id="message-search" class="form-control form-control-sm" maxlength="200"
+       placeholder="Search messages..." aria-label="Search messages..." autocomplete="off"
+       data-translate-lang-placeholder="search_placeholder">
 <label for="channel-filter" class="small" data-translate-lang="channel">Channel</label>
 <select id="channel-filter" class="form-select form-select-sm">
     <option value="" data-translate-lang="all_channels">All Channels</option>
@@ -19,6 +22,11 @@
 }
 #chat-log > .flash { animation: flash 3.5s ease-out; }
 
+#message-search { width: 240px; }
+@media (max-width: 768px) {
+    #message-search { width: 100%; }
+}
+
 .replying-to {
     font-size: 0.8em;
     color: #aaa;
@@ -30,20 +38,31 @@
 
 {% block body %}
 <div class="mv-messages" id="chat-log"></div>
-<p class="mv-empty" id="chat-empty" data-translate-lang="no_messages" hidden>No messages found.</p>
+<p class="mv-empty" id="chat-empty" hidden></p>
+<p class="text-center mt-3">
+    <button type="button" id="show-older" class="btn btn-sm btn-outline-secondary text-light"
+            data-translate-lang="show_older" hidden>Show older messages</button>
+</p>
 
 <script>
 document.addEventListener("DOMContentLoaded", async () => {
     const list = document.getElementById("chat-log");
     const empty = document.getElementById("chat-empty");
     const select = document.getElementById("channel-filter");
+    const searchBox = document.getElementById("message-search");
+    const olderButton = document.getElementById("show-older");
     const handled = new Map(); // packet id -> { packet, row }; the filter left it out if row is null
     // A preset can arrive after its message, when another gateway reports it. Nearly always within
     // this time, so each refresh asks for the last messages again.
     const LATE_PRESET_US = 30 * 1e6;
-    let latest = null; // the time of the newest known message
-    let loaded = false; // messages that arrive after the first load flash
-    let filterChanges = 0;
+    // After this many pages, a refresh starts the list again, such as in a tab that was asleep.
+    const MAX_REFRESH_PAGES = 10;
+    let search = "";
+    // These belong to the messages on show, and restart() sets them back.
+    let checkedUntil = null; // the server has looked at all messages up to this time
+    let olderThan = null; // where "Show older messages" goes on, null if there are none
+    let loaded = false; // messages that arrive after the first page flash
+    let view = 0; // changes with the filters, so that older answers can be told
 
     function replyLine(replyId) {
         const answered = handled.get(replyId);
@@ -84,27 +103,99 @@ document.addEventListener("DOMContentLoaded", async () => {
         mv.addMessage(list, row);
     }
 
-    // The first load and every refresh. They may overlap: each packet is listed once, by time.
+    // A page of the messages that the filters let through. A refresh asks without the preset and
+    // leaves that to filter.matches(), because a preset can arrive after its message.
+    function askFor({ since, before }) {
+        const params = new URLSearchParams({ portnum: 1, limit: 100 });
+        const values = {
+            channel: mv.param("channel"),
+            preset: since ? null : mv.param("preset"),
+            contains: search,
+            since,
+            before,
+        };
+        for (const [name, value] of Object.entries(values)) {
+            if (value) params.set(name, value);
+        }
+        return mv.fetchJson(`/api/packets?${params}`);
+    }
+
+    function addMessages(packets, flash) {
+        // Oldest first, so that a reply finds the message it answers.
+        for (const packet of [...packets].reverse()) handlePacket(packet, flash);
+        olderButton.hidden = olderThan === null;
+        empty.hidden = list.children.length > 0;
+        empty.textContent = olderThan === null
+            ? mv.t("no_messages", "No messages found.")
+            : mv.t("nothing_yet", "Nothing found yet, but older messages are stored.");
+    }
+
+    // The first page, and every refresh. They may overlap: each packet is listed once, by time.
     async function load() {
-        const asked = filterChanges;
-        const url = "/api/packets?portnum=1&limit=100"
-            + (latest ? `&since=${latest - LATE_PRESET_US}` : "");
-        const flash = loaded;
+        const asked = view;
         try {
-            const data = await mv.fetchJson(url);
-            if (asked !== filterChanges) return; // the list was emptied since we asked
-            // Oldest first, so that a reply finds the message it answers.
-            for (const packet of [...data.packets].reverse()) handlePacket(packet, flash);
-            latest = Math.max(latest || 0, data.latest_import_time || 0) || null;
-            loaded = true;
+            if (!loaded) {
+                const data = await askFor({});
+                if (asked !== view) return; // the list was emptied since we asked
+                checkedUntil = Math.max(checkedUntil, data.checked_until ?? data.latest_import_time ?? 0);
+                if (!loaded) olderThan = data.next_before ?? null;
+                addMessages(data.packets, loaded);
+                loaded = true;
+            } else {
+                const since = checkedUntil ? checkedUntil - LATE_PRESET_US : null;
+                const packets = [];
+                let newest = null;
+                let before = null;
+                for (let pages = 0; ; pages++) {
+                    if (pages === MAX_REFRESH_PAGES) return restart();
+                    const data = await askFor({ since, before });
+                    if (asked !== view) return;
+                    newest ??= data.checked_until ?? data.latest_import_time ?? 0;
+                    packets.push(...data.packets);
+                    before = data.next_before ?? null;
+                    if (before === null) break;
+                }
+                checkedUntil = Math.max(checkedUntil, newest);
+                addMessages(packets, true);
+            }
             mv.loadError("chat", false);
-            empty.hidden = list.children.length > 0;
         } catch (error) {
-            if (asked !== filterChanges) return;
+            if (asked !== view) return;
             console.error("Failed to load the messages:", error);
             mv.loadError("chat", true);
             empty.hidden = true;
         }
+    }
+
+    async function loadOlder() {
+        const asked = view;
+        olderButton.disabled = true;
+        try {
+            const data = await askFor({ before: olderThan });
+            if (asked !== view) return;
+            olderThan = data.next_before ?? null;
+            addMessages(data.packets, false);
+            mv.loadError("chat-older", false);
+        } catch (error) {
+            if (asked !== view) return;
+            console.error("Failed to load older messages:", error);
+            mv.loadError("chat-older", true);
+        }
+        olderButton.disabled = false;
+    }
+
+    // Empties the list and loads the first page, after the filters have changed.
+    function restart() {
+        view++;
+        checkedUntil = olderThan = null;
+        loaded = false;
+        handled.clear();
+        list.replaceChildren();
+        empty.hidden = true;
+        olderButton.hidden = true;
+        olderButton.disabled = false;
+        mv.loadError("chat-older", false);
+        return load();
     }
 
     await mv.ready;
@@ -113,14 +204,22 @@ document.addEventListener("DOMContentLoaded", async () => {
     const filter = mv.channelFilter(select);
     select.addEventListener("change", () => {
         filter.writeAddress();
-        filterChanges++;
-        latest = null;
-        loaded = false;
-        handled.clear();
-        list.replaceChildren();
-        empty.hidden = true;
-        load();
+        restart();
     });
+
+    searchBox.value = search = (mv.param("search") ?? "").trim();
+    mv.setParams({ search });
+    let typing;
+    searchBox.addEventListener("input", () => {
+        clearTimeout(typing);
+        typing = setTimeout(() => {
+            if (searchBox.value.trim() === search) return;
+            search = searchBox.value.trim();
+            mv.setParams({ search });
+            restart();
+        }, 250);
+    });
+    olderButton.addEventListener("click", loadOlder);
 
     filter.load();
     load();

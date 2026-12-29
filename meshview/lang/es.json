@@ -73,6 +73,9 @@
 
   "chat": {
     "replying_to": "Respondiendo a:",
+    "search_placeholder": "Buscar mensajes...",
+    "show_older": "Mostrar mensajes más antiguos",
+    "nothing_yet": "Aún no se ha encontrado nada, pero hay mensajes más antiguos guardados.",
     "no_messages": "No se encontraron mensajes."
   },
 

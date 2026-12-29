@@ -110,6 +110,7 @@ functions are in `ui.js`, under "The address":
 | | `order` | `asc`, `desc` | `asc` |
 | `/chat`, `/firehose` | `channel` | channel name | all |
 | | `preset` | preset name, `unknown`; only together with `channel` | all |
+| `/chat` | `search` | text, trimmed | none |
 | `/top` | `channel` | channel name | all |
 | | `page` | from 1 | 1 |
 | `/stats` | `channel` | channel name | all |

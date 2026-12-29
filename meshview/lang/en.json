@@ -69,6 +69,9 @@
       },
    "chat": {
         "replying_to": "Replying to:",
+        "search_placeholder": "Search messages...",
+        "show_older": "Show older messages",
+        "nothing_yet": "Nothing found yet, but older messages are stored.",
         "no_messages": "No messages found."
    },
     "nodelist": {
