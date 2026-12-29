@@ -13,6 +13,7 @@
 - Replies on Chat quote the message they answer as long as it is stored. Before, an older one showed only as a number.
 - Chat has a search for public messages, in the chosen channel. Direct messages are never found.
 - Roles carry the names of the Meshtastic apps, such as "Router Late" instead of `ROUTER_LATE`: on Nodes, the page of a node and its map, Live Map, Mesh Graphs, the role charts of Stats, the kiosk and the traceroute pictures at `/graph/traceroute/{packet_id}`. CSV files, links and the API keep the values as before.
+- Every packet of a node now counts for when it was last heard. Before, only positions, node infos and map reports did, so nodes that sent telemetry, texts or traceroutes looked silent, were missing from Nodes and Live Map, and could be deleted by the daily cleanup. A node gets the right time with its next packet after the update.
 - "Last Seen", and "Last Update" on the page of a node, are now "Last heard", as in the apps. "First Update" there is "First heard". The CSV file of Nodes has the new word as its column heading. Its values did not change.
 - "Seen By" on the page of a packet rates the SNR of each report as the Android app does: Good, Fair, Bad or None, by the radio preset. The pop-ups of its map show the word too. Reports without a known preset, such as those of older packets, or without a measurement keep the number alone.
 - The number beside a packet type, such as (67), is a lighter gray, because it was hard to read.

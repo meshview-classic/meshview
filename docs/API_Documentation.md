@@ -39,6 +39,8 @@ Response Example
 }
 ```
 
+`last_seen_us` is when Meshview last received any packet of the node, also one that it cannot decrypt.
+
 `last_altitude` is the latest reported altitude in meters above sea level, or `null`
 when unknown. It updates with valid node locations from position packets and map reports.
 Position packets without altitude preserve the previous value. Map reports lack altitude

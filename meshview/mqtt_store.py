@@ -372,6 +372,12 @@ async def process_envelope(topic, env):
                 .values(preset=preset)
             )
 
+        # --- The sender was heard, whatever the packet is and even if no key opens it. A sender
+        # without a node gets none: most of them only send what cannot be read.
+        await session.execute(
+            update(Node).where(Node.node_id == from_node_id).values(last_seen_us=now_us)
+        )
+
         # --- PacketSeen insert with conflict-safe handling
 
         if gateway_node_id is None:
