@@ -125,6 +125,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const MAX_REFRESH_PAGES = 10;
     const MAX_BUTTONS = 6;
     const MAX_BADGES = 8;
+    const MAX_ORIGINALS = 5;
     const MAX_LISTED_REACTIONS = 100;
     // The filters, as in the address: null for all presets or all channels. A preset can also be
     // "unknown".
@@ -136,17 +137,55 @@ document.addEventListener("DOMContentLoaded", async () => {
     let loaded = false; // messages that arrive after the first page flash
     let view = 0; // changes with the filters, so that older answers can be told
 
+    // The message with this id, also if it is not in this view, or null if it is gone or no text.
+    // Each is asked for once, and a few at a time.
+    const asked = new Map(); // packet id -> promise
+    const waiting = [];
+    let asking = 0;
+    function original(id) {
+        const known = handled.get(id);
+        if (known) return known.packet;
+        if (!asked.has(id)) {
+            asked.set(id, new Promise(resolve => waiting.push({ id, resolve })));
+            askNext();
+        }
+        return asked.get(id);
+    }
+
+    async function askNext() {
+        if (asking === MAX_ORIGINALS || !waiting.length) return;
+        const { id, resolve } = waiting.shift();
+        asking++;
+        try {
+            const { packets } = await mv.fetchJson(`/api/packets?packet_id=${encodeURIComponent(id)}`);
+            resolve(packets[0]?.portnum === 1 ? packets[0] : null);
+        } catch (error) {
+            console.error("Failed to load the message of a reply:", id, error);
+            asked.delete(id); // the next reply to it tries again
+            resolve(null);
+        }
+        asking--;
+        askNext();
+    }
+
     function replyLine(replyId) {
-        const answered = handled.get(replyId);
-        const parent = answered?.row && answered.packet;
         const line = document.createElement("div");
         line.className = "replying-to";
-        const quoted = parent
-            ? `<strong>${escapeHtml(mv.nodeName(parent.long_name, parent.from_node_id))}</strong>:
-               ${escapeHtml(mv.payloadText(parent))}`
-            : `<a href="/packet/${replyId}">${replyId}</a>`;
-        line.innerHTML =
-            `<i>${escapeHtml(mv.t("replying_to", "Replying to:"))}</i> ${quoted}`;
+        const show = quoted => {
+            line.innerHTML =
+                `<i>${escapeHtml(mv.t("replying_to", "Replying to:"))}</i> ${quoted}`;
+        };
+        const quote = message => show(
+            `<strong>${escapeHtml(mv.nodeName(message.long_name, message.from_node_id))}</strong>:
+             ${escapeHtml(mv.payloadText(message))}`
+        );
+        const message = original(replyId);
+        if (message instanceof Promise) {
+            show(`<a href="/packet/${Number(replyId)}">${Number(replyId)}</a>`);
+            message.then(found => found && quote(found));
+        } else {
+            quote(message);
+        }
         return line;
     }
 
