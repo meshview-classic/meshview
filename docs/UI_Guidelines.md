@@ -226,7 +226,8 @@ or with `mv.closePopup(element)`. Clean up on its `mv:close` event. To enlarge a
 - The tests check that each text has the same placeholders in all languages.
 - Port, hardware and channel names stay as they are.
 - Roles go through `mv.roleName`, which gives the names of the Meshtastic apps, the same in every
-  language. Escape the result. CSV files, the address and the API keep the raw value, such as
+  language. Escape the result. The names are in `static/roles.js`, and in `web.py` for the traceroute
+  pictures; a test compares both. CSV files, the address and the API keep the raw value, such as
   `ROUTER_LATE`.
 
 ## Text from the mesh

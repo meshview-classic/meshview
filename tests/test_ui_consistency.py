@@ -96,7 +96,8 @@ async def test_kiosk_scripts_are_not_outdated():
         page = await (await client.get("/kiosk")).text()
     own = re.findall(r'src="/static/(?!vendor/)([^"]+)"', page)
     assert own == [
-        web.static_url(n).removeprefix("/static/") for n in ("portmaps.js", "html-escape.js")
+        web.static_url(n).removeprefix("/static/")
+        for n in ("portmaps.js", "html-escape.js", "roles.js")
     ]
 
 
@@ -154,10 +155,11 @@ def test_every_port_has_a_name_and_a_color():
 
 
 def test_every_role_has_a_name():
-    source = (PACKAGE / "static" / "ui.js").read_text(encoding="utf-8")
+    source = (PACKAGE / "static" / "roles.js").read_text(encoding="utf-8")
     table = re.search(r"ROLE_NAMES = new Map\(\[(.*?)\]\);", source, re.DOTALL)
     names = dict(re.findall(r'''\["(\w+)", "([^"]+)"\]''', table[1] if table else ""))
     assert names.keys() == set(Config.DeviceConfig.Role.keys())
+    assert names == web.ROLE_NAMES
 
 
 def test_every_preset_has_a_spreading_factor():

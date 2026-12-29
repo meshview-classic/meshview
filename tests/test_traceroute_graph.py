@@ -93,8 +93,8 @@ async def test_names_are_drawn_as_text(monkeypatch, stored, shown):
     assert drawn["edges"] == {"1001->1002", "1002->1003"}
     assert drawn["links"] == {"/node/1001", "/node/1002", "/node/1003"}
     assert drawn["nodes"] == {
-        "1001": [f"[{shown}] Plain", "!000003e9", "CLIENT"],
-        "1002": [f"[ab] {shown}", "!000003ea", "CLIENT"],
+        "1001": [f"[{shown}] Plain", "!000003e9", "Client"],
+        "1002": [f"[ab] {shown}", "!000003ea", "Client"],
         "1003": ["[ab] Plain", "!000003eb", shown],
     }
 
@@ -104,3 +104,18 @@ async def test_unknown_nodes_are_drawn_by_id(monkeypatch):
     drawn = await draw(monkeypatch, {})
     assert drawn["edges"] == {"1001->1002", "1002->1003"}
     assert drawn["nodes"] == {"1001": ["!000003e9"], "1002": ["!000003ea"], "1003": ["!000003eb"]}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("role", "shown"),
+    [
+        ("ROUTER_LATE", "Router Late"),
+        ("NEW_ROLE", "NEW_ROLE"),
+        ('"]; 9 [label=x', '"]; 9 [label=x'),
+    ],
+)
+async def test_the_graph_shows_the_name_of_a_role(monkeypatch, role, shown):
+    node = SimpleNamespace(short_name="HOP", long_name="Hop", role=role)
+    drawn = await draw(monkeypatch, {HOP: node})
+    assert drawn["nodes"][str(HOP)][2] == shown

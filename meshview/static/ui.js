@@ -315,26 +315,8 @@
 
     /* ---------- Roles ---------- */
 
-    // The names of the Meshtastic apps, the same in every language. A Map, because a role from the
-    // mesh could be named like a property of an object, such as "constructor".
-    const ROLE_NAMES = new Map([
-        ["CLIENT", "Client"],
-        ["CLIENT_BASE", "Client Base"],
-        ["CLIENT_HIDDEN", "Client Hidden"],
-        ["CLIENT_MUTE", "Client Mute"],
-        ["LOST_AND_FOUND", "Lost and Found"],
-        ["REPEATER", "Repeater"],
-        ["ROUTER", "Router"],
-        ["ROUTER_CLIENT", "Router Client"],
-        ["ROUTER_LATE", "Router Late"],
-        ["SENSOR", "Sensor"],
-        ["TAK", "TAK"],
-        ["TAK_TRACKER", "TAK Tracker"],
-        ["TRACKER", "Tracker"],
-    ]);
-
     // The name of a role: an unknown one as it is, a missing one "N/A". Escape the result as usual.
-    mv.roleName = role => ROLE_NAMES.get(role) ?? mv.orMissing(role);
+    mv.roleName = role => window.ROLE_NAMES.get(role) ?? mv.orMissing(role);
 
     /* ---------- Signal ---------- */
 

@@ -47,6 +47,7 @@ body { margin: 0; font-family: monospace; background: #121212; color: #eee; }
 <script src="/static/vendor/leaflet-polylinedecorator-1.6.0/dist/leaflet.polylineDecorator.js" crossorigin></script>
 <script src="/static/portmaps.js"></script>
 <script src="/static/html-escape.js"></script>
+<script src="/static/roles.js"></script>
 
 <script>
 (async function(){
@@ -120,7 +121,7 @@ body { margin: 0; font-family: monospace; background: #121212; color: #eee; }
         let popupContent=`<b>${escapeHtml(node.long_name)} (${escapeHtml(node.short_name)})</b><br>
                           <b>Channel:</b> ${escapeHtml(node.channel)}<br>
                           <b>Model:</b> ${escapeHtml(node.hw_model)}<br>
-                          <b>Role:</b> ${escapeHtml(node.role)}<br>`;
+                          <b>Role:</b> ${escapeHtml(ROLE_NAMES.get(node.role) ?? node.role)}<br>`;
         if(node.last_seen_us) popupContent+=`<b>Last heard:</b> ${timeAgoFromUs(node.last_seen_us)}<br>`;
         if(node.firmware) popupContent+=`<b>Firmware:</b> ${escapeHtml(node.firmware)}<br>`;
 

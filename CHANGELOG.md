@@ -3,7 +3,7 @@
 ## Unreleased
 
 ### What you will notice
-- Roles carry the names of the Meshtastic apps, such as "Router Late" instead of `ROUTER_LATE`: on Nodes, the page of a node and its map, Live Map, Mesh Graphs and the role charts of Stats. CSV files, links and the API keep the values as before, and so does the kiosk on screen.
+- Roles carry the names of the Meshtastic apps, such as "Router Late" instead of `ROUTER_LATE`: on Nodes, the page of a node and its map, Live Map, Mesh Graphs, the role charts of Stats, the kiosk and the traceroute pictures at `/graph/traceroute/{packet_id}`. CSV files, links and the API keep the values as before.
 - "Last Seen", and "Last Update" on the page of a node, are now "Last heard", as in the apps. The CSV file of Nodes has the new word as its column heading. Its values did not change.
 - "Seen By" on the page of a packet rates the SNR of each report as the Android app does: Good, Fair, Bad or None, by the radio preset. The pop-ups of its map show the word too. A report of an unknown preset keeps the number alone.
 

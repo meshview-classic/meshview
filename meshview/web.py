@@ -183,6 +183,24 @@ DOT_LABEL_CONTROL_CHARS = re.compile(r"[\x00-\x1f\x7f]")
 DOT_LABEL_MAX_CHARS = 100
 
 
+# The names of the Meshtastic apps, as in static/roles.js.
+ROLE_NAMES = {
+    "CLIENT": "Client",
+    "CLIENT_BASE": "Client Base",
+    "CLIENT_HIDDEN": "Client Hidden",
+    "CLIENT_MUTE": "Client Mute",
+    "LOST_AND_FOUND": "Lost and Found",
+    "REPEATER": "Repeater",
+    "ROUTER": "Router",
+    "ROUTER_CLIENT": "Router Client",
+    "ROUTER_LATE": "Router Late",
+    "SENSOR": "Sensor",
+    "TAK": "TAK",
+    "TAK_TRACKER": "TAK Tracker",
+    "TRACKER": "Tracker",
+}
+
+
 def dot_label_text(value):
     """Return a stored string so that a Graphviz label shows it as plain text.
 
@@ -450,7 +468,7 @@ async def graph_traceroute(request):
         else:
             node_name = (
                 f'[{dot_label_text(node.short_name)}] {dot_label_text(node.long_name)}\n'
-                f'{node_id_to_hex(node_id)}\n{dot_label_text(node.role)}'
+                f'{node_id_to_hex(node_id)}\n{dot_label_text(ROLE_NAMES.get(node.role, node.role))}'
             )
         if node_id in node_seen_time:
             ms = (node_seen_time[node_id] - first_time) / 1000
