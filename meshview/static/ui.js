@@ -582,7 +582,7 @@
             <span><a href="/node/${packet.from_node_id}">${escapeHtml(
                 mv.nodeName(packet.long_name, packet.from_node_id)
             )}</a></span>
-            <span>${escapeHtml(packet.payload).replace(/\n/g, "<br>")}</span>`;
+            <span>${escapeHtml(mv.payloadText(packet)).replace(/\n/g, "<br>")}</span>`;
         return row;
     };
 

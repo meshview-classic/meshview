@@ -316,6 +316,7 @@ def private_packets():
     offer.offer_channel.name = "needle"
     offer.offer_channel.psk = NEEDLE
     texts = {
+        PortNum.TEXT_MESSAGE_APP: NEEDLE,
         PortNum.WAYPOINT_APP: Waypoint(name=NEEDLE.decode(), description=NEEDLE.decode()),
         PortNum.DETECTION_SENSOR_APP: NEEDLE,
         PortNum.ALERT_APP: NEEDLE,
@@ -377,6 +378,12 @@ async def test_private_messages_never_show(real_database, capfd, caplog):
             assert len(found) == 1
             assert not reveals_needle(text)
 
+        # Chat asks for one port, and the text messages have a filter of their own there.
+        for portnum in set(ports.values()):
+            text, found = await ask(portnum=portnum)
+            assert {packet["id"] for packet in found} == {i for i in ports if ports[i] == portnum}
+            assert not reveals_needle(text)
+
         # Before searching, because the access log holds the address of a search.
         out, err = capfd.readouterr()
         assert not reveals_needle(out + err + caplog.text)
@@ -435,13 +442,19 @@ async def test_the_types_of_today_are_unchanged(show, portnum, content, payload)
 def test_every_decoder_has_a_decision_about_direct_messages():
     """A new decoder must not show direct messages by accident."""
     assert DECODE_MAP.keys() - DETAILS.keys() == {1, 3, 4, 5, 67, 70, 71, 73}
+    assert set(DIRECT_IS_PRIVATE) - DETAILS.keys() == {1}
     assert DETAILS.keys() - set(DIRECT_IS_PRIVATE) == {34, 65}
 
 
 @pytest.mark.asyncio
-async def test_a_direct_text_is_still_redacted(show):
-    answer = await show(stored(PortNum.TEXT_MESSAGE_APP, b"Hello", to=ONE_NODE))
-    assert answer == {"details": None, "payload": "<redacted>", "payload_size": 5}
+@pytest.mark.parametrize("content", [b"Hello", b"", b"Hello\xff"])
+async def test_a_direct_text_is_redacted(show, content):
+    answer = await show(stored(PortNum.TEXT_MESSAGE_APP, content, to=ONE_NODE))
+    assert answer == {
+        "details": {"kind": "redacted"},
+        "payload": "<redacted>",
+        "payload_size": len(content),
+    }
 
 
 @pytest.mark.asyncio

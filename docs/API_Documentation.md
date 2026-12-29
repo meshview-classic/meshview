@@ -82,13 +82,13 @@ Response Example
       "channel": "main",
       "preset": "LongFast",
       "from_node_id": 5678,
-      "to_node_id": 91011,
+      "to_node_id": 4294967295,
       "portnum": 1,
       "long_name": "Alice",
-      "payload": "Hello, Bob!",
+      "payload": "Hello, all!",
       "payload_size": 11,
       "details": null,
-      "to_long_name": "Bob",
+      "to_long_name": "",
       "reply_id": 122
     }
   ],
@@ -102,9 +102,9 @@ Notes
   damaged, and `<redacted>` for a direct message.
 - `payload_size` is the size of the content in bytes as it was sent, or of the encrypted content. It
   is also given when the content is not shown, and `null` when the stored packet cannot be read.
-- `details` is `null` for ports 1, 3, 4, 5, 67, 70, 71 and 73, unless their content is damaged. For
-  all other packets it is an object with `kind`, and the fields below. Texts come from the sender,
-  so escape them.
+- `details` is `null` for ports 1, 3, 4, 5, 67, 70, 71 and 73, unless their content is damaged or it
+  is a direct text message (port 1). For all other packets it is an object with `kind`, and the
+  fields below. Texts come from the sender, so escape them.
 
 | `kind` | Port | Other fields |
 |---|---|---|
@@ -114,7 +114,7 @@ Notes
 | `waypoint` | 8 | `name`, `description`, `latitude` and `longitude` in degrees, `expires` (seconds since 1970) |
 | `paxcounter` | 34 | `wifi`, `ble`, `uptime` in seconds |
 | `text` | 10, 11, 66 | `text` |
-| `redacted` | 8, 10, 11, 36, 37, 66 | None. It was sent to one node instead of everyone. |
+| `redacted` | 1, 8, 10, 11, 36, 37, 66 | None. It was sent to one node instead of everyone. |
 | `hidden` | 6, 12, 13 | None. Meshview never decodes these. |
 | `encrypted` | 0 | None. Meshview has no key for it. |
 | `undecoded` | All others | None. Meshview has no decoder for it. |

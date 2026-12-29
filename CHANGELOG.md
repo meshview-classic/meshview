@@ -7,7 +7,13 @@ folder.** From another folder it fails. The Meshtastic protobufs, which Meshview
 part of the repository, so `git pull` alone removes them. Without this command, Meshview stops at the start and names it.
 
 ### What you will notice
+- Direct text messages show as "Direct message (hidden)", in the site's language, on all pages, like the other types of direct messages. Before, they showed as `<redacted>`. The CSV file of a node's packets keeps `<redacted>`.
+- A public text that cannot be read shows as "Damaged content" on Chat and the Live Map too. The Live Map shows compressed texts as "Not decoded", with their size, like the other pages.
 - A PostgreSQL password with an encoded character works, such as `%40` for `@`. Before, Meshview did not start with it. `%%40` means the same.
+
+### API
+- `details` of a direct text message in `/api/packets` is now `{"kind": "redacted"}` instead of `null`. `payload` stays `<redacted>`. If you have a tool that reads `details`, check that it expects this.
+- A direct text that cannot be read gets the same, instead of `Did not decode` and the kind `damaged`.
 
 ### Commands and installation
 - `alembic` stops with a message when it cannot find the address of the database. Before, it created an empty `packets.db` and worked on that, always so in Docker. `create_migration.py` stops too, and no longer prints the address, which can hold a password.

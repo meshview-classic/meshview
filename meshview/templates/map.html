@@ -352,7 +352,7 @@ function fetchNewPackets(){
               const marker = markerById[pkt.from_node_id];
               const nodeData = nodeMap.get(pkt.from_node_id);
               if(marker && nodeData) {
-                  blinkNode(marker, nodeData.long_name, pkt.portnum, pkt.payload);
+                  blinkNode(marker, nodeData.long_name, pkt.portnum, mv.payloadText(pkt));
               } else {
                   addUnmappedPacket(pkt, nodeData);
               }
@@ -838,7 +838,7 @@ async function showPacketSeenNodes(pkt){
     }
 }
 
-function blinkNode(marker,longName,portnum,payload){
+function blinkNode(marker,longName,portnum,text){
     if(!isNodeVisibleForPackets(marker)) return;
 
     if(activeBlinks.has(marker)){
@@ -852,8 +852,8 @@ function blinkNode(marker,longName,portnum,payload){
     const blinkColor = "yellow";
     const safeName = escapeHtml(mv.nodeName(longName, marker.nodeId));
     const portLabel = portMap[portnum] || `Port ${portnum ?? "?"}`;
-    const payloadText = (payload || "").trim();
-    const showPayload = isTextPort(portnum) && payloadText && payloadText !== "Did not decode";
+    const payloadText = text.trim();
+    const showPayload = isTextPort(portnum) && payloadText;
     const shortPayload = showPayload && payloadText.length > 80
         ? `${payloadText.slice(0, 77)}...`
         : payloadText;

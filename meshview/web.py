@@ -120,8 +120,6 @@ class Packet:
             )
         elif isinstance(payload, Message):
             text_payload = text_format.MessageToString(payload)
-        elif packet.portnum == PortNum.TEXT_MESSAGE_APP and packet.to_node_id != 0xFFFFFFFF:
-            text_payload = "<redacted>"
         elif isinstance(payload, bytes):
             text_payload = payload.decode("utf-8", errors="replace")  # decode bytes safely
         else:

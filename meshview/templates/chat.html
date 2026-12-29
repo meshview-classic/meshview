@@ -52,7 +52,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         line.className = "replying-to";
         const quoted = parent
             ? `<strong>${escapeHtml(mv.nodeName(parent.long_name, parent.from_node_id))}</strong>:
-               ${escapeHtml(parent.payload)}`
+               ${escapeHtml(mv.payloadText(parent))}`
             : `<a href="/packet/${replyId}">${replyId}</a>`;
         line.innerHTML =
             `<i>${escapeHtml(mv.t("replying_to", "Replying to:"))}</i> ${quoted}`;

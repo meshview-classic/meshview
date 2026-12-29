@@ -19,6 +19,7 @@ HIDDEN_PORTS = (PortNum.ADMIN_APP, PortNum.KEY_VERIFICATION_APP, PortNum.REMOTE_
 
 # These hold what someone wrote, so they show only when sent to everyone.
 DIRECT_IS_PRIVATE = (
+    PortNum.TEXT_MESSAGE_APP,
     PortNum.WAYPOINT_APP,
     PortNum.DETECTION_SENSOR_APP,
     PortNum.ALERT_APP,
