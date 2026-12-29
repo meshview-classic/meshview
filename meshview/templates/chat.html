@@ -80,6 +80,12 @@
     line-height: 1.6;
     white-space: nowrap;
 }
+#reactions-pop td {
+    padding: 6px 8px;
+    white-space: normal; /* so that all columns fit on a phone */
+    overflow-wrap: anywhere;
+}
+#reactions-pop td:last-child { white-space: nowrap; }
 .chat-reaction:hover { background: rgba(255, 255, 255, 0.16); }
 
 .replying-to {
@@ -140,6 +146,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     // The message with this id, also if it is not in this view, or null if it is gone or no text.
     // Each is asked for once, and a few at a time.
     const asked = new Map(); // packet id -> promise
+    const unquoted = new Map(); // packet id -> what to call when that message arrives after all
     const waiting = [];
     let asking = 0;
     function original(id) {
@@ -182,7 +189,11 @@ document.addEventListener("DOMContentLoaded", async () => {
         const message = original(replyId);
         if (message instanceof Promise) {
             show(`<a href="/packet/${Number(replyId)}">${Number(replyId)}</a>`);
-            message.then(found => found && quote(found));
+            message.then(found => {
+                if (found ??= handled.get(replyId)?.packet) return quote(found);
+                if (!unquoted.has(replyId)) unquoted.set(replyId, []);
+                unquoted.get(replyId).push(quote);
+            });
         } else {
             quote(message);
         }
@@ -324,12 +335,21 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     // The text of a reaction that can be a badge, or null. It is whatever its sender likes, so
-    // nothing that could pass for a number or for words of ours. The others stay normal replies.
+    // nothing that could pass for a number or for words of ours, or that nobody sees and would
+    // make two badges look the same. The others stay normal replies.
     function badgeText(packet) {
         if (packet.reaction !== true || !packet.reply_id || packet.reply_id === packet.id) return null;
         const text = String(packet.payload ?? "").trim();
-        if (text.length > 16 || /[\p{L}\p{N}\s\p{Cc}\p{Bidi_Control}]/u.test(text)) return null;
-        return text.replace(/[\p{Cf}\p{M}\u2800]/gu, "") ? text : null;
+        if (text.length > 16) return null;
+        // Invisible signs are part of an emoji in three places: in some flags, between two emoji
+        // that make one, and U+FE0F after an emoji that asks for color.
+        const visible = text
+            .replace(/\u{1f3f4}[\u{e0020}-\u{e007e}]+\u{e007f}/gu, "\u{1f3f4}")
+            .replace(/([\p{Extended_Pictographic}\p{Emoji_Modifier}\ufe0f])\u200d(?=\p{Extended_Pictographic})/gu, "$1")
+            .replace(/\ufe0f/g, "");
+        // The second form finds digits and letters in signs such as U+33EF.
+        return visible && !/[\p{L}\p{N}\p{M}\p{C}\s\u2800]/u.test(visible + visible.normalize("NFKC"))
+            ? text : null;
     }
 
     // Search results are single messages. Their reactions are not loaded.
@@ -358,29 +378,39 @@ document.addEventListener("DOMContentLoaded", async () => {
     function showBadges(id) {
         if (!takesBadges(id)) return;
         const cell = handled.get(id).row.lastElementChild;
-        cell.querySelector(".chat-reactions")?.remove();
         const groups = new Map(); // emoji -> { text, count }, the oldest first
         for (const { packet, emoji } of countedReactions(id).reverse()) {
             if (!groups.has(emoji)) groups.set(emoji, { text: badgeText(packet), count: 0 });
             groups.get(emoji).count++;
         }
-        if (!groups.size) return;
+        const sorted = [...groups].sort(([, a], [, b]) => b.count - a.count);
+        const labels = sorted.slice(0, MAX_BADGES).map(([emoji, { text, count }]) => [emoji, `${text} ${count}`]);
+        if (sorted.length > MAX_BADGES) labels.push(["+", `+${sorted.length - MAX_BADGES}`]);
 
-        const sorted = [...groups.values()].sort((a, b) => b.count - a.count);
-        const labels = sorted.slice(0, MAX_BADGES).map(({ text, count }) => `${text} ${count}`);
-        if (sorted.length > MAX_BADGES) labels.push(`+${sorted.length - MAX_BADGES}`);
-        const line = document.createElement("div");
-        line.className = "chat-reactions";
-        for (const label of labels) {
-            const button = document.createElement("button");
-            button.type = "button";
-            button.className = "chat-reaction";
+        let line = cell.querySelector(".chat-reactions");
+        if (!labels.length) return line?.remove();
+        if (!line) {
+            line = document.createElement("div");
+            line.className = "chat-reactions";
+            cell.append(line);
+        }
+        // The buttons stay the same elements, so that the focus does not get lost.
+        const focused = document.activeElement;
+        const known = new Map([...line.children].map(button => [button.dataset.emoji, button]));
+        line.replaceChildren(...labels.map(([emoji, label]) => {
+            let button = known.get(emoji);
+            if (!button) {
+                button = document.createElement("button");
+                button.type = "button";
+                button.className = "chat-reaction";
+                button.dataset.emoji = emoji;
+                button.addEventListener("click", () => openReactions(id));
+            }
             button.textContent = label;
             button.setAttribute("aria-label", `${mv.t("reactions", "Reactions")}: ${label}`);
-            button.addEventListener("click", () => openReactions(id));
-            line.append(button);
-        }
-        cell.append(line);
+            return button;
+        }));
+        if (line.contains(focused)) focused.focus();
     }
 
     function openReactions(id) {
@@ -407,6 +437,11 @@ document.addEventListener("DOMContentLoaded", async () => {
         const before = handled.get(packet.id);
         // A preset never changes, so an answer without it is just older.
         if (before && (before.packet.preset || !packet.preset)) return;
+        if (!before) {
+            asked.delete(packet.id); // it can be known as gone
+            for (const quote of unquoted.get(packet.id) ?? []) quote(packet);
+            unquoted.delete(packet.id);
+        }
 
         const visible = inView(packet);
         const message = isReaction(packet) ? packet.reply_id : null;
@@ -501,7 +536,9 @@ document.addEventListener("DOMContentLoaded", async () => {
                     newest ??= data.checked_until ?? data.latest_import_time ?? 0;
                     packets.push(...data.packets);
                     before = data.next_before ?? null;
-                    if (before === null) break;
+                    // All new ones are read. What is left was here before, and looking at all of it
+                    // again for late presets would never end after a burst of messages.
+                    if (before === null || before <= checkedUntil + 1) break;
                 }
                 checkedUntil = Math.max(checkedUntil, newest);
                 addMessages(packets, true);
@@ -539,6 +576,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         loaded = false;
         handled.clear();
         reactions.clear();
+        unquoted.clear();
         list.replaceChildren();
         empty.hidden = true;
         olderButton.hidden = true;
