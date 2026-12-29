@@ -6,6 +6,11 @@
 {% block lang_section %}map{% endblock %}
 
 {% block page_tools %}
+<form class="mv-tools" id="node-search-form">
+    <input type="search" class="form-control form-control-sm" id="node-search" maxlength="100" autocomplete="off"
+           placeholder="Search node..." aria-label="Search node..." data-translate-lang-placeholder="search_node_placeholder">
+    <button type="submit" class="btn btn-sm btn-primary" data-translate-lang="search_button">Search</button>
+</form>
 <button type="button" class="btn btn-sm btn-success" onclick="shareCurrentView(this)" data-translate-lang="share_view">Share This View</button>
 <button type="button" class="btn btn-sm btn-danger" onclick="resetFiltersToDefaults()" data-translate-lang="reset_filters">Reset Filters To Defaults</button>
 {% endblock %}
@@ -156,6 +161,9 @@
 
     /* Narrow enough to leave room for the legend beside it. */
     @media (max-width: 768px) {
+        .map-page .mv-title > .mv-tools,
+        #node-search-form { width: 100%; }
+        #node-search { flex: 1 1 0; min-width: 0; }
         #unmapped-packets { width: 180px; }
         #map-legend { max-width: calc(100vw - 215px); font-size: 12px; }
     }
@@ -575,6 +583,7 @@ function showNodes(loaded){
     if(map.hasLayer(trafficHeatLayer)){
         loadTrafficHeat();
     }
+    openLinkedNode();
 }
 
 restoreSwitches();
@@ -759,6 +768,7 @@ function renderUnmappedPackets(){
 function showNode(node){
     const spot = spotOf(node);
     openPopup(spot, node, buildNodePopup(node, spot), node.radius, hashToColor(node.channel));
+    mv.setParams({ node_id: node.key });
     loadEdges(node);
 }
 
@@ -818,6 +828,7 @@ function uncoverPopup(){
 function closeNode(){
     edgeLayer.clearLayers();
     selectedNodeId = null;
+    mv.setParams({ node_id: null });
 }
 
 async function loadEdges(node){
@@ -872,6 +883,88 @@ map.on('click', e=>{
         closeNode();
     }
 });
+
+/* ======================================================
+   SEARCH
+   ====================================================== */
+
+const searchForm = document.getElementById("node-search-form");
+const searchBox = document.getElementById("node-search");
+const searchButton = searchForm.querySelector("button");
+var lastSearch = { text: null, index: 0 }; // the same text again shows the next node
+
+// Why a node cannot be shown, or null if it can.
+function searchProblem(node){
+    if(!node) return mv.t("search_not_found", "No node found in the last 3 days.");
+    if(isInvalidCoord(node)) return mv.t("search_no_position", "This node has sent no position.");
+    if(!isShown(node)) return mv.t("search_hidden", "This node is hidden by the filters.");
+    return null;
+}
+
+// The nodes that fit a text: those on the map first, then an exact name or ID before a part of one.
+function findNodes(text){
+    const wanted = text.toLowerCase();
+    const found = [];
+    for(const node of nodes){
+        const names = [node.long_name, node.short_name].map(name => name.trim().toLowerCase());
+        const hex = String(node.id || "").toLowerCase();
+        const exact = [...names, hex, hex.replace("!", ""), String(node.key)].includes(wanted);
+        if(!exact && ![...names, hex].some(name => name.includes(wanted))) continue;
+        found.push({ node, rank: (searchProblem(node) ? 2 : 0) + (exact ? 0 : 1) });
+    }
+    return found
+        .sort((a, b) => a.rank - b.rank || displayName(a.node).localeCompare(displayName(b.node)))
+        .map(({ node }) => node);
+}
+
+function noteSearch(text){
+    searchForm.querySelector(".mv-note")?.remove(); // about the previous search
+    if(text) mv.note(searchButton, text, { stays: true });
+}
+
+// Moves the map to a node, with its whole circle on it, and opens it.
+function goToNode(node){
+    const latLng = L.latLng(node.lat, node.long);
+    if(node.radius && node.radius <= MAX_CIRCLE_METERS){
+        map.fitBounds(latLng.toBounds(2 * node.radius), { maxZoom: 15, padding: [10, 10], animate: false });
+    } else {
+        map.setView(latLng, node.radius ? map.getZoom() : Math.max(map.getZoom(), 14), { animate: false });
+    }
+    showNode(node);
+}
+
+searchForm.addEventListener("submit", event => {
+    event.preventDefault();
+    noteSearch("");
+    const text = searchBox.value.trim();
+    if(!text || !nodesLoaded) return;
+
+    const found = findNodes(text);
+    const index = text === lastSearch.text && found.length ? (lastSearch.index + 1) % found.length : 0;
+    lastSearch = { text, index };
+    const node = found[index];
+    const problem = searchProblem(node);
+    if(problem) return noteSearch(problem);
+    goToNode(node);
+    if(found.length > 1){
+        const place = { n: index + 1, total: found.length };
+        noteSearch(mv.t("search_place", "{n} of {total}").replace(/\{(\w+)\}/g, (_, name) => place[name]));
+    }
+});
+
+// The node that a link names. If the link has a position too, the map stays there.
+function openLinkedNode(){
+    const id = mv.param("node_id");
+    if(!id) return;
+    const node = nodes.find(n => String(n.key) === id);
+    const problem = searchProblem(node);
+    if(problem){
+        mv.setParams({ node_id: null });
+        return noteSearch(problem);
+    }
+    const hasView = ["lat", "lng", "zoom"].every(name => Number.isFinite(parseFloat(mv.param(name))));
+    hasView ? showNode(node) : goToNode(node);
+}
 
 /* ======================================================
    BLINKING
@@ -1202,6 +1295,7 @@ function shareCurrentView(button) {
     // An empty channel means all of them. Without it, the other person's saved filters would apply.
     if(!filters.length) filters.push(["channel", ""]);
     filters.forEach(([name, value]) => query.append(name, value));
+    if(mv.param("node_id")) query.set("node_id", mv.param("node_id"));
     mv.copyText(`${window.location.origin}/map?${query}`, button);
 }
 

@@ -125,6 +125,7 @@ functions are in `ui.js`, under "The address":
 | | `channels` | `none` when no channel is ticked | absent |
 | | `routers_only`, `mqtt_only` | `1` | off |
 | | `lat`, `lng`, `zoom` | position of the map | from the config |
+| | `node_id` | the chosen node; no filter, so it leaves the saved ones alone | none |
 | `/reliability` | `node_id` | node number | none |
 | | `portnum` | 1, 3, 4, 67, `all` | 1 |
 | | `limit` | 10 to 100 in tens | 20 |
