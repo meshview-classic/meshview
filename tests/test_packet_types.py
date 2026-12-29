@@ -6,6 +6,7 @@ import time
 import pytest
 import pytest_asyncio
 from aiohttp.test_utils import TestClient, TestServer
+from google.protobuf.descriptor import FieldDescriptor
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from meshtastic.protobuf.config_pb2 import Config
@@ -204,6 +205,31 @@ async def test_store_forward_numbers_show_also_when_sent_to_one_node(show):
     assert answer["details"] == {"kind": "store_forward", "message": "CLIENT_HISTORY", "count": 3}
     answer = await show(stored(PortNum.PAXCOUNTER_APP, Paxcount(wifi=1), to=ONE_NODE))
     assert answer["details"] == {"kind": "paxcounter", "wifi": 1, "ble": 0, "uptime": 0}
+
+
+UINT32, BOOL = FieldDescriptor.TYPE_UINT32, FieldDescriptor.TYPE_BOOL
+
+
+def test_store_forward_has_no_new_fields():
+    """_store_forward_payload shows these messages whole."""
+    known = {
+        SF.Heartbeat: {"period": UINT32, "secondary": UINT32},
+        SF.Statistics: {
+            "messages_total": UINT32,
+            "messages_saved": UINT32,
+            "messages_max": UINT32,
+            "up_time": UINT32,
+            "requests": UINT32,
+            "requests_history": UINT32,
+            "heartbeat": BOOL,
+            "return_max": UINT32,
+            "return_window": UINT32,
+        },
+        SF.History: {"history_messages": UINT32, "window": UINT32, "last_request": UINT32},
+    }
+    for message, fields in known.items():
+        found = {field.name: field.type for field in message.DESCRIPTOR.fields}
+        assert found == fields, "Decide whether the new field may show, then add it here"
 
 
 @pytest.mark.asyncio
