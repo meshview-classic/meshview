@@ -87,7 +87,7 @@ functions are in `ui.js`, under "The address":
 |---|---|
 | `mv.param(name)`, `mv.params(name)` | reads the first value, or null, and all values |
 | `mv.setParams(values, defaults)` | writes them, without empty values and defaults; an array as given, one parameter per entry, also an empty one |
-| `mv.readSelect(select, name, {fixed})` | sets a drop-down from the address |
+| `mv.readSelect(select, name, {fixed, label})` | sets a drop-down from the address. The optional `label` works as in `mv.fillSelect`, for a value that is not an option yet |
 | `mv.fillSelect(select, values, label)` | fills a drop-down and keeps the selected value. The optional `label` gives the text of an option, and its value stays. Roles use `mv.roleName` |
 
 - Read the address before you request anything that depends on it, then write it back. Do not
@@ -161,11 +161,13 @@ Live Map also saves its filters in the browser:
 - A missing value is `mv.orMissing(value)`, which gives "N/A". A number that is still loading is "...",
   and "N/A" if loading failed. Unknown categories, such as a port, are "Unknown". For a node without a
   name, use `mv.nodeName(longName, id)`.
-- The SNR of a report is `mv.signalHtml(snr, rssi, preset)`: the number and, in a table with a color,
-  the rating of the Android app. `mv.signalQuality(snr, rssi, preset)` gives the rating alone, as
+- The SNR of a report is `mv.signalHtml(snr, rssi, preset)`: the number, and after it the rating
+  of the Android app, which has a color only in tables (`.mv-table`). `mv.signalQuality(snr, rssi, preset)` gives the rating alone, as
   "good", "fair", "bad", "none" or null. There is none without a known preset, without an SNR, or
   when SNR and RSSI are both 0, which means "not measured".
 - Page texts, in every language, use no long dash and no middle dot. Use a comma, colon or brackets.
+- Quiet text is `text-body-secondary`. Bootstrap's `text-secondary` is too dark on our rows, and a test
+  finds it.
 - Links within Meshview open in the same tab.
 
 ## Times

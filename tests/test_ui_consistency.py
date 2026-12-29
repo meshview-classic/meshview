@@ -122,6 +122,17 @@ def test_no_page_copies(page):
     assert not re.search(r"/traceroute/[^>]*_blank", source)  # [^>] also spans line breaks
 
 
+@pytest.mark.parametrize(
+    "path",
+    [p for p in OWN_FILES if p.suffix in {".html", ".js"}],
+    ids=lambda path: path.name,
+)
+def test_no_fixed_gray_text(path):
+    """Bootstrap's text-secondary and text-muted are too dark on the rows of a table."""
+    source = path.read_text(encoding="utf-8")
+    assert re.findall(r"(?<![\w-])text-(?:secondary|muted)(?![\w-])", source) == []
+
+
 @pytest.mark.parametrize("path", OWN_FILES, ids=lambda path: path.name)
 def test_no_long_dash_or_middle_dot(path):
     source = path.read_text(encoding="utf-8")
@@ -166,6 +177,16 @@ def test_every_preset_has_a_spreading_factor():
     source = (PACKAGE / "static" / "ui.js").read_text(encoding="utf-8")
     table = re.search(r"SPREADING_FACTORS = new Map\(\[(.*?)\]\);", source, re.DOTALL)
     factors = dict(re.findall(r'''\["(\w+)", (\d+)\]''', table[1] if table else ""))
+    # The design's table, which is the Android app's.
+    spec = {
+        7: ("ShortFast", "ShortTurbo", "NarrowFast", "TinyFast"),
+        8: ("ShortSlow", "NarrowSlow", "TinySlow"),
+        9: ("MediumFast", "MediumTurbo", "LiteFast"),
+        10: ("MediumSlow", "LiteSlow"),
+        11: ("LongFast", "LongMod", "LongModerate", "LongTurbo"),
+        12: ("LongSlow", "VeryLongSlow", "VLongSlow"),
+    }
+    assert factors == {name: str(factor) for factor, names in spec.items() for name in names}
     assert factors.keys() == mqtt_store.PRESET_NAMES
 
 

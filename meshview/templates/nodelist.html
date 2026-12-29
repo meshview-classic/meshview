@@ -391,7 +391,9 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     await mv.ready;
 
-    for (const [field, select] of filters) mv.readSelect(select, field);
+    for (const [field, select] of filters) {
+        mv.readSelect(select, field, field === "role" ? { label: mv.roleName } : {});
+    }
     mv.readSelect(daysFilter, "days_active", { fixed: true });
     showCount("...");
     showDays();

@@ -77,13 +77,13 @@
 
     // Sets a filter from the address, or to its default: what the HTML marks as selected, or else
     // the first option. A value without an option gets one, unless the choices are fixed.
-    mv.readSelect = function (select, name, { fixed = false } = {}) {
+    mv.readSelect = function (select, name, { fixed = false, label = value => value } = {}) {
         const options = [...select.options];
         const fallback = options.find(option => option.defaultSelected) || options[0];
         let value = mv.param(name) ?? fallback.value;
         if (!options.some(option => option.value === value)) {
             if (fixed) value = fallback.value;
-            else select.add(new Option(value, value)); // as text, since anyone can write an address
+            else select.add(new Option(label(value), value)); // as text: an address is free
         }
         select.value = value;
     };
@@ -694,7 +694,7 @@
     // The arrow that shows the payload row, and the Packet ID as a link to the packet.
     mv.packetIdHtml = function (packet) {
         const none = (title, text) =>
-            `<span class="text-secondary" title="${escapeHtml(title)}">${escapeHtml(text)}</span>`;
+            `<span class="text-body-secondary" title="${escapeHtml(title)}">${escapeHtml(text)}</span>`;
         let id;
         if (packet.packet_id) {
             id = `<a href="/packet/${packet.storage_id || packet.id}">${packet.packet_id}</a>`;
@@ -848,7 +848,7 @@
         let html = `<span class="port-tag"
             style="background-color:${window.PORT_COLOR_MAP[portnum] || "#6c757d"}"
             title="${escapeHtml(mv.payloadText(packet))}">${window.PORT_LABEL_MAP[portnum] || "Unknown"}</span>
-            <span class="text-secondary">(${portnum})</span>`;
+            <span class="text-body-secondary">(${portnum})</span>`;
         if (portnum === 3) {
             const latitude = payload.match(/latitude_i:\s*(-?\d+)/);
             const longitude = payload.match(/longitude_i:\s*(-?\d+)/);
