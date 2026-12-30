@@ -1,6 +1,7 @@
 from sqlalchemy import event
-from sqlalchemy.engine.url import make_url
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+
+from meshview.database_url import read_url
 
 engine = None
 async_session = None
@@ -8,7 +9,7 @@ async_session = None
 
 def init_database(database_connection_string):
     global engine, async_session
-    url = make_url(database_connection_string)
+    url = read_url(database_connection_string)
     engine = create_async_engine(url, echo=False, hide_parameters=True)
 
     # The web server only reads. Unlike mode=ro, this also works before the file exists.

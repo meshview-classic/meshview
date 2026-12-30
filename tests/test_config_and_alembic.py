@@ -12,7 +12,7 @@ import mvrun
 
 ROOT = Path(__file__).parent.parent
 SCRIPTS = ["create_migration.py", "create_example_migration.py"]
-LINKED = ["alembic", "alembic.ini", "meshview", "protobufs", *SCRIPTS]
+LINKED = ["alembic", "alembic.ini", "meshview", "protobufs", "main.py", "startdb.py", *SCRIPTS]
 
 
 def run(folder, *args, variable=None):
@@ -54,7 +54,7 @@ def test_alembic_stops_without_a_config(tmp_path, config, command):
     assert_stopped(run(tmp_path, "-m", "alembic", *command), tmp_path)
 
 
-@pytest.mark.parametrize(
+UNREADABLE = pytest.mark.parametrize(
     "address",
     [
         "postgresql+asyncpg://meshview:s3@cr:et@localhost:5432/meshview",
@@ -62,6 +62,18 @@ def test_alembic_stops_without_a_config(tmp_path, config, command):
         "postgresql+asyncpg:/meshview:s3cret@localhost/meshview",
     ],
 )
+
+
+def assert_not_shown(result):
+    output = result.stdout + result.stderr
+    assert result.returncode != 0
+    assert "The database address cannot be read" in output
+    assert "Traceback" not in output
+    for part in ("s3", "cr:", "et@", "54et", "localhost"):
+        assert part not in output
+
+
+@UNREADABLE
 @pytest.mark.parametrize(
     "command",
     [
@@ -76,14 +88,20 @@ def test_an_address_that_cannot_be_read_is_not_shown(tmp_path, command, address)
 
     result = run(tmp_path, *command)
 
-    output = result.stdout + result.stderr
-    assert result.returncode != 0
-    assert "The database address cannot be read" in output
-    assert "config.ini" in output
-    assert "Traceback" not in output
-    for part in ("s3", "cr:", "et@", "54et", "localhost"):
-        assert part not in output
+    assert_not_shown(result)
+    assert "config.ini" in result.stdout + result.stderr
     assert set((tmp_path / "alembic" / "versions").glob("*.py")) == before
+
+
+@UNREADABLE
+@pytest.mark.parametrize("command", ["main.py", "startdb.py"])
+def test_meshview_does_not_show_an_address_that_cannot_be_read(tmp_path, command, address):
+    config = (ROOT / "sample.config.ini").read_text()
+    line = "connection_string = sqlite+aiosqlite:///packets.db"
+    assert line in config
+    (tmp_path / "config.ini").write_text(config.replace(line, f"connection_string = {address}"))
+
+    assert_not_shown(run(tmp_path, command))
 
 
 def test_an_address_of_the_caller_that_cannot_be_read(tmp_path):

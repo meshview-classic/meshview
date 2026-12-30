@@ -17,6 +17,7 @@
 - "Last Seen", and "Last Update" on the page of a node, are now "Last heard", as in the apps. "First Update" there is "First heard". The CSV file of Nodes has the new word as its column heading. Its values did not change.
 - "Seen By" on the page of a packet rates the SNR of each report as the Android app does: Good, Fair, Bad or None, by the radio preset. The pop-ups of its map show the word too. Reports without a known preset, such as those of older packets, or without a measurement keep the number alone.
 - The number beside a packet type, such as (67), is a lighter gray, because it was hard to read.
+- If the address of a PostgreSQL database in `config.ini` cannot be read, Meshview stops with one line that says what to do. Before, its log could show a part of the password.
 
 ### API
 - `/api/packets` has the new filters `channel`, `preset` and `before`. With `portnum=1`, the new fields `next_before` and `checked_until` say how to get older and newer messages.

@@ -4,11 +4,10 @@ from logging.config import fileConfig
 from alembic.util import CommandError
 from sqlalchemy import pool
 from sqlalchemy.engine import Connection
-from sqlalchemy.engine.url import make_url
-from sqlalchemy.exc import ArgumentError
 from sqlalchemy.ext.asyncio import async_engine_from_config
 
 from alembic import context
+from meshview.database_url import UnreadableAddress, read_url
 
 # Import models metadata for autogenerate support
 from meshview.models import Base
@@ -28,14 +27,11 @@ target_metadata = Base.metadata
 
 
 def checked(url: str, source: str) -> str:
-    """The address, if SQLAlchemy can read it. Its own errors can show a part of the password."""
+    """The address, if it can be read. Alembic shows a CommandError without a traceback."""
     try:
-        make_url(url)
-    except (ArgumentError, ValueError):
-        raise CommandError(
-            f"The database address cannot be read. Check {source}. "
-            "In its password, write %40 for @, %3A for : and %2F for /."
-        ) from None
+        read_url(url, source)
+    except UnreadableAddress as e:
+        raise CommandError(str(e)) from None
     return url
 
 

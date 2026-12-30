@@ -1,14 +1,14 @@
 from sqlalchemy import event
-from sqlalchemy.engine.url import make_url
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from meshview import models
+from meshview.database_url import read_url
 
 
 def init_database(database_connection_string):
     global engine, async_session
 
-    url = make_url(database_connection_string)
+    url = read_url(database_connection_string)
     kwargs = {"echo": False, "hide_parameters": True}
 
     if url.drivername.startswith("sqlite"):
