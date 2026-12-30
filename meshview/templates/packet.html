@@ -299,6 +299,10 @@
     }
 
     if (seen) {
+        // It only says that the packet was sent, so it does not count, as in the badge on other pages.
+        const isOwn = s => s.node_id === p.from_node_id;
+        const ownNote = `<div class="small text-body-secondary">${
+            escapeHtml(mv.t("own_gateway", "Sender's own gateway"))}</div>`;
         const difference = s => (s.hop_start ?? 0) - (s.hop_limit ?? 0);
         const groups = {}; // whole numbers as keys, so they come out from 0 upwards
         for (const s of seen.slice().sort((a, b) => difference(b) - difference(a))) {
@@ -316,7 +320,7 @@
                     addGateway(s, hops);
                     return `
                         <tr>
-                            <td>${mv.nodeLinkHtml(s.node_id, nodeName(s.node_id))}</td>
+                            <td>${mv.nodeLinkHtml(s.node_id, nodeName(s.node_id))}${isOwn(s) ? ownNote : ""}</td>
                             <td>${mv.orMissing(s.rx_rssi)}</td>
                             <td>${mv.signalHtml(s.rx_snr, s.rx_rssi, s.preset)}</td>
                             <td>${hops}/${mv.orMissing(s.hop_start)}</td>
@@ -330,7 +334,8 @@
                     ${rows.join("")}`;
             })
             .join("");
-        if (seen.length) byId("seen-count").textContent = `(${seen.length})`;
+        const gateways = new Set(seen.filter(s => !isOwn(s)).map(s => s.node_id));
+        if (seen.length) byId("seen-count").textContent = `(${gateways.size})`;
         section.querySelector(".mv-wrap").hidden = !seen.length;
         section.querySelector(".mv-empty").hidden = seen.length > 0;
         // Only a row that names a node links to one in this column.

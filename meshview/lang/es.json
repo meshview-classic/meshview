@@ -377,6 +377,7 @@
     "title": "Paquete",
     "not_found": "Paquete no encontrado.",
     "invalid_url": "URL de paquete no válida",
+    "own_gateway": "Gateway del propio emisor",
     "no_reports": "Ningún gateway registró este paquete.",
     "direct": "Directo (0 saltos)",
     "lat": "Lat",

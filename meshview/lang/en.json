@@ -382,6 +382,7 @@
       "title": "Packet",
       "not_found": "Packet not found.",
       "invalid_url": "Invalid packet URL",
+      "own_gateway": "Sender's own gateway",
       "no_reports": "No gateway reported this packet.",
       "direct": "Direct (0 hops)",
       "signal": "Signal",
