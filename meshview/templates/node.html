@@ -33,6 +33,13 @@
     }
     .node-info .mv-card > div { padding: 2px 0; }
     .node-info strong { color: #9fd4ff; }
+    #node-values { grid-template-columns: minmax(0, 1fr); }
+    #value-list {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0 28px;
+    }
+    #value-list > div { min-width: 0; }
 
     #map {
         height: 400px;
@@ -141,6 +148,13 @@
         <div><strong><span data-translate-lang="firmware">Firmware</span>:</strong> <span id="info-firmware"></span></div>
         <div><strong><span data-translate-lang="statistics">Statistics</span>:</strong> <span id="info-stats">...</span></div>
         <div id="info-status-row" hidden><strong><span data-translate-lang="status">Status</span>:</strong> <span id="info-status"></span></div>
+    </div>
+</div>
+
+<div class="node-info" id="node-values" hidden>
+    <div class="mv-card">
+        <div id="value-list"></div>
+        <div class="text-body-secondary" id="no-values" data-translate-lang="no_values" hidden>No battery or channel values stored for this node.</div>
     </div>
 </div>
 
@@ -371,6 +385,73 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
     }
 
+    /* ---------- The latest values ---------- */
+
+    const TELEMETRY_LIMIT = 50;
+
+    // The usable device metrics of a telemetry packet, or null without any. As in the Android app: 0 means
+    // "not measured" for all but the loads, integers from 2^31 on are not valid, and nothing else is checked.
+    function readValues({ payload }) {
+        // Texts of a sender are in quotation marks on one line, so they cannot start a block.
+        const block = payload.match(/^device_metrics \{\n([^}]*)\}/m)?.[1] ?? "";
+        const read = name => Number(block.match(new RegExp(`^ *${name}: (\\S+)$`, "m"))?.[1]);
+        const isCount = value => value > 0 && value < 2 ** 31;
+        const usable = Object.entries({
+            battery: [read("battery_level"), isCount],
+            voltage: [read("voltage"), value => value > 0 && Number.isFinite(value)],
+            uptime: [read("uptime_seconds"), isCount],
+            channel: [read("channel_utilization"), Number.isFinite],
+            air: [read("air_util_tx"), Number.isFinite],
+        }).filter(([, [value, isUsable]]) => isUsable(value));
+        return usable.length ? Object.fromEntries(usable.map(([name, [value]]) => [name, value])) : null;
+    }
+
+    function uptimeText(seconds) {
+        const minutes = Math.floor(seconds / 60);
+        const hours = Math.floor(minutes / 60);
+        const fill = (text, d, h, m) => text.replace("{d}", d).replace("{h}", h).replace("{m}", m);
+        if (hours >= 24) return fill(mv.t("uptime_days", "{d} d {h} h"), Math.floor(hours / 24), hours % 24);
+        if (hours) return fill(mv.t("uptime_hours", "{h} h {m} min"), 0, hours, minutes % 60);
+        return fill(mv.t("uptime_minutes", "{m} min"), 0, 0, minutes);
+    }
+
+    // From the telemetry packets, newest first.
+    async function showValues(packets) {
+        const latest = packets.find(readValues);
+        if (!latest) {
+            // Older packets can still hold values if all of these are other telemetry.
+            if (packets.length >= TELEMETRY_LIMIT) return;
+            // Without details the page says so already.
+            if (!(await fetchNode(nodeId).catch(() => null))) return;
+            byId("no-values").hidden = byId("node-values").hidden = false;
+            return;
+        }
+        const { battery, voltage, uptime, channel, air } = readValues(latest);
+        const decimals = (value, digits) =>
+            value.toLocaleString([], { minimumFractionDigits: digits, maximumFractionDigits: digits });
+        const add = (name, label, text, title) => {
+            const row = document.createElement("div");
+            row.dataset.value = name;
+            const strong = document.createElement("strong");
+            strong.textContent = `${label}:`;
+            const shown = document.createElement("span");
+            shown.textContent = text;
+            if (title) shown.title = title;
+            row.append(strong, " ", shown);
+            byId("value-list").append(row);
+        };
+        if (battery) add("battery", mv.t("battery", "Battery"), battery > 100 ? mv.t("powered", "Powered") : `${battery}%`);
+        if (voltage) add("voltage", mv.t("voltage", "Voltage"), `${decimals(voltage, 2)} V`);
+        if (uptime) add("uptime", mv.t("uptime", "Uptime"), uptimeText(uptime));
+        if (channel !== undefined) {
+            add("channel", mv.t("channel_utilization", "Channel Utilization"), `${decimals(channel, 1)}%`);
+        }
+        if (air !== undefined) add("air", mv.t("air_util_tx", "Air Util Tx"), `${decimals(air, 1)}%`);
+        const time = latest.import_time_us; // the server's, not the node's own clock
+        add("reported", mv.t("reported", "Reported"), mv.timeAgo(time), time ? mv.formatFullTime(time) : "");
+        byId("node-values").hidden = false;
+    }
+
     /* ---------- Map ---------- */
 
     let map;
@@ -596,7 +677,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     async function loadTelemetry() {
-        const packets = (await fetchPackets({ portnum: 67, from_node_id: nodeId })).reverse();
+        const newestFirst = await fetchPackets({ portnum: 67, from_node_id: nodeId, limit: TELEMETRY_LIMIT });
+        showValues(newestFirst).catch(error => console.error("Failed to show the node's latest values:", error));
+        const packets = [...newestFirst].reverse();
         const times = packets.map(packet =>
             new Date(packet.import_time_us / 1000).toLocaleString([], {
                 month: "2-digit",
