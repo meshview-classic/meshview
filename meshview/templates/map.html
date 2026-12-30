@@ -434,6 +434,8 @@ function fetchNewPackets(){
 
               const marker = markerById[pkt.from_node_id];
               const nodeData = nodeMap.get(pkt.from_node_id);
+              // The nodes are loaded only once, and the pop-up says who is online.
+              if(nodeData) nodeData.last_seen_us = Math.max(nodeData.last_seen_us || 0, pkt.import_time_us || 0);
               if(marker && nodeData) {
                   if(isShown(nodeData)) blinkNode(marker, nodeData, pkt.portnum, mv.payloadText(pkt));
               } else {

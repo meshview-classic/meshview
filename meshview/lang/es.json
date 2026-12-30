@@ -117,7 +117,7 @@
     "show_all": "⭐ Mostrar todos",
     "export_csv": "Exportar CSV",
     "clear_filters": "Limpiar filtros",
-    "showing_count": "Nodos mostrados: {count}",
+    "showing_count": "Nodos mostrados: {count},",
     "showing_count_online": "Nodos mostrados: {count}, en línea: {online},",
     "showing_online": "Nodos en línea mostrados: {count},",
     "heard_two_hours": "escuchados en las últimas 2 horas",

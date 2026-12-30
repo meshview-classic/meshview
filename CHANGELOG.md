@@ -16,7 +16,7 @@
 - Chat has a search for public messages, in the chosen channel. Direct messages are never found.
 - Roles carry the names of the Meshtastic apps, such as "Router Late" instead of `ROUTER_LATE`: on Nodes, the page of a node and its map, Live Map, Mesh Graphs, the role charts of Stats, the kiosk and the traceroute pictures at `/graph/traceroute/{packet_id}`. CSV files, links and the API keep the values as before.
 - Every packet of a node now counts for when it was last heard. Before, only positions, node infos and map reports did, so nodes that sent telemetry, texts or traceroutes looked silent, were missing from Nodes and Live Map, and could be deleted by the daily cleanup. A node gets the right time with its next packet after the update.
-- Nodes opens with the last heard node on top. Before, it opened by short name. Links that name an order keep it. The first click on "Last heard" now shows the newest first.
+- Nodes opens with the last heard node on top. Before, it opened by short name. Links that name an order keep it, and the CSV file has the order of the list, as before. A click on "Last heard" after sorting by another column shows the newest first.
 - Nodes can be sorted on phones, with "Sort by" and an arrow above the list.
 - Nodes says how many of the listed nodes are online, and "Hide offline nodes" hides the others. Online means heard in the last 2 hours, as in the apps. A link such as `/nodelist?online=1` opens the list that way. Nodes, Live Map and the page of a node show their "Last heard" in green with a dot.
 - "Last Seen", and "Last Update" on the page of a node, are now "Last heard", as in the apps. "First Update" there is "First heard". The CSV file of Nodes has the new word as its column heading. Its values did not change.
