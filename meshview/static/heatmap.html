@@ -10,11 +10,10 @@
   #map { height: 100vh; width: 100%; }
 
   #legend {
-    position: absolute; bottom: 10px; right: 10px;
     background: rgba(0,0,0,0.8);
     color: white; padding: 10px 14px;
-    font-family: monospace; font-size: 13px;
-    border-radius: 5px; z-index: 1000;
+    font-family: monospace; font-size: 13px; line-height: normal;
+    border-radius: 5px;
     box-shadow: 0 0 10px rgba(0,0,0,0.6);
   }
   .legend-item { display: flex; align-items: center; margin-bottom: 5px; }
@@ -66,6 +65,10 @@ legendItems.forEach(item => {
   div.appendChild(label);
   legend.appendChild(div);
 });
+// As a control of the map, it sits above the attribution instead of on it.
+const legendControl = L.control({ position: "bottomright" });
+legendControl.onAdd = () => legend;
+legendControl.addTo(map);
 
 // --- Load nodes and create heatmap ---
 async function loadNodes() {
