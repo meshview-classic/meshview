@@ -52,7 +52,6 @@
         border: 2px solid rgba(0,0,0,0.35);
         border-radius: 50%;
         box-shadow: 0 0 5px rgba(0,0,0,0.45);
-        color: white;
         font-size: 11px;
         font-weight: 700;
     }
@@ -269,7 +268,7 @@
         }
         const color = HOP_COLORS[Math.min(hops, HOP_COLORS.length - 1)];
         const icon = L.divIcon({
-            html: `<div style="background:${color}">${hops}</div>`,
+            html: `<div style="background:${color};color:${mv.textOn(color)}">${hops}</div>`,
             className: "hop-marker",
             iconSize: [24, 24],
             iconAnchor: [12, 12],

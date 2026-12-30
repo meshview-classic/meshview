@@ -631,16 +631,17 @@
         list.before(head);
     };
 
+    // Black or white, for text on a color such as "#ffbf00", by the rule of the official Android app.
+    mv.textOn = function (background) {
+        const [r, g, b] = [1, 3, 5].map(at => parseInt(background.slice(at, at + 2), 16));
+        return (r * 0.299 + g * 0.587 + b * 0.114) / 255 > 0.5 ? "#000000" : "#ffffff";
+    };
+
     // The colors of a node in the official Android app (NodeColors.kt): the last three bytes of its
     // ID are red, green and blue. Anything but a number gives black.
     mv.nodeColors = function (nodeId) {
-        const color = nodeId & 0xffffff;
-        const [r, g, b] = [color >> 16, (color >> 8) & 0xff, color & 0xff];
-        const light = (r * 0.299 + g * 0.587 + b * 0.114) / 255 > 0.5;
-        return {
-            background: `#${color.toString(16).padStart(6, "0")}`,
-            text: light ? "#000000" : "#ffffff",
-        };
+        const background = `#${(nodeId & 0xffffff).toString(16).padStart(6, "0")}`;
+        return { background, text: mv.textOn(background) };
     };
 
     // A short name as a label in the color of its node, or "" without one. The tooltip has the whole
@@ -859,15 +860,20 @@
     mv.payloadText = packet =>
         detailsText(packet.details, packet.payload_size) || (packet.payload ?? "");
 
+    // The colors of a port label, for its style attribute.
+    mv.portStyle = function (portnum) {
+        const color = window.PORT_COLOR_MAP[portnum] || "#6c757d";
+        return `background-color:${color};color:${mv.textOn(color)}`;
+    };
+
     // The port label, with a map pin for a position, a link for a traceroute and the sign of an
     // automatic packet.
     mv.portHtml = function (packet) {
         const { portnum } = packet;
         const payload = packet.payload || "";
-        let html = `<span class="port-tag"
-            style="background-color:${window.PORT_COLOR_MAP[portnum] || "#6c757d"}"
-            title="${escapeHtml(mv.payloadText(packet))}">${window.PORT_LABEL_MAP[portnum] || "Unknown"}</span>
-            <span class="text-body-secondary">(${portnum})</span>`;
+        let html = `<span class="port-tag" style="${mv.portStyle(portnum)}"
+            title="${escapeHtml(mv.payloadText(packet))}">${window.PORT_LABEL_MAP[portnum] || "Unknown"}</span>`;
+        if (Number.isInteger(portnum)) html += ` <span class="text-body-secondary">(${portnum})</span>`;
         if (portnum === 3) {
             const latitude = payload.match(/latitude_i:\s*(-?\d+)/);
             const longitude = payload.match(/longitude_i:\s*(-?\d+)/);

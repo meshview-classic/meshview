@@ -19,6 +19,7 @@
 - The number beside a packet type, such as (67), is a lighter gray, because it was hard to read.
 - If the address of a PostgreSQL database in `config.ini` cannot be read, Meshview stops with one line that says what to do. Before, its log could show a part of the password.
 - The legends of `/heatmap` and `/kiosk` no longer cover the credit of the map, and `/kiosk` names OpenStreetMap. The boxes to tick in the layer list of Live Map are white like the list.
+- Packet types and hop numbers on light colors, such as yellow and orange, have black text. White was hard to read there.
 
 ### API
 - `/api/packets` has the new filters `channel`, `preset` and `before`. With `portnum=1`, the new fields `next_before` and `checked_until` say how to get older and newer messages.

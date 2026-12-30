@@ -154,6 +154,8 @@ Live Map also saves its filters in the browser:
   Android app, or nothing without a name. Where a cell would be empty, follow it with
   `|| escapeHtml(mv.orMissing(null))`. `mv.messageRow` contains it already. White pop-ups need
   `data-bs-theme="light"` around it, for its border. `mv.nodeColors(nodeId)` gives the colors alone.
+- Text on a color: `mv.textOn("#ffbf00")` gives black or white, by the rule that short names use. A port label outside of
+  `mv.portHtml` takes both colors from `mv.portStyle(portnum)`.
 - What a packet says: `mv.payloadText(packet)`, as plain text with a line break between lines. Never
   show `packet.payload` in its place, except as "Raw Payload" and in a CSV file. It puts the sender's
   text in quotation marks, so that it cannot pass for ours, except for normal text messages. Escape it
