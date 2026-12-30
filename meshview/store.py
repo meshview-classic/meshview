@@ -96,6 +96,12 @@ def _packet_conditions(from_node_id, to_node_id, node_id, portnum, after, before
     return conditions
 
 
+def same_text(column, value):
+    """Whether a text column holds a value that a visitor gave."""
+    # PostgreSQL stores no text with a zero byte, and refuses a query with one.
+    return false() if "\0" in value else column == value
+
+
 async def _channel_conditions(session, conditions, channel, preset):
     """Conditions for a channel, in capital or small letters, and for a preset or "unknown".
 
@@ -109,12 +115,13 @@ async def _channel_conditions(session, conditions, channel, preset):
         added.append(Packet.channel.in_([n for n in names if n and n.lower() == wanted]))
     if preset == "unknown":
         added.append(Packet.preset.is_(None))
-    elif preset is not None and "\0" in preset:
-        added.append(false())  # no preset has a zero byte, and PostgreSQL would refuse it
     elif preset is not None:
         # A radio names the channel without a name after its preset, so that tells it as well.
         added.append(
-            or_(Packet.preset == preset, and_(Packet.preset.is_(None), Packet.channel == preset))
+            or_(
+                same_text(Packet.preset, preset),
+                and_(Packet.preset.is_(None), same_text(Packet.channel, preset)),
+            )
         )
     return added
 
@@ -476,11 +483,11 @@ async def get_nodes(node_id=None, role=None, channel=None, hw_model=None, days_a
                 node_id_int = node_id
             query = query.where(Node.node_id == node_id_int)
         if role is not None:
-            query = query.where(Node.role == role.upper())  # Ensure role is uppercase
+            query = query.where(same_text(Node.role, role.upper()))  # Ensure role is uppercase
         if channel is not None:
-            query = query.where(Node.channel == channel)
+            query = query.where(same_text(Node.channel, channel))
         if hw_model is not None:
-            query = query.where(Node.hw_model == hw_model)
+            query = query.where(same_text(Node.hw_model, hw_model))
 
         if days_active is not None:
             now_us = int(datetime.now(timezone.utc).timestamp() * 1_000_000)  # noqa: UP017
@@ -541,7 +548,7 @@ async def get_packet_stats(
 
         # Filters
         if channel:
-            q = q.where(func.lower(Packet.channel) == channel.lower())
+            q = q.where(same_text(func.lower(Packet.channel), channel.lower()))
         if portnum is not None:
             q = q.where(Packet.portnum == portnum)
         if to_node is not None:
@@ -669,7 +676,7 @@ async def get_total_packet_count(
         q = select(func.count(Packet.id)).where(Packet.import_time_us >= start_time_us)
 
         if channel:
-            q = q.where(func.lower(Packet.channel) == channel.lower())
+            q = q.where(same_text(func.lower(Packet.channel), channel.lower()))
         if from_node:
             q = q.where(Packet.from_node_id == from_node)
         if to_node:
@@ -738,7 +745,7 @@ async def get_total_packet_seen_count(
         )
 
         if channel:
-            q = q.where(func.lower(Packet.channel) == channel.lower())
+            q = q.where(same_text(func.lower(Packet.channel), channel.lower()))
         if from_node:
             q = q.where(Packet.from_node_id == from_node)
         if to_node:

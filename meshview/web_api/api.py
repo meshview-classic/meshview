@@ -1257,8 +1257,8 @@ async def api_stats_top(request):
     count_query = select(func.count()).select_from(Node)
 
     if channel:
-        query = query.where(Node.channel == channel)
-        count_query = count_query.where(Node.channel == channel)
+        query = query.where(store.same_text(Node.channel, channel))
+        count_query = count_query.where(store.same_text(Node.channel, channel))
 
     async with database.async_session() as session:
         rows = (await session.execute(query)).all()
