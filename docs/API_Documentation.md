@@ -128,7 +128,7 @@ Notes
 | `status` | 36 | `text` |
 | `beacon` | 37 | `message`, `channel`, `key` (base64, empty if the offered channel has none), `region`, `preset`, `slot` |
 | `store_forward` | 65 | `message` (such as `ROUTER_HEARTBEAT`), `period` in seconds, `saved` and `max` messages, `uptime` in seconds, `count` of history messages |
-| `waypoint` | 8 | `name`, `description`, `latitude` and `longitude` in degrees, `expires` (seconds since 1970) |
+| `waypoint` | 8 | `name`, `description`, `latitude` and `longitude` in degrees, `expires` (seconds since 1970; `1` means that the sender deleted it) |
 | `paxcounter` | 34 | `wifi`, `ble`, `uptime` in seconds |
 | `text` | 10, 11, 66 | `text` |
 | `redacted` | 1, 8, 10, 11, 36, 37, 66 | None. It was sent to one node instead of everyone. |

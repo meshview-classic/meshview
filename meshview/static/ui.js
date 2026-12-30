@@ -735,20 +735,26 @@
 
     // Text from the sender. It stays in one pair of quotation marks, so that it cannot pass for ours:
     // one space for any white space, as many spaces would push its words to a line of their own, and
-    // no characters that change the direction of writing. Right-to-left letters are isolated, or
-    // they would swap the numbers after them.
+    // no characters that change the direction of writing. Some characters are blank without counting
+    // as white space, such as U+2800. Right-to-left letters are isolated, or they would swap the
+    // numbers after them.
     const quote = text => {
         const words = String(text)
             .replace(/[\u202a-\u202e\u2066-\u2069\u200e\u200f\u061c]/g, "")
-            .replace(/[\s\x85]+/g, " ")
+            .replace(/[\s\x85\u2800\u115f\u1160\u3164\uffa0]+/g, " ")
             .replace(/"/g, "'");
-        const rightToLeft = /[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc]/.test(words);
+        const rightToLeft = 
+            /[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc\u{10800}-\u{10fff}\u{1e800}-\u{1efff}]/u.test(words);
         return rightToLeft ? `"\u2068${words}\u2069"` : `"${words}"`;
     };
 
     // Puts the size in the text, or leaves its bracket out if the size is not known.
     const withSize = (text, size) =>
-        Number.isInteger(size) ? fill(text, { n: size }) : text.replace(/ \([^)]*\{n\}[^)]*\)/, "");
+        Number.isInteger(size)
+            ? fill(text, {
+                  size: mv.plural("payload_size", size, { one: "{n} byte", other: "{n} bytes" }),
+              })
+            : text.replace(/ \([^)]*\{size\}[^)]*\)/, "");
 
     function beaconText({ message, channel, key, region, preset, slot }) {
         const offer = [];
@@ -814,11 +820,23 @@
         return fill(mv.t("payload_sf_other", "Message {name}"), { name: message });
     }
 
-    function waypointText({ name, description, latitude, longitude }) {
+    // `expires` is in seconds. The apps delete a waypoint by sending it again with a 1 there.
+    function waypointText({ name, description, latitude, longitude, expires }) {
         const words = [name, description].filter(text => text !== undefined).map(quote);
         const parts = words.length ? [words.join(": ")] : [];
         if (latitude !== undefined) parts.push(latitude.toFixed(5), longitude.toFixed(5));
+        if (expires === 1) parts.push(mv.t("payload_waypoint_deleted", "deleted"));
+        else if (expires * 1000 < Date.now()) {
+            parts.push(mv.t("payload_waypoint_expired", "expired"));
+        }
         return parts.join(", ");
+    }
+
+    // A counter that runs has an uptime, so without one the packet holds no counts.
+    function paxcounterText(details) {
+        const { wifi, ble, uptime } = details;
+        if (!wifi && !ble && !uptime) return mv.t("payload_pax_none", "No counts");
+        return fill(mv.t("payload_pax", "{wifi} Wi-Fi and {ble} Bluetooth devices"), details);
     }
 
     function detailsText(details, size) {
@@ -833,23 +851,20 @@
             case "waypoint":
                 return waypointText(details);
             case "paxcounter":
-                return fill(
-                    mv.t("payload_pax", "{wifi} Wi-Fi and {ble} Bluetooth devices"),
-                    details
-                );
+                return paxcounterText(details);
             case "redacted":
                 return mv.t("payload_redacted", "Direct message (hidden)");
             case "hidden":
                 return mv.t("payload_hidden", "Hidden");
             case "encrypted":
                 return withSize(
-                    mv.t("payload_encrypted", "Encrypted, no key for it ({n} bytes)"),
+                    mv.t("payload_encrypted", "Encrypted, no key for it ({size})"),
                     size
                 );
             case "undecoded":
-                return withSize(mv.t("payload_undecoded", "Not decoded ({n} bytes)"), size);
+                return withSize(mv.t("payload_undecoded", "Not decoded ({size})"), size);
             case "damaged":
-                return withSize(mv.t("payload_damaged", "Damaged content ({n} bytes)"), size);
+                return withSize(mv.t("payload_damaged", "Damaged content ({size})"), size);
         }
         return "";
     }
