@@ -24,7 +24,8 @@ def test_keys_are_not_logged(monkeypatch, caplog):
     monkeypatch.setitem(mqtt_reader.CONFIG["mqtt"], "secondary_keys", ",".join(values))
     with caplog.at_level(logging.DEBUG):
         assert mqtt_reader._parse_secondary_keys() == [bytes(range(16))]
-    assert len(caplog.records) == 3
+    # Others can log at the same time, such as asyncio about what earlier tests left behind.
+    assert [record.name for record in caplog.records].count(mqtt_reader.logger.name) == 3
     for value in values:
         assert value not in caplog.text
 
