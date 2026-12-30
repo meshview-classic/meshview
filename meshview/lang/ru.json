@@ -153,7 +153,7 @@
         "search_node_placeholder": "Поиск ноды...",
         "search_button": "Поиск",
         "search_not_found": "За последние 3 дня нода не найдена.",
-        "search_no_position": "Эта нода не отправляла координаты.",
+        "search_no_position": "Эта нода не отправляла позицию.",
         "search_hidden": "Эта нода скрыта фильтрами.",
         "search_place": "{n} из {total}",
         "search_waiting": "Загрузка нод...",
