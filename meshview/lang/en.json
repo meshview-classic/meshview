@@ -111,6 +111,10 @@
         "clear_filters": "Clear Filters",
 
         "showing_count": "Showing {count} nodes",
+        "showing_count_online": "Showing {count} nodes, {online} online,",
+        "showing_online": "Showing {count} online nodes",
+        "heard_two_hours": "heard in the last 2 hours",
+        "hide_offline": "Hide offline nodes",
 
         "loading_nodes": "Loading nodes...",
         "no_nodes_found": "No nodes found",
@@ -128,8 +132,8 @@
         "favorite": "Favorite",
         "yes": "Yes",
         "no": "No",
-        "active_in_last_one": "active in the last",
-        "active_in_last_other": "active in the last",
+        "active_in_last_one": "heard in the last",
+        "active_in_last_other": "heard in the last",
         "days_one": "day",
         "days_other": "days",
         "location": "Location",

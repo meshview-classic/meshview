@@ -110,6 +110,7 @@ functions are in `ui.js`, under "The address":
 | `/nodelist` | `search` | text, trimmed | none |
 | | `role`, `channel`, `hw_model`, `firmware` | as in the drop-down | all |
 | | `days_active` | 1 to 14 | 3 |
+| | `online` | `1` hides offline nodes, whatever `days_active` says | off |
 | | `sort` | the `data-sort` name of a column | `short_name` |
 | | `order` | `asc`, `desc` | `asc` |
 | `/chat`, `/firehose` | `channel` | channel name | all |

@@ -63,19 +63,26 @@
     <select id="firmware-filter" class="form-select form-select-sm">
         <option value="" data-translate-lang="all_firmware">All Firmware</option>
     </select>
+    <label class="small d-inline-flex align-items-center gap-1">
+        <input type="checkbox" class="form-check-input m-0" id="online-only">
+        <span data-translate-lang="hide_offline">Hide offline nodes</span>
+    </label>
 </div>
 
 <div class="mv-tools column-gap-1 small mb-2">
     <strong id="node-count">Showing ... nodes</strong>
-    <label for="days-active-filter" id="days-label">active in the last</label>
-    <span class="d-inline-flex align-items-center gap-1">
-        <select id="days-active-filter" class="form-select form-select-sm">
-            {% for day in range(1, 15) %}
-            <option value="{{ day }}" {% if day == 3 %}selected{% endif %}>{{ day }}</option>
-            {% endfor %}
-        </select>
-        <span id="days-unit">days</span>
+    <span id="days-active">
+        <label for="days-active-filter" id="days-label">heard in the last</label>
+        <span class="d-inline-flex align-items-center gap-1">
+            <select id="days-active-filter" class="form-select form-select-sm">
+                {% for day in range(1, 15) %}
+                <option value="{{ day }}" {% if day == 3 %}selected{% endif %}>{{ day }}</option>
+                {% endfor %}
+            </select>
+            <span id="days-unit">days</span>
+        </span>
     </span>
+    <span id="two-hours" data-translate-lang="heard_two_hours" hidden>heard in the last 2 hours</span>
     <span id="node-status" class="text-info-emphasis" aria-live="polite"></span>
 </div>
 
@@ -119,6 +126,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const count = document.getElementById("node-count");
     const status = document.getElementById("node-status");
     const searchBox = document.getElementById("search-box");
+    const onlineBox = document.getElementById("online-only");
     const daysFilter = document.getElementById("days-active-filter");
     const exportButton = document.getElementById("export-btn");
     const favoritesButton = document.getElementById("favorites-btn");
@@ -132,6 +140,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }).map(([field, id]) => [field, document.getElementById(id)]);
 
     let allNodes = null; // null until loaded, and after a failed load
+    let noCount = "..."; // stands for the number of nodes while there is none
     let shownNodes = []; // filtered and sorted
     let sortColumn = "short_name";
     let sortAsc = true;
@@ -162,17 +171,26 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
     }
 
-    // Whole texts, since languages order the words differently.
-    function showCount(number) {
-        count.textContent = mv.t("showing_count", "Showing {count} nodes").replace("{count}", number);
+    // Whole texts, since languages order the words differently. While the nodes are loading or
+    // failed to load, nobody knows how many are online.
+    function showCount(number, online = null) {
+        let text = mv.t("showing_count", "Showing {count} nodes");
+        if (onlineBox.checked) text = mv.t("showing_online", "Showing {count} online nodes");
+        else if (online !== null) {
+            text = mv.t("showing_count_online", "Showing {count} nodes, {online} online,");
+        }
+        count.textContent = text.replace("{count}", number).replace("{online}", online);
+        // Online means 2 hours, whatever number of days is chosen.
+        document.getElementById("days-active").hidden = onlineBox.checked;
+        document.getElementById("two-hours").hidden = !onlineBox.checked;
     }
 
     // The words around the drop-down follow the number chosen in it.
     function showDays() {
         const days = daysFilter.value;
         document.getElementById("days-label").textContent = mv.plural("active_in_last", days, {
-            one: "active in the last",
-            other: "active in the last",
+            one: "heard in the last",
+            other: "heard in the last",
         });
         document.getElementById("days-unit").textContent = mv.plural("days", days, {
             one: "day",
@@ -212,7 +230,8 @@ document.addEventListener("DOMContentLoaded", async () => {
             tbody.replaceChildren();
             cards.replaceChildren();
             empty.hidden = true;
-            showCount(mv.orMissing(null));
+            noCount = mv.orMissing(null);
+            showCount(noCount);
             mv.loadError("nodes", true);
         }
         setStatus("");
@@ -253,12 +272,9 @@ document.addEventListener("DOMContentLoaded", async () => {
             data-node-id="${node.node_id}">${favorite ? "★" : "☆"}</span>`;
     };
 
-    const lastSeenHtml = us =>
-        us
-            ? `<span title="${escapeHtml(mv.formatFullTime(us))}">${escapeHtml(mv.timeAgo(us))}</span>`
-            : orMissing(null);
+    const lastSeenHtml = (us, now) => mv.onlineHtml(us, mv.timeAgo(us), now);
 
-    const rowHtml = node => `
+    const rowHtml = (node, now) => `
         <tr>
             <td>${mv.shortNameHtml(node.node_id, node.short_name) || orMissing(null)}</td>
             <td><a href="/node/${node.node_id}">${escapeHtml(
@@ -271,11 +287,11 @@ document.addEventListener("DOMContentLoaded", async () => {
             <td>${orMissing(coordinate(node.last_long, 7))}</td>
             <td>${orMissing(node.channel)}</td>
             <td>${escapeHtml(yesNo(node.is_mqtt_gateway))}</td>
-            <td>${lastSeenHtml(node.last_seen_us)}</td>
+            <td>${lastSeenHtml(node.last_seen_us, now)}</td>
             <td class="text-center">${starHtml(node)}</td>
         </tr>`;
 
-    const cardHtml = node => {
+    const cardHtml = (node, now) => {
         const position = [coordinate(node.last_lat, 5), coordinate(node.last_long, 5)];
         return `
         <div class="mv-card small mb-2">
@@ -293,27 +309,31 @@ document.addEventListener("DOMContentLoaded", async () => {
             <div>ID: ${node.node_id}</div>
             <div>${escapeHtml(mv.t("location", "Location"))}:
                 ${position.some(Boolean) ? position.map(orMissing).join(", ") : orMissing(null)}</div>
-            <div>${escapeHtml(mv.t("last_seen", "Last heard"))} ${lastSeenHtml(node.last_seen_us)}</div>
+            <div>${escapeHtml(mv.t("last_seen", "Last heard"))} ${lastSeenHtml(node.last_seen_us, now)}</div>
         </div>`;
     };
 
     // Fills the table or, on phones, the cards.
     function render() {
-        if (!allNodes) return;
+        if (!allNodes) return showCount(noCount);
+        const now = Date.now(); // one for all, so that the count fits the list
         const term = searchBox.value.trim().toLowerCase();
-        shownNodes = allNodes
-            .filter(
-                node =>
-                    filters.every(([field, select]) => !select.value || node[field] === select.value) &&
-                    (!term || node.search.includes(term)) &&
-                    (!onlyFavorites || favorites.has(node.node_id))
-            )
-            .sort(compareNodes);
+        shownNodes = allNodes.filter(
+            node =>
+                filters.every(([field, select]) => !select.value || node[field] === select.value) &&
+                (!term || node.search.includes(term)) &&
+                (!onlyFavorites || favorites.has(node.node_id))
+        );
+        const online = shownNodes.filter(node => mv.isOnline(node.last_seen_us, now));
+        if (onlineBox.checked) shownNodes = online;
+        shownNodes.sort(compareNodes);
 
-        tbody.innerHTML = phone.matches ? "" : shownNodes.map(rowHtml).join("");
-        cards.innerHTML = phone.matches ? shownNodes.map(cardHtml).join("") : "";
+        const html = phone.matches ? cardHtml : rowHtml;
+        const list = phone.matches ? cards : tbody;
+        (phone.matches ? tbody : cards).replaceChildren();
+        list.innerHTML = shownNodes.map(node => html(node, now)).join("");
         empty.hidden = shownNodes.length > 0;
-        showCount(shownNodes.length);
+        showCount(shownNodes.length, online.length);
         for (const th of headers) {
             th.querySelector(".sort-icon").textContent =
                 th.dataset.sort === sortColumn ? (sortAsc ? "▲" : "▼") : "";
@@ -327,6 +347,7 @@ document.addEventListener("DOMContentLoaded", async () => {
                 search: searchBox.value.trim(),
                 ...Object.fromEntries(filters.map(([field, select]) => [field, select.value])),
                 days_active: daysFilter.value,
+                online: onlineBox.checked ? 1 : null,
                 sort: sortColumn,
                 order: sortAsc ? "asc" : "desc",
             },
@@ -395,7 +416,8 @@ document.addEventListener("DOMContentLoaded", async () => {
         mv.readSelect(select, field, field === "role" ? { label: mv.roleName } : {});
     }
     mv.readSelect(daysFilter, "days_active", { fixed: true });
-    showCount("...");
+    onlineBox.checked = mv.param("online") === "1";
+    showCount(noCount);
     showDays();
     searchBox.value = mv.param("search") ?? "";
     const sort = mv.param("sort");
@@ -404,6 +426,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     writeAddress();
 
     for (const [, select] of filters) select.addEventListener("change", update);
+    onlineBox.addEventListener("change", update);
     let typing;
     searchBox.addEventListener("input", () => {
         clearTimeout(typing);
@@ -423,6 +446,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     document.getElementById("clear-btn").addEventListener("click", () => {
         for (const [, select] of filters) select.value = "";
         searchBox.value = "";
+        onlineBox.checked = false;
         sortColumn = "short_name";
         sortAsc = true;
         showOnlyFavorites(false);
