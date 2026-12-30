@@ -301,8 +301,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     // Applies a click on a tab or button, or a new search.
     function choose(change) {
         Object.assign(chosen, change);
-        // Another preset keeps the channel only if it has that channel.
-        if ("preset" in change && !channelsOf(chosen.preset).some(name => sameChannel(name, chosen.channel))) {
+        // Another preset keeps the channel only if it has that channel. "All Presets" keeps any.
+        if (change.preset && !channelsOf(chosen.preset).some(name => sameChannel(name, chosen.channel))) {
             chosen.channel = null;
         }
         mv.setParams(chosen);
