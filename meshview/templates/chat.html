@@ -61,32 +61,12 @@
     #channel-buttons > * { flex: none; }
 }
 
-.chat-reactions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px 6px;
-    margin: 4px 0 2px;
-}
-/* The text comes from the sender, so it is kept inside. */
-.chat-reaction {
-    max-width: 12em;
-    padding: 0 8px;
-    overflow: hidden;
-    border: 1px solid #495057;
-    border-radius: 999px;
-    background: rgba(255, 255, 255, 0.06);
-    color: #fff;
-    font-size: 0.85em;
-    line-height: 1.6;
-    white-space: nowrap;
-}
 #reactions-pop td {
     padding: 6px 8px;
     white-space: normal; /* so that all columns fit on a phone */
     overflow-wrap: anywhere;
 }
 #reactions-pop td:last-child { white-space: nowrap; }
-.chat-reaction:hover { background: rgba(255, 255, 255, 0.16); }
 
 .replying-to {
     font-size: 0.8em;
@@ -392,7 +372,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         if (!labels.length) return line?.remove();
         if (!line) {
             line = document.createElement("div");
-            line.className = "chat-reactions";
+            line.className = "chat-reactions mv-badges";
             cell.append(line);
         }
         // The buttons stay the same elements, so that the focus does not get lost.
@@ -403,7 +383,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             if (!button) {
                 button = document.createElement("button");
                 button.type = "button";
-                button.className = "chat-reaction";
+                button.className = "chat-reaction mv-badge";
                 button.dataset.emoji = emoji;
                 button.addEventListener("click", () => openReactions(id));
             }

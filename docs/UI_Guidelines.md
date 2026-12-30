@@ -164,6 +164,11 @@ Live Map also saves its filters in the browser:
   columns are time, channel, preset, sender and message. After `mv.ready`, `mv.messagesHead(list)` adds
   their headings in a row before the list, which shows only on a desktop and while there are messages.
   On phones the preset follows the channel in brackets, unless it is unknown or the same.
+- How many gateways received a packet: `mv.gatewayBadgeHtml(packet)`, a badge such as "📡 5", or "📡 5 gateways" with
+  `{ words: true }` where there is room. It is empty for map reports and answers of older servers. A click lists the gateways,
+  without any code on the page. `mv.updateGatewayBadge(root, packet)` raises the number when reports arrive late. The sender's
+  own gateway does not count. Never write that a packet was not received: Meshview knows only what gateways report.
+- Small round buttons are `mv-badge`, in a line of the class `mv-badges`.
 - Reactions on Chat are badges below their message. The text of a reaction is whatever its sender likes, so only a
   short one without letters, digits, spaces and signs for the direction of writing becomes a badge. Never loosen
   that: "👍 99" could pass for a count.

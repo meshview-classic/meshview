@@ -432,16 +432,19 @@
             head.innerHTML = '<strong></strong><button type="button" class="btn-close"></button>';
             el.querySelector(".mv-card").prepend(head);
         }
-        const text = String(title ?? "");
         const close = head.querySelector(".btn-close");
-        head.querySelector("strong").textContent = text;
         close.setAttribute("aria-label", mv.t("close", "Close"));
         el.setAttribute("role", "dialog");
         el.setAttribute("aria-modal", "true");
-        el.setAttribute("aria-label", text);
+        titlePopup(el, String(title ?? ""));
         el.hidden = false;
         close.focus();
     };
+
+    function titlePopup(el, text) {
+        el.querySelector(".mv-pop-head strong").textContent = text;
+        el.setAttribute("aria-label", text);
+    }
 
     mv.closePopup = function (el) {
         if (el !== openPop) return;
@@ -910,6 +913,133 @@
         if (!button) return;
         const expanded = button.closest("tr").classList.toggle("expanded");
         button.textContent = expanded ? "▼" : "▶";
+    });
+
+    /* ---------- The gateways that received a packet ---------- */
+
+    const MAX_LISTED_GATEWAYS = 100; // a forged packet can have thousands
+
+    const receivedBy = count => count
+        ? mv.plural("received_by_n", count, {
+            one: "Received by {n} gateway",
+            other: "Received by {n} gateways",
+        })
+        : mv.t("gateways_none", "No other gateway reported it.");
+
+    function fillGatewayBadge(badge, count) {
+        const words = "words" in badge.dataset;
+        badge.dataset.count = count;
+        badge.classList.toggle("mv-none", count === 0);
+        badge.textContent = `📡 ${words
+            ? mv.plural("gateways_n", count, { one: "{n} gateway", other: "{n} gateways" })
+            : count}`;
+        badge.title = receivedBy(count);
+        badge.setAttribute("aria-label", badge.title);
+    }
+
+    // The badge with the number of gateways of a packet from /api/packets, or "" if it has none, as
+    // a map report and the packets of an older server. The sender's own gateway does not count. A
+    // click lists the gateways. "words" adds the word "gateways", for pages with room for it.
+    mv.gatewayBadgeHtml = function (packet, { words = false } = {}) {
+        if (typeof packet.gateways !== "number") return "";
+        const badge = document.createElement("button");
+        badge.type = "button";
+        badge.className = "mv-badge mv-gateways";
+        badge.dataset.gateways = packet.id;
+        badge.dataset.from = packet.from_node_id;
+        if (words) badge.dataset.words = "";
+        fillGatewayBadge(badge, packet.gateways);
+        return badge.outerHTML;
+    };
+
+    // Reports arrive late, so the number of a packet can grow. It never goes down: a lower one comes
+    // from an older answer. The badge stays the same element and keeps the focus.
+    mv.updateGatewayBadge = function (root, packet) {
+        const badge = root.querySelector(`[data-gateways="${Number(packet.id)}"]`);
+        if (badge && packet.gateways > Number(badge.dataset.count)) fillGatewayBadge(badge, packet.gateways);
+    };
+
+    let gatewaysPop = null;
+    let gatewaysAsked = 0; // answers to an earlier click are dropped
+
+    function gatewaysPopup() {
+        if (gatewaysPop) return gatewaysPop;
+        gatewaysPop = document.createElement("div");
+        gatewaysPop.className = "mv-pop";
+        gatewaysPop.id = "gateways-pop";
+        gatewaysPop.hidden = true;
+        const headings = [mv.t("gateway", "Gateway"), mv.t("hops", "Hops"), mv.t("snr", "SNR")];
+        gatewaysPop.innerHTML = `
+            <div class="mv-card">
+                <div class="mv-wrap"><table class="mv-table">
+                    <thead><tr>${headings.map(text => `<th>${escapeHtml(text)}</th>`).join("")}</tr></thead>
+                    <tbody></tbody>
+                </table></div>
+                <p class="mv-empty"></p>
+                <a>🔎 ${escapeHtml(mv.t("view_packet_details", "View packet details"))}</a>
+            </div>`;
+        document.body.append(gatewaysPop);
+        return gatewaysPop;
+    }
+
+    // null if the radio did not say how many hops it allowed at the start.
+    const hopsOf = ({ hop_start: start, hop_limit: limit }) =>
+        start > 0 && typeof limit === "number" ? Math.max(0, start - limit) : null;
+
+    // The nearest first, then the best SNR.
+    const byReception = (a, b) =>
+        (hopsOf(a) ?? Infinity) - (hopsOf(b) ?? Infinity) || (b.rx_snr ?? -Infinity) - (a.rx_snr ?? -Infinity) || 0;
+
+    function gatewayRow(report) {
+        const hops = hopsOf(report);
+        let distance = mv.orMissing(hops);
+        if (hops === 0) distance = mv.t("relay_direct", "Direct");
+        else if (hops) distance = mv.plural("hops_n", hops, { one: "{n} hop", other: "{n} hops" });
+        return `
+            <tr>
+                <td>${mv.shortNameHtml(report.node_id, report.short_name)}
+                    <a href="/node/${report.node_id}">${escapeHtml(mv.nodeName(report.long_name, report.node_id))}</a></td>
+                <td>${escapeHtml(distance)}</td>
+                <td>${mv.signalHtml(report.rx_snr, report.rx_rssi, report.preset)}</td>
+            </tr>`;
+    }
+
+    async function openGateways(badge) {
+        const asked = ++gatewaysAsked;
+        const { gateways: id, from } = badge.dataset;
+        const pop = gatewaysPopup();
+        const [table, note] = [pop.querySelector(".mv-wrap"), pop.querySelector(".mv-empty")];
+        const show = (rows, text) => {
+            table.hidden = !rows;
+            note.hidden = !text;
+            table.querySelector("tbody").innerHTML = rows;
+            note.textContent = text;
+        };
+        show("", mv.t("loading_gateways", "Loading gateways..."));
+        pop.querySelector(".mv-card > a").href = `/packet/${id}`;
+        mv.openPopup(pop, badge.title);
+        const isOld = () => asked !== gatewaysAsked || pop.hidden;
+        let seen;
+        try {
+            ({ seen } = await mv.fetchJson(`/api/packets_seen/${id}`));
+        } catch (error) {
+            console.error("Failed to load the gateways of the packet:", id, error);
+            if (!isOld()) show("", mv.t("gateways_failed", "Couldn't load the gateways."));
+            return;
+        }
+        if (isOld()) return;
+        const best = new Map(); // gateway -> its best report
+        for (const report of seen.sort(byReception)) {
+            if (String(report.node_id) !== from && !best.has(report.node_id)) best.set(report.node_id, report);
+        }
+        mv.updateGatewayBadge(document, { id, gateways: best.size });
+        titlePopup(pop, receivedBy(best.size));
+        show([...best.values()].slice(0, MAX_LISTED_GATEWAYS).map(gatewayRow).join(""), "");
+    }
+
+    document.addEventListener("click", event => {
+        const badge = event.target.closest("[data-gateways]");
+        if (badge) openGateways(badge);
     });
 
     /* ---------- Start ---------- */

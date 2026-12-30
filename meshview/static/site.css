@@ -170,6 +170,45 @@ body.ready {
     font-style: normal;
 }
 
+/* ---------- Badges: small round buttons, such as reactions and the gateways of a packet ---------- */
+.mv-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 6px;
+    margin: 4px 0 2px;
+}
+/* The text can come from a stranger, so it is kept inside. */
+.mv-badge {
+    max-width: 12em;
+    padding: 0 8px;
+    overflow: hidden;
+    border: 1px solid #495057;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.06);
+    color: #fff;
+    font-size: 0.85em;
+    line-height: 1.6;
+    white-space: nowrap;
+}
+.mv-badge:hover {
+    background: rgba(255, 255, 255, 0.16);
+}
+.mv-badge.mv-none {
+    opacity: 0.65;
+}
+.mv-table .mv-badge {
+    margin-left: 8px;
+}
+/* So that all columns fit on a phone. */
+#gateways-pop td:first-child {
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+#gateways-pop .mv-card > a {
+    display: inline-block;
+    margin-top: 10px;
+}
+
 /* ---------- Cards, pop-ups and small pieces ---------- */
 .mv-card {
     padding: 12px;
