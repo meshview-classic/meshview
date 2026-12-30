@@ -30,6 +30,10 @@
 
     #search-box { width: 240px; }
 
+    /* The table is sorted by its header. */
+    @media (min-width: 768.02px) {
+        #sort-tools { display: none; }
+    }
     @media (max-width: 768px) {
         #node-list { display: none; }
         #search-box { width: 100%; }
@@ -86,6 +90,12 @@
     <span id="node-status" class="text-info-emphasis" aria-live="polite"></span>
 </div>
 
+<div class="mv-tools column-gap-1 small mb-2" id="sort-tools">
+    <label for="sort-field" data-translate-lang="sort_by">Sort by</label>
+    <select id="sort-field" class="form-select form-select-sm"></select>
+    <button type="button" id="sort-order" class="btn btn-sm btn-outline-secondary text-light"></button>
+</div>
+
 <div class="mv-wrap" id="node-list">
     <table class="mv-table">
         <thead>
@@ -131,6 +141,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     const exportButton = document.getElementById("export-btn");
     const favoritesButton = document.getElementById("favorites-btn");
     const headers = document.querySelectorAll("#node-list th[data-sort]");
+    const sortField = document.getElementById("sort-field");
+    const sortOrder = document.getElementById("sort-order");
     // node field -> its drop-down
     const filters = Object.entries({
         role: "role-filter",
@@ -142,8 +154,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     let allNodes = null; // null until loaded, and after a failed load
     let noCount = "..."; // stands for the number of nodes while there is none
     let shownNodes = []; // filtered and sorted
-    let sortColumn = "short_name";
-    let sortAsc = true;
+    let sortColumn = "last_seen_us";
+    let sortAsc = false;
     let onlyFavorites = false;
     let favorites = new Set();
     let latestLoad = 0; // answers of older loads are dropped
@@ -315,6 +327,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     // Fills the table or, on phones, the cards.
     function render() {
+        showSorting();
         if (!allNodes) return showCount(noCount);
         const now = Date.now(); // one for all, so that the count fits the list
         const term = searchBox.value.trim().toLowerCase();
@@ -334,24 +347,53 @@ document.addEventListener("DOMContentLoaded", async () => {
         list.innerHTML = shownNodes.map(node => html(node, now)).join("");
         empty.hidden = shownNodes.length > 0;
         showCount(shownNodes.length, online.length);
+    }
+
+    // In the table header, and above the cards of a phone.
+    function showSorting() {
+        const arrow = sortAsc ? "▲" : "▼";
         for (const th of headers) {
-            th.querySelector(".sort-icon").textContent =
-                th.dataset.sort === sortColumn ? (sortAsc ? "▲" : "▼") : "";
+            th.querySelector(".sort-icon").textContent = th.dataset.sort === sortColumn ? arrow : "";
         }
+        sortField.value = sortColumn;
+        sortOrder.textContent = arrow;
+    }
+
+    // Times start with the newest, everything else with the lowest.
+    function sortBy(column) {
+        sortColumn = column;
+        sortAsc = column !== "last_seen_us";
+    }
+
+    function reverseOrder() {
+        sortAsc = !sortAsc;
+        update();
+    }
+
+    // The list used to open by short name, ascending. Links from then left out what matched that,
+    // so an order without a field, or a field without an order, still means it.
+    function readSorting() {
+        const column = mv.param("sort");
+        const order = mv.param("order");
+        const known = [...headers].some(th => th.dataset.sort === column);
+        if (!known && (column !== null || order === null)) return sortBy("last_seen_us");
+        sortColumn = known ? column : "short_name";
+        sortAsc = order !== "desc";
     }
 
     // The names and their order are those of the address.
     function writeAddress() {
+        const usual = sortColumn === "last_seen_us" && !sortAsc;
         mv.setParams(
             {
                 search: searchBox.value.trim(),
                 ...Object.fromEntries(filters.map(([field, select]) => [field, select.value])),
                 days_active: daysFilter.value,
                 online: onlineBox.checked ? 1 : null,
-                sort: sortColumn,
-                order: sortAsc ? "asc" : "desc",
+                sort: usual ? null : sortColumn,
+                order: usual || sortAsc ? null : "desc",
             },
-            { days_active: 3, sort: "short_name", order: "asc" }
+            { days_active: 3 }
         );
     }
 
@@ -420,9 +462,14 @@ document.addEventListener("DOMContentLoaded", async () => {
     showCount(noCount);
     showDays();
     searchBox.value = mv.param("search") ?? "";
-    const sort = mv.param("sort");
-    if ([...headers].some(th => th.dataset.sort === sort)) sortColumn = sort;
-    sortAsc = mv.param("order") !== "desc";
+    for (const th of headers) {
+        const title = th.querySelector("[data-translate-lang]").textContent;
+        sortField.add(new Option(title, th.dataset.sort));
+    }
+    sortOrder.title = mv.t("reverse_order", "Reverse the order");
+    sortOrder.setAttribute("aria-label", sortOrder.title);
+    readSorting();
+    showSorting();
     writeAddress();
 
     for (const [, select] of filters) select.addEventListener("change", update);
@@ -447,18 +494,22 @@ document.addEventListener("DOMContentLoaded", async () => {
         for (const [, select] of filters) select.value = "";
         searchBox.value = "";
         onlineBox.checked = false;
-        sortColumn = "short_name";
-        sortAsc = true;
+        sortBy("last_seen_us");
         showOnlyFavorites(false);
         update();
     });
     for (const th of headers) {
         th.addEventListener("click", () => {
-            sortAsc = sortColumn === th.dataset.sort ? !sortAsc : true;
-            sortColumn = th.dataset.sort;
+            if (sortColumn === th.dataset.sort) return reverseOrder();
+            sortBy(th.dataset.sort);
             update();
         });
     }
+    sortField.addEventListener("change", () => {
+        sortBy(sortField.value);
+        update();
+    });
+    sortOrder.addEventListener("click", reverseOrder);
     document.addEventListener("click", event => {
         const star = event.target.closest(".favorite-star");
         if (!star) return;

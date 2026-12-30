@@ -54,7 +54,7 @@ Always small: `btn btn-sm` and one of these.
 | `btn-success` | take something with you | Export CSV, Share This View, Copy URL |
 | `btn-danger` | clear or reset | Clear Filters |
 | `btn-warning` | favorites | Show Favorites |
-| `btn-outline-secondary text-light` | everything else | Expand, Pause, Next |
+| `btn-outline-secondary text-light` | everything else | Expand, Pause, Next, the arrow beside "Sort by" |
 | `btn-light` with `aria-current="true"` | the chosen one of a row, the others as above | the channels of Chat |
 
 A short message about a button goes beside it with `mv.note(button, text)`, never in an `alert()`. It
@@ -101,6 +101,8 @@ functions are in `ui.js`, under "The address":
 - Leave defaults out. Keep the `#` part and unknown parameters, as `mv.setParams` does.
 - A value from the mesh that is not in its drop-down, such as a quiet channel, stays selected. With
   fixed choices (`fixed: true`), an unknown value means the default.
+- When a default changes, old links must keep what they say. Nodes once opened by short name, so `/nodelist?order=desc` and
+  `/nodelist?sort=last_seen_us` still mean what they did then.
 - Never rename a parameter or value, and never translate one. Shared links use them.
 - Anyone can write an address. Put its values into the page only as text or form values, and into
   requests only through `URLSearchParams` or `encodeURIComponent`.
@@ -111,8 +113,8 @@ functions are in `ui.js`, under "The address":
 | | `role`, `channel`, `hw_model`, `firmware` | as in the drop-down | all |
 | | `days_active` | 1 to 14 | 3 |
 | | `online` | `1` hides offline nodes, whatever `days_active` says | off |
-| | `sort` | the `data-sort` name of a column | `short_name` |
-| | `order` | `asc`, `desc` | `asc` |
+| | `sort` | the `data-sort` name of a column | `last_seen_us`, newest first |
+| | `order` | `desc`, or `asc`, which is left out | `asc` with `sort`; alone it sorts by `short_name` |
 | `/chat`, `/firehose` | `channel` | channel name | all |
 | | `preset` | preset name, `unknown`; on `/firehose` only together with `channel` | all |
 | `/chat` | `search` | text, trimmed | none |

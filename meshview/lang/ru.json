@@ -127,6 +127,8 @@
         "showing_online": "Показано нод онлайн: {count},",
         "heard_two_hours": "слышны за последние 2 часа",
         "hide_offline": "Скрыть ноды офлайн",
+        "sort_by": "Сортировать по",
+        "reverse_order": "Изменить порядок на обратный",
         "loading_nodes": "Загрузка нод...",
         "no_nodes_found": "Ноды не найдены",
         "short_name": "Короткое имя",

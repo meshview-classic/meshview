@@ -122,6 +122,8 @@
     "showing_online": "Nodos en línea mostrados: {count},",
     "heard_two_hours": "escuchados en las últimas 2 horas",
     "hide_offline": "Ocultar nodos desconectados",
+    "sort_by": "Ordenar por",
+    "reverse_order": "Invertir el orden",
     "loading_nodes": "Cargando nodos...",
     "no_nodes_found": "No se encontraron nodos",
     "short_name": "Corto",

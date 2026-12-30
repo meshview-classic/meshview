@@ -115,6 +115,8 @@
         "showing_online": "Showing {count} online nodes",
         "heard_two_hours": "heard in the last 2 hours",
         "hide_offline": "Hide offline nodes",
+        "sort_by": "Sort by",
+        "reverse_order": "Reverse the order",
 
         "loading_nodes": "Loading nodes...",
         "no_nodes_found": "No nodes found",
