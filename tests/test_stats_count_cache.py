@@ -8,9 +8,10 @@ from unittest.mock import AsyncMock
 
 import pytest
 import pytest_asyncio
+from aiohttp.test_utils import TestClient, TestServer
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
-from meshview import config, database, store
+from meshview import config, database, store, web
 from meshview.models import Base, Packet, PacketSeen
 from meshview.web_api import api
 
@@ -235,3 +236,15 @@ async def test_no_stale_warning_when_the_new_totals_arrive(sessions, caplog):
     api.STATS_TOTALS.updated -= 601
     await count()
     assert "Serving packet totals" not in caplog.text
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("query", [{}, {"packet_id": "1"}])
+@pytest.mark.parametrize("period_type", ["week", ""])
+async def test_an_unknown_period_type_is_refused(period_type, query):
+    async with TestClient(TestServer(web.create_app())) as client:
+        response = await client.get(
+            "/api/stats/count", params={"period_type": period_type, **query}
+        )
+        assert response.status == 400
+        assert await response.json() == {"error": "period_type must be hour or day"}

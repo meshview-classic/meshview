@@ -656,6 +656,10 @@ async def api_stats_count(request):
             return web.json_response({"error": "packet_id must be integer"}, status=400)
 
     period_type = request.query.get("period_type")
+    if period_type is not None:
+        period_type = period_type.lower()
+        if period_type not in ("hour", "day"):
+            return web.json_response({"error": "period_type must be hour or day"}, status=400)
     length = _query_int(request, "length", None, 1, MAX_PERIOD_LENGTH)
 
     channel = request.query.get("channel")

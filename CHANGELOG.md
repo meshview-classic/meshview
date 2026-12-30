@@ -24,6 +24,7 @@
 - `/api/packets` has the new field `reaction`: `true` if the sender marked a public text message as a reaction to another one. `reply_id` is now also there with `packet_id=`.
 - `/api/channels` has the new parameter `portnum`: the channels of all stored packets of that type, with their number.
 - On PostgreSQL, a text filter with a zero byte (`%00`) no longer gives an error 500 in `/api/nodes`, `/api/stats`, `/api/stats/count` and `/api/stats/top`. It finds nothing, as on SQLite.
+- `/api/stats/count` answers an unknown `period_type` with status 400 instead of 500.
 
 ## Meshview Classic 1.2.1 (December 29, 2026)
 
