@@ -445,7 +445,7 @@ async def api_packets(request):
                 "preset": p.preset,
                 "from_node_id": p.from_node_id,
                 "to_node_id": p.to_node_id,
-                "portnum": int(p.portnum),
+                "portnum": p.portnum,
                 "long_name": getattr(p.from_node, "long_name", ""),
                 "short_name": getattr(p.from_node, "short_name", ""),
                 "payload": (p.payload or "").strip(),

@@ -152,6 +152,8 @@ async def get_text_page(
     conditions = _packet_conditions(
         from_node_id, to_node_id, node_id, PortNum.TEXT_MESSAGE_APP, after, before
     )
+    # A page ends at a time. PostgreSQL would put the messages without one first.
+    conditions.append(Packet.import_time_us.is_not(None))
     newest_first = Packet.import_time_us.desc()
     async with database.async_session() as session:
         # Before the messages: one that arrives in between must count as not checked.

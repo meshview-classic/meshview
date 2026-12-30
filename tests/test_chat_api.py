@@ -19,7 +19,7 @@ START = int(time.time() * 1_000_000) - 3600 * 1_000_000
 
 def stored(packet_id, words="hello", *, channel="LongFast", preset=None, to=ALL, at=None, port=1):
     message = MeshPacket(id=packet_id, to=to)
-    message.decoded.portnum = port
+    message.decoded.portnum = port or 0
     message.decoded.payload = words.encode()
     return Packet(
         id=packet_id,
@@ -126,6 +126,27 @@ async def test_preset_with_a_zero_byte_finds_nothing(presets, preset):
 
 
 @pytest.mark.asyncio
+async def test_messages_without_a_time_do_not_end_the_pages(ask):
+    """Only very old databases have them. PostgreSQL sorts them before all others."""
+    old = [stored(9), stored(10), stored(11)]
+    for packet in old:
+        packet.import_time_us = None
+    first = await ask([*old, stored(1), stored(2), stored(3)], portnum=1, limit=2)
+    assert [packet["id"] for packet in first["packets"]] == [3, 2]
+    second = await ask(portnum=1, limit=2, before=first["next_before"])
+    assert [packet["id"] for packet in second["packets"]] == [2, 1]  # they overlap by one
+    assert "next_before" not in second
+    found = await ask(portnum=1, limit=2, contains="hello")
+    assert [packet["id"] for packet in found["packets"]] == [3, 2]
+
+
+@pytest.mark.asyncio
+async def test_a_packet_without_a_port_does_not_break_the_list(ask):
+    packets = (await ask([stored(1), stored(2, port=None)]))["packets"]
+    assert [(packet["id"], packet["portnum"]) for packet in packets] == [(2, None), (1, 1)]
+
+
+@pytest.mark.asyncio
 async def test_before_is_exclusive(ids):
     await ids([stored(1), stored(2), stored(3), stored(4)])
     assert await ids(portnum=1, before=START + 3) == [2, 1]
@@ -217,7 +238,7 @@ THUMB = "👍".encode()
 
 def reaction_to(packet_id, reply_id, emoji, *, to=ALL, payload=THUMB, port=1):
     message = MeshPacket(id=packet_id, to=to)
-    message.decoded.portnum = port
+    message.decoded.portnum = port or 0
     message.decoded.payload = payload
     message.decoded.reply_id = reply_id
     message.decoded.emoji = emoji
