@@ -468,8 +468,12 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
         if (before?.row) {
             const row = mv.messageRow(packet, "🔎");
-            row.lastElementChild.replaceWith(before.row.lastElementChild); // with all that is below it
+            const cell = before.row.lastElementChild; // the message, with all that is below it
+            const focused = document.activeElement;
+            const keepsFocus = cell.contains(focused);
+            row.lastElementChild.replaceWith(cell);
             before.row.replaceWith(row);
+            if (keepsFocus) focused.focus(); // moving it took the focus away
             handled.set(packet.id, { packet, row });
             return;
         }

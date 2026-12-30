@@ -977,7 +977,7 @@
                     <tbody></tbody>
                 </table></div>
                 <p class="mv-empty"></p>
-                <a>🔎 ${escapeHtml(mv.t("view_packet_details", "View packet details"))}</a>
+                <a>🔎 ${escapeHtml(baseText("view_packet_details", "View packet details"))}</a>
             </div>`;
         document.body.append(gatewaysPop);
         return gatewaysPop;
@@ -1032,6 +1032,10 @@
         const best = new Map(); // gateway -> its best report
         for (const report of seen.sort(byReception)) {
             if (String(report.node_id) !== from && !best.has(report.node_id)) best.set(report.node_id, report);
+        }
+        if (!best.size && Number(badge.dataset.count)) {
+            // The cleanup deletes the reports together with the packet.
+            return show("", mv.t("gateways_gone", "The reports are no longer stored."));
         }
         mv.updateGatewayBadge(document, { id, gateways: best.size });
         titlePopup(pop, receivedBy(best.size));

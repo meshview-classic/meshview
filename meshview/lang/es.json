@@ -26,6 +26,7 @@
     "received_by_n_many": "Recibido por {n} gateways",
     "received_by_n_other": "Recibido por {n} gateways",
     "gateways_none": "Ningún otro gateway lo registró.",
+    "gateways_gone": "Los registros ya no están guardados.",
     "gateways_failed": "No se pudieron cargar los gateways.",
     "loading_gateways": "Cargando gateways...",
     "hops_n_one": "{n} salto",

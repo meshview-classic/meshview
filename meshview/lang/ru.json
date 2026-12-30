@@ -28,6 +28,7 @@
         "received_by_n_many": "Принято {n} шлюзами",
         "received_by_n_other": "Принято {n} шлюзами",
         "gateways_none": "Нет сведений о приёме другими шлюзами.",
+        "gateways_gone": "Сведения о приёме больше не хранятся.",
         "gateways_failed": "Не удалось загрузить список шлюзов.",
         "loading_gateways": "Загрузка шлюзов...",
         "hops_n_one": "{n} хоп",

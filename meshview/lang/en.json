@@ -24,6 +24,7 @@
       "received_by_n_one": "Received by {n} gateway",
       "received_by_n_other": "Received by {n} gateways",
       "gateways_none": "No other gateway reported it.",
+      "gateways_gone": "The reports are no longer stored.",
       "gateways_failed": "Couldn't load the gateways.",
       "loading_gateways": "Loading gateways...",
       "hops_n_one": "{n} hop",
