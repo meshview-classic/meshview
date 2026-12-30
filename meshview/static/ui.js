@@ -714,7 +714,8 @@
         return `<a href="/node/${nodeId}">${escapeHtml(name || nodeId)}</a>`;
     };
 
-    // The arrow that shows the payload row, and the Packet ID as a link to the packet.
+    // The arrow that shows the payload row, the Packet ID as a link to the packet, and the badge with
+    // the number of its gateways.
     mv.packetIdHtml = function (packet) {
         const none = (title, text) =>
             `<span class="text-body-secondary" title="${escapeHtml(title)}">${escapeHtml(text)}</span>`;
@@ -729,7 +730,7 @@
         } else {
             id = none(mv.t("no_packet_id", "No Meshtastic packet ID"), mv.orMissing(null));
         }
-        return `<span class="toggle-btn">▶</span>${id}`;
+        return `<span class="toggle-btn">▶</span>${id} ${mv.gatewayBadgeHtml(packet)}`.trimEnd();
     };
 
     // Replaces every {name} in one go, so that a value containing "{key}" or "$&" stays as it is.

@@ -44,8 +44,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     // The packets that an answer can hold again: id -> { time, preset, rows }; the filter left it
     // out if rows is empty.
     const handled = new Map();
-    // A preset can arrive after its packet, when another gateway reports it. Nearly always within
-    // this time, so each refresh asks for the last packets again, as in Chat.
+    // A preset can arrive after its packet, when another gateway reports it, and each report raises
+    // the number of gateways. Nearly always within this time, so each refresh asks for the last
+    // packets again, as in Chat.
     const LATE_PRESET_US = 30 * 1e6;
     let since = null; // the next request asks for the packets after this time
     let paused = false;
@@ -85,6 +86,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     // Lists a new packet. If its preset has arrived since, updates, adds or removes it.
     function handlePacket(packet) {
         const before = handled.get(packet.id);
+        if (before?.rows.length) mv.updateGatewayBadge(before.rows[0], packet);
         // A preset never changes once it is there.
         if (before && (before.preset || !packet.preset)) return;
 

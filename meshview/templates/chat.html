@@ -104,8 +104,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     // packet id -> { packet, row }. Without a row, the filter left it out or it is a badge.
     const handled = new Map();
     const reactions = new Map(); // message id -> Map of packet id -> reaction to it, in this view
-    // A preset can arrive after its message, when another gateway reports it. Nearly always within
-    // this time, so each refresh asks for the last messages again.
+    // A preset can arrive after its message, when another gateway reports it, and each report raises
+    // the number of gateways. Nearly always within this time, so each refresh asks for the last
+    // messages again.
     const LATE_PRESET_US = 30 * 1e6;
     // After this many pages, a refresh starts the list again, such as in a tab that was asleep.
     const MAX_REFRESH_PAGES = 10;
@@ -307,9 +308,23 @@ document.addEventListener("DOMContentLoaded", async () => {
         setTimeout(() => row.classList.remove("flash"), 2500);
     }
 
+    // The line below a message with its gateways and then the reactions to it.
+    function badgeLine(cell) {
+        let line = cell.querySelector(".chat-reactions");
+        if (!line) {
+            line = document.createElement("div");
+            line.className = "chat-reactions mv-badges";
+            cell.append(line);
+        }
+        return line;
+    }
+
     function listRow(packet) {
         const row = mv.messageRow(packet, "🔎");
-        if (packet.reply_id) row.lastElementChild.append(replyLine(packet.reply_id));
+        const cell = row.lastElementChild;
+        if (packet.reply_id) cell.append(replyLine(packet.reply_id));
+        const gateways = mv.gatewayBadgeHtml(packet, { words: true });
+        if (gateways) badgeLine(cell).innerHTML = gateways;
         mv.addMessage(list, row);
         handled.set(packet.id, { packet, row });
         return row;
@@ -368,17 +383,13 @@ document.addEventListener("DOMContentLoaded", async () => {
         const labels = sorted.slice(0, MAX_BADGES).map(([emoji, { text, count }]) => [emoji, `${text} ${count}`]);
         if (sorted.length > MAX_BADGES) labels.push(["+", `+${sorted.length - MAX_BADGES}`]);
 
-        let line = cell.querySelector(".chat-reactions");
-        if (!labels.length) return line?.remove();
-        if (!line) {
-            line = document.createElement("div");
-            line.className = "chat-reactions mv-badges";
-            cell.append(line);
-        }
+        const line = badgeLine(cell);
+        const gateways = line.querySelector(".mv-gateways");
+        if (!labels.length && !gateways) return line.remove();
         // The buttons stay the same elements, so that the focus does not get lost.
         const focused = document.activeElement;
-        const known = new Map([...line.children].map(button => [button.dataset.emoji, button]));
-        line.replaceChildren(...labels.map(([emoji, label]) => {
+        const known = new Map([...line.querySelectorAll(".chat-reaction")].map(button => [button.dataset.emoji, button]));
+        const buttons = labels.map(([emoji, label]) => {
             let button = known.get(emoji);
             if (!button) {
                 button = document.createElement("button");
@@ -390,7 +401,8 @@ document.addEventListener("DOMContentLoaded", async () => {
             button.textContent = label;
             button.setAttribute("aria-label", `${mv.t("reactions", "Reactions")}: ${label}`);
             return button;
-        }));
+        });
+        line.replaceChildren(...(gateways ? [gateways] : []), ...buttons);
         if (line.contains(focused)) focused.focus();
     }
 
@@ -416,6 +428,12 @@ document.addEventListener("DOMContentLoaded", async () => {
     // known one has arrived since, updates, adds or removes it.
     function handlePacket(packet, flash) {
         const before = handled.get(packet.id);
+        if (before) {
+            // It never goes down: a lower number comes from an older answer.
+            if (packet.gateways < before.packet.gateways) packet.gateways = before.packet.gateways;
+            before.packet.gateways = packet.gateways;
+            if (before.row) mv.updateGatewayBadge(before.row, packet);
+        }
         // A preset never changes, so an answer without it is just older.
         if (before && (before.packet.preset || !packet.preset)) return;
         if (!before) {

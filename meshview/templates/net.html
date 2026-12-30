@@ -33,7 +33,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     const empty = document.getElementById("net-empty");
     const total = document.getElementById("total-count");
     const listed = new Map(); // node id -> its row
-    let packets = []; // all reports of the six days
+    let packets = new Map(); // packet id -> the packet, for all reports of the six days
+    // More gateways can report a packet after it is listed. Nearly always within this time, so each
+    // refresh asks for the last packets again, as in Chat.
+    const LATE_REPORTS_US = 30 * 1e6;
 
     function showList() {
         total.hidden = false;
@@ -52,10 +55,12 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     // One row per device, for its earliest report.
     function addPackets() {
-        const oldestFirst = [...packets].sort((a, b) => a.import_time_us - b.import_time_us);
+        const oldestFirst = [...packets.values()].sort((a, b) => a.import_time_us - b.import_time_us);
         for (const packet of oldestFirst) {
             if (listed.has(packet.from_node_id)) continue;
             const row = mv.messageRow(packet, "✉️");
+            const badge = mv.gatewayBadgeHtml(packet, { words: true });
+            if (badge) row.lastElementChild.insertAdjacentHTML("beforeend", `<div class="mv-badges">${badge}</div>`);
             listed.set(packet.from_node_id, row);
             mv.addMessage(list, row);
         }
@@ -63,12 +68,16 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     async function load(tag) {
         const since = (Date.now() - 6 * 24 * 60 * 60 * 1000) * 1000;
-        const latest = Math.max(since, ...packets.map(packet => packet.import_time_us));
+        const times = [...packets.values()].map(packet => packet.import_time_us - LATE_REPORTS_US);
+        const latest = Math.max(since, ...times);
         const url =
             `/api/packets?portnum=1&contains=${encodeURIComponent(tag)}&since=${latest}&limit=1000`;
         try {
-            packets.push(...(await mv.fetchJson(url)).packets);
-            packets = packets.filter(packet => packet.import_time_us > since);
+            for (const packet of (await mv.fetchJson(url)).packets) {
+                packets.set(packet.id, packet);
+                mv.updateGatewayBadge(list, packet);
+            }
+            packets = new Map([...packets].filter(([, packet]) => packet.import_time_us > since));
             removeExpired(since);
             addPackets();
             mv.loadError("net", false);
