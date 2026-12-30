@@ -277,6 +277,9 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
     }
 
+    const lastHeardHtml = node =>
+        mv.onlineHtml(node.last_seen_us, mv.orMissing(mv.formatFullTime(node.last_seen_us) || null));
+
     function showNode(node) {
         mv.setTitle(node.long_name?.trim() || node.short_name?.trim() || node.node_id);
         const position = positionOf(node);
@@ -291,10 +294,10 @@ document.addEventListener("DOMContentLoaded", async () => {
             "hw-model": node.hw_model,
             "mqtt-gateway": node.is_mqtt_gateway ? mv.t("yes", "Yes") : mv.t("no", "No"),
             "first-update": mv.formatFullTime(node.first_seen_us),
-            "last-update": mv.formatFullTime(node.last_seen_us),
             firmware: node.firmware,
         };
         for (const [name, text] of Object.entries(texts)) byId(`info-${name}`).textContent = mv.orMissing(text || null);
+        byId("info-last-update").innerHTML = lastHeardHtml(node);
         byId("info-short-name").innerHTML =
             mv.shortNameHtml(node.node_id, node.short_name) || escapeHtml(mv.orMissing(null));
         byId("node-info").hidden = false;
@@ -394,7 +397,7 @@ document.addEventListener("DOMContentLoaded", async () => {
                 ${line(mv.t("channel", "Channel"), node.channel)}
                 ${line(mv.t("role", "Role"), mv.roleName(node.role))}
                 ${line(mv.t("firmware", "Firmware"), node.firmware)}
-                ${line(mv.t("last_update", "Last heard"), mv.formatFullTime(node.last_seen_us))}
+                <b>${escapeHtml(mv.t("last_update", "Last heard"))}:</b> ${lastHeardHtml(node)}<br>
                 ${line(mv.t("first_update", "First heard"), mv.formatFullTime(node.first_seen_us))}
             </div>`;
     }

@@ -50,6 +50,7 @@
       "not_a_packet": "Not a Packet",
       "no_packet_id": "No Meshtastic packet ID",
       "load_error": "Couldn't load data. Try reloading the page.",
+      "online": "Online",
       "time_just_now": "just now",
       "time_min_ago": "{n} min ago",
       "time_hr_ago": "{n} hr ago",

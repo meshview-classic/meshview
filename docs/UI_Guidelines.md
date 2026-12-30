@@ -198,6 +198,10 @@ All take microseconds, as the API sends them, and use the visitor's language and
 
 `mv.formatTime(us)` is `mv.timeHtml(us)` as plain text.
 
+A node is online if it was heard in the last 2 hours, as in the Meshtastic apps: `mv.isOnline(us)`. Where a page says when a
+node was last heard, use `mv.onlineHtml(us, text)`. The text is green after a dot if the node is online, and has the full time
+as tooltip. Meshview knows only what gateways report, so never write that a node is broken or switched off.
+
 ## Loading and errors
 
 - Load with `mv.fetchJson(url)`. It throws on network errors and error statuses.

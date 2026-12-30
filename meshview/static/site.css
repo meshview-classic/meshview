@@ -107,6 +107,14 @@ body.ready {
     color: #ff897d;
 }
 
+/* When an online node was last heard, from mv.onlineHtml. Darker on the white pop-ups of maps. */
+.mv-online {
+    color: #3fb86d;
+}
+.leaflet-popup .mv-online {
+    color: #1a7f37;
+}
+
 /* A payload row follows its packet's row and shows while that one has the class "expanded". */
 .mv-table tbody .payload-row {
     display: none;

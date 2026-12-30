@@ -403,6 +403,21 @@
         });
     };
 
+    // Online as in the Meshtastic apps and firmware: heard less than 2 hours ago. `now` is in ms.
+    const ONLINE_MS = 2 * 60 * 60 * 1000;
+    mv.isOnline = (us, now = Date.now()) => Number(us) > 0 && now - us / 1000 < ONLINE_MS;
+
+    // `text` says when a node was last heard. It gets the full time as tooltip, and is green after
+    // a dot if the node is online.
+    mv.onlineHtml = function (us, text, now = Date.now()) {
+        if (!(Number(us) > 0)) return escapeHtml(text);
+        const title = `title="${escapeHtml(mv.formatFullTime(us))}"`;
+        if (!mv.isOnline(us, now)) return `<span ${title}>${escapeHtml(text)}</span>`;
+        const label = escapeHtml(mv.t("online", "Online"));
+        return `<span class="mv-online" ${title}><span role="img" aria-label="${label}">●</span> ${
+            escapeHtml(text)}</span>`;
+    };
+
     /* ---------- Pop-ups ----------
        Expected markup, with the page's own content inside the card:
          <div class="mv-pop" id="qr-pop" hidden>

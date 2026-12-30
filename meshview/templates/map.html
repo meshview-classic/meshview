@@ -371,7 +371,8 @@ function buildNodePopup(node, spot){
         ${line(mv.t("model_label", "Model:"), node.hw_model)}
         ${line(mv.t("role_label", "Role:"), mv.roleName(node.role))}
         ${line(mv.t("mqtt_gateway", "MQTT Gateway:"), node.is_mqtt_gateway ? mv.t("yes", "Yes") : mv.t("no", "No"))}
-        ${line(mv.t("last_seen", "Last heard:"), mv.timeAgo(node.last_seen_us))}
+        <b>${escapeHtml(mv.t("last_seen", "Last heard:"))}</b> ${
+            mv.onlineHtml(node.last_seen_us, mv.timeAgo(node.last_seen_us))}<br>
         ${line(mv.t("firmware", "Firmware:"), node.firmware)}
         ${position}`, spot);
 }

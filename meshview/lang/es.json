@@ -53,6 +53,7 @@
     "not_a_packet": "No es un paquete",
     "no_packet_id": "Sin ID de paquete Meshtastic",
     "load_error": "No se pudieron cargar los datos. Intenta recargar la página.",
+    "online": "En línea",
     "time_just_now": "justo ahora",
     "time_min_ago": "hace {n} min",
     "time_hr_ago": "hace {n} h",
