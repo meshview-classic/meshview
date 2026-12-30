@@ -9,6 +9,7 @@ from sqlalchemy import (
     bindparam,
     case,
     cast,
+    false,
     func,
     literal,
     or_,
@@ -108,6 +109,8 @@ async def _channel_conditions(session, conditions, channel, preset):
         added.append(Packet.channel.in_([n for n in names if n and n.lower() == wanted]))
     if preset == "unknown":
         added.append(Packet.preset.is_(None))
+    elif preset is not None and "\0" in preset:
+        added.append(false())  # no preset has a zero byte, and PostgreSQL would refuse it
     elif preset is not None:
         # A radio names the channel without a name after its preset, so that tells it as well.
         added.append(

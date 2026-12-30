@@ -118,6 +118,14 @@ async def test_preset_unknown(presets):
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("preset", ["\0", "LongFast\0"])
+async def test_preset_with_a_zero_byte_finds_nothing(presets, preset):
+    # PostgreSQL refuses such a text.
+    assert await presets(portnum=1, preset=preset) == []
+    assert await presets(preset=preset) == []
+
+
+@pytest.mark.asyncio
 async def test_before_is_exclusive(ids):
     await ids([stored(1), stored(2), stored(3), stored(4)])
     assert await ids(portnum=1, before=START + 3) == [2, 1]
