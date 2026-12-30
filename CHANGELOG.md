@@ -25,6 +25,8 @@
 ### API
 - `/api/packets` has the new filters `channel`, `preset` and `before`. With `portnum=1`, the new fields `next_before` and `checked_until` say how to get older and newer messages.
 - `/api/packets` has the new field `reaction`: `true` if the sender marked a public text message as a reaction to another one. `reply_id` is now also there with `packet_id=`.
+- `/api/packets` has the new field `gateways`: how many gateways reported the packet, without the sender's own. It is `null` for map reports.
+- `/api/packets_seen/{packet_id}` has the new fields `long_name` and `short_name`: the names of the gateway.
 - `/api/channels` has the new parameter `portnum`: the channels of all stored packets of that type, with their number.
 - On PostgreSQL, a text filter with a zero byte (`%00`) no longer gives an error 500 in `/api/nodes`, `/api/stats`, `/api/stats/count` and `/api/stats/top`. It finds nothing, as on SQLite.
 - `/api/stats/count` answers an unknown `period_type` with status 400 instead of 500.

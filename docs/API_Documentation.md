@@ -96,6 +96,7 @@ Response Example
       "details": null,
       "automatic": false,
       "reaction": false,
+      "gateways": 5,
       "to_long_name": "",
       "reply_id": 122
     }
@@ -118,6 +119,9 @@ Notes
   Meshtastic knows it since protobufs 2.8.3.
 - `reaction` is `true` if the sender marked a public text message as a reaction to the one in `reply_id`, else `false`. Its
   `payload` is usually an emoji, but can be any text. It is always `false` for a direct message.
+- `gateways` is how many gateways reported the packet. The sender's own is not counted, since it only says that the packet was
+  sent. `0` does not mean that nobody received it: Meshview knows only gateways. It is `null` for map reports (port 73),
+  which go to MQTT without radio. It can grow for some time after `import_time_us`.
 - `reply_id` is the `id` of the message that this one answers. It is left out if there is none.
 - `details` is `null` for ports 1, 3, 4, 5, 67, 70, 71 and 73, unless their content is damaged or it
   is a direct text message (port 1). For all other packets it is an object with `kind`, and the
@@ -447,6 +451,8 @@ Response Example, with `?relays=1`
     {
       "packet_id": 123,
       "node_id": 456,
+      "long_name": "Hill Top",
+      "short_name": "HILL",
       "rx_time": "2025-07-22T12:45:00",
       "hop_limit": 6,
       "hop_start": 7,
@@ -464,6 +470,8 @@ Response Example, with `?relays=1`
 ```
 
 Notes
+- `long_name` and `short_name` are the names of the gateway, or `null` when they are unknown. They come from the gateway, so
+  escape them.
 - `preset` is the radio preset that this gateway heard the packet on, or `null` when it is unknown.
 - `relay_node` is the last byte of the ID of the node that sent the packet to this gateway, or
   `null` when the report does not tell it. A node ID that ends in `00` is sent as 255.

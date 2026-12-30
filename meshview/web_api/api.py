@@ -316,6 +316,11 @@ def _reply_id(packet):
     return getattr(getattr(packet.raw_mesh_packet, "decoded", None), "reply_id", None)
 
 
+def _gateways(packet, counts):
+    """How many other gateways received a packet. None for a map report, which only goes to MQTT."""
+    return None if packet.portnum == PortNum.MAP_REPORT_APP else counts.get(packet.id, 0)
+
+
 @routes.get("/api/packets")
 async def api_packets(request):
     try:
@@ -344,6 +349,7 @@ async def api_packets(request):
                 return web.json_response({"packets": []})
 
             p = Packet.from_model(packet)
+            gateway_counts = await store.get_gateway_counts([p.id])
             data = {
                 "id": p.id,
                 "storage_id": p.id,
@@ -356,6 +362,7 @@ async def api_packets(request):
                 "details": p.details,
                 "automatic": p.automatic,
                 "reaction": p.reaction,
+                "gateways": _gateways(p, gateway_counts),
                 "import_time_us": p.import_time_us,
                 "channel": p.channel,
                 "preset": p.preset,
@@ -434,6 +441,7 @@ async def api_packets(request):
         ui_packets = ui_packets[:limit]
 
         # --- Build JSON output ---
+        gateway_counts = await store.get_gateway_counts([p.id for p in ui_packets])
         packets_data = []
         for p in ui_packets:
             packet_dict = {
@@ -453,6 +461,7 @@ async def api_packets(request):
                 "details": p.details,
                 "automatic": p.automatic,
                 "reaction": p.reaction,
+                "gateways": _gateways(p, gateway_counts),
                 "to_long_name": getattr(p.to_node, "long_name", ""),
             }
 
@@ -1057,6 +1066,8 @@ async def api_packets_seen(request):
                 {
                     "packet_id": row.packet_id,
                     "node_id": row.node_id,
+                    "long_name": row.node.long_name if row.node else None,
+                    "short_name": row.node.short_name if row.node else None,
                     "rx_time": row.rx_time,
                     "hop_limit": row.hop_limit,
                     "hop_start": row.hop_start,

@@ -135,6 +135,8 @@
     not. It is null when Meshview cannot read the packet: it is damaged, encrypted, or holds neither
     decoded nor encrypted content. The sender sets the mark, so it is no proof. Direct messages have
     it too.</p>
+    <p><code>gateways</code> is how many gateways reported the packet, without the sender's own. 0 does not mean that nobody
+    received it. It is null for map reports, and can grow for some time.</p>
     <p><code>reaction</code> is true if the sender marked a public text message as a reaction to the one in
     <code>reply_id</code>. Its payload is usually an emoji, but can be any text. <code>reply_id</code> is the id
     of the message that this one answers, and left out if there is none.</p>
@@ -167,7 +169,8 @@
     <span class="method get">GET</span>
     <span class="path">/api/packets_seen/&lt;packet_id&gt;</span>
     <p>Returns list of gateways that heard the packet (RSSI/SNR/hops), with each one's channel
-    and radio preset (null if unknown).</p>
+    and radio preset (null if unknown). <code>long_name</code> and <code>short_name</code> are its names (null if
+    unknown).</p>
     <p><code>relay_node</code> is the last byte of the ID of the node that sent the packet to the
     gateway (null if unknown). An ID that ends in 00 is sent as 255.
     With <code>relays=1</code>, <code>relay_candidates</code> lists up to 10 IDs of nodes with that
@@ -178,7 +181,7 @@
     <div class="example">
         <b>Example:</b><br>
         <code>/api/packets_seen/3314808102?relays=1</code><br>
-        <code>{"seen": [{"node_id": 456, "hop_limit": 6, "hop_start": 7, "relay_node": 164,
+        <code>{"seen": [{"node_id": 456, "long_name": "Hill Top", "short_name": "HILL", "hop_limit": 6, "hop_start": 7, "relay_node": 164,
         "relay_candidates": [3221225636], ...}]}</code>
     </div>
 </div>

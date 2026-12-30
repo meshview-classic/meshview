@@ -317,6 +317,28 @@ async def get_packets_seen(packet_id):
         return result.scalars()
 
 
+async def get_gateway_counts(packet_ids: list[int]) -> dict[int, int]:
+    """Count the gateways that received each packet, without its sender: that one only sent it.
+
+    A packet that is not stored is missing.
+    """
+    if not packet_ids:
+        return {}
+    # One lookup for each packet. With a join, PostgreSQL reads all packets for a long page.
+    gateways = (
+        select(func.count(PacketSeen.node_id.distinct()))
+        .where(
+            PacketSeen.packet_id == Packet.id,
+            or_(Packet.from_node_id.is_(None), PacketSeen.node_id != Packet.from_node_id),
+        )
+        .correlate(Packet)
+        .scalar_subquery()
+    )
+    async with database.async_session() as session:
+        result = await session.execute(select(Packet.id, gateways).where(Packet.id.in_(packet_ids)))
+        return {packet_id: count for packet_id, count in result}
+
+
 # A made-up packet can have thousands of reports and a byte thousands of made-up nodes, so
 # relays are looked up for the latest reports only, among a limited number of nodes, and only
 # a few of them are named. A real mesh would need about 256,000 nodes to reach the node limit.
