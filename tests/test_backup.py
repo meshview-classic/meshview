@@ -189,3 +189,25 @@ def test_other_work_goes_on_during_a_backup(startdb, database, tmp_path, monkeyp
     monkeypatch.setattr(startdb, "write_backup", write_backup, raising=False)
     asyncio.run(both())
     assert waited == [True]
+
+
+def test_a_damaged_copy_is_a_failed_backup(startdb, tmp_path):
+    # SQLite copies a damaged database without an error.
+    database_file = tmp_path / "packets.db"
+    with closing(sqlite3.connect(database_file)) as connection:
+        connection.execute("CREATE TABLE packet (id INTEGER PRIMARY KEY, payload BLOB)")
+        connection.executemany("INSERT INTO packet (payload) VALUES (?)", [(b"x" * 200,)] * 1000)
+        connection.commit()
+        page_size = connection.execute("PRAGMA page_size").fetchone()[0]
+    with open(database_file, "r+b") as file:
+        file.seek(page_size * 20)
+        file.write(b"\xff" * page_size * 3)
+    backups = tmp_path / "backups"
+    backups.mkdir()
+    earlier = backups / "packets_backup_20260101_020000.db.gz"
+    earlier.write_bytes(b"earlier")
+
+    status = back_up(startdb, tmp_path)
+    assert status["status"] == "error"
+    assert "damaged" in status["error"]
+    assert names(backups) == [earlier.name]

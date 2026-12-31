@@ -157,6 +157,10 @@ def write_backup(db_file: Path, backup_file: Path) -> int:
             closing(sqlite3.connect(copy)) as target,
         ):
             source.backup(target)
+            # A damaged database is copied without an error.
+            result = target.execute("PRAGMA quick_check(1)").fetchone()[0]
+            if result != "ok":
+                raise sqlite3.DatabaseError(f"The copy of the database is damaged: {result}")
         size = copy.stat().st_size
         with open(copy, "rb") as f_in, gzip.open(compressed, "wb", compresslevel=9) as f_out:
             shutil.copyfileobj(f_in, f_out)
