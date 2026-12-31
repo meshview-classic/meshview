@@ -389,11 +389,14 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     const TELEMETRY_LIMIT = 50;
 
+    // What a telemetry packet says about the node itself, or "" for one about sensors and such. Texts of
+    // a sender are in quotation marks on one line, so they cannot start a block.
+    const deviceMetrics = ({ payload }) => payload.match(/^device_metrics \{\n([^}]*)\}/m)?.[1] ?? "";
+
     // The usable device metrics of a telemetry packet, or null without any. As in the Android app: 0 means
     // "not measured" for all but the loads, integers from 2^31 on are not valid, and nothing else is checked.
-    function readValues({ payload }) {
-        // Texts of a sender are in quotation marks on one line, so they cannot start a block.
-        const block = payload.match(/^device_metrics \{\n([^}]*)\}/m)?.[1] ?? "";
+    function readValues(packet) {
+        const block = deviceMetrics(packet);
         const read = name => Number(block.match(new RegExp(`^ *${name}: (\\S+)$`, "m"))?.[1]);
         const isCount = value => value > 0 && value < 2 ** 31;
         const usable = Object.entries({
@@ -703,13 +706,14 @@ document.addEventListener("DOMContentLoaded", async () => {
             })
         );
         // Values can be negative, and tiny ones look like 4.7e-05.
-        const read = name => {
+        const read = (name, textOf = ({ payload }) => payload) => {
             const pattern = new RegExp(`${name}:\\s*(-?[\\d.]+(?:e[-+]?\\d+)?)`);
-            return packets.map(({ payload }) => parseFloat(payload.match(pattern)?.[1]));
+            return packets.map(packet => parseFloat(textOf(packet).match(pattern)?.[1]));
         };
 
-        const battery = read("battery_level");
-        const voltage = read("voltage");
+        // Power and environment sensors have a voltage too, but not that of the node.
+        const battery = read("battery_level", deviceMetrics);
+        const voltage = read("voltage", deviceMetrics);
         drawTelemetry(
             "battery_voltage",
             times,

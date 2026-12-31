@@ -20,6 +20,7 @@
 - Nodes can be sorted on phones, with "Sort by" and an arrow above the list.
 - Nodes says how many of the listed nodes are online, and "Hide offline nodes" hides the others. Online means heard in the last 2 hours, as in the apps. A link such as `/nodelist?online=1` opens the list that way. Nodes, Live Map and the page of a node show their "Last heard" in green with a dot.
 - The page of a node shows its latest battery, voltage, uptime and channel load as text, with their age. Before, they were only in the charts, which are closed on phones. A node on external power says "Powered". Values that a node does not send are left out, and old ones stay with their age. "Channel Utilization" and "Air Util Tx" are explained on hover or tap.
+- The voltage in the "Battery & Voltage" chart is only the node's own. Before, voltages of its power and environment sensors were mixed into the line and the CSV file. A node that sends only those no longer has this chart.
 - "Last Seen", and "Last Update" on the page of a node, are now "Last heard", as in the apps. "First Update" there is "First heard". The CSV file of Nodes has the new word as its column heading. Its values did not change.
 - "Seen By" on the page of a packet rates the SNR of each report as the Android app does: Good, Fair, Bad or None, by the radio preset. The pop-ups of its map show the word too. Reports without a known preset, such as those of older packets, or without a measurement keep the number alone.
 - The number beside a packet type, such as (67), is a lighter gray, because it was hard to read.
