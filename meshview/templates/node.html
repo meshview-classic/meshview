@@ -712,7 +712,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     /* ---------- Charts ---------- */
 
-    const csvRows = {}; // chart -> the rows of its CSV file, in English
+    const csvRows = {}; // chart -> function that gives the rows of its CSV file, in English
     const cardOf = id => document.querySelector(`[data-chart="${id}"]`);
     const chartIn = card => echarts.getInstanceByDom(card.querySelector(".mv-chart"));
 
@@ -726,12 +726,16 @@ document.addEventListener("DOMContentLoaded", async () => {
         return card;
     }
 
-    // Draws a chart, again if there is one already.
+    // Draws a chart, again if there is one already. `rows` makes its CSV file on the click, because
+    // thousands of times as text take longer than the chart.
     function drawChart(id, option, rows) {
         const card = showCard(id, true);
-        const chart = chartIn(card) ?? echarts.init(card.querySelector(".mv-chart"));
-        chart.setOption(option, true);
-        if (card.open) chart.resize(); // it has no size while it is hidden
+        const box = card.querySelector(".mv-chart");
+        const chart = chartIn(card) ?? echarts.init(box);
+        // The window can have changed while the chart was hidden. Each resize paints it again.
+        if (card.open && chart.getWidth() !== box.clientWidth) chart.resize();
+        // Each frame of an animation would paint thousands of readings again.
+        chart.setOption({ animation: false, ...option }, true);
         csvRows[id] = rows;
     }
 
@@ -842,6 +846,9 @@ document.addEventListener("DOMContentLoaded", async () => {
         },
     };
 
+    // Filling the area below a line of thousands of readings takes longer than all the rest.
+    const MAX_FILLED = 2000;
+
     function makeLine(name, color, data, yAxisIndex) {
         return {
             name,
@@ -859,13 +866,15 @@ document.addEventListener("DOMContentLoaded", async () => {
                 shadowOffsetY: 3,
             },
             itemStyle: { color, borderColor: "#000", borderWidth: 1 },
-            areaStyle: {
-                color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-                    { offset: 0, color: color.replace("1)", "0.65)") },
-                    { offset: 0.5, color: color.replace("1)", "0.35)") },
-                    { offset: 1, color: "rgba(0,0,0,0)" },
-                ]),
-            },
+            ...(data.length <= MAX_FILLED && {
+                areaStyle: {
+                    color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                        { offset: 0, color: color.replace("1)", "0.65)") },
+                        { offset: 0.5, color: color.replace("1)", "0.35)") },
+                        { offset: 1, color: "rgba(0,0,0,0)" },
+                    ]),
+                },
+            }),
             data,
         };
     }
@@ -931,7 +940,7 @@ document.addEventListener("DOMContentLoaded", async () => {
                 }),
                 media: timeAxisMedia,
             },
-            [
+            () => [
                 ["Time", ...lines.map(([, header]) => header)],
                 ...shown.map(reading => [
                     new Date(reading.time).toLocaleString([], {
@@ -961,6 +970,12 @@ document.addEventListener("DOMContentLoaded", async () => {
             byId("charts-cut").textContent = text.replace("{n}", (5000).toLocaleString());
             byId("charts-cut").hidden = false;
         }
+        // The values above the charts first, because drawing can take a moment.
+        await valuesShown;
+        await new Promise(resolve => {
+            requestAnimationFrame(() => setTimeout(resolve));
+            setTimeout(resolve, 100); // a page in the background has no frames
+        });
         const oldest = Math.min(...Object.values(kinds).map(readings => readings[0]?.time ?? Infinity));
         const redraw = () => {
             const span = chartSpan(oldest, now / 1000, cut);
@@ -1071,7 +1086,7 @@ document.addEventListener("DOMContentLoaded", async () => {
                 })),
                 media: timeAxisMedia,
             },
-            [
+            () => [
                 ["Neighbor Node ID", "Neighbor Name", "SNR (dB)"],
                 ...lines.map(({ id, name }) => [id, name, reports.findLast(({ snrs }) => snrs.has(id)).snrs.get(id)]),
             ]
@@ -1109,7 +1124,6 @@ document.addEventListener("DOMContentLoaded", async () => {
         drawChart(
             "packet_histogram",
             {
-                animation: false,
                 tooltip: { trigger: "axis" },
                 legend: { textStyle: light },
                 xAxis: {
@@ -1128,7 +1142,7 @@ document.addEventListener("DOMContentLoaded", async () => {
                     data,
                 })),
             },
-            [
+            () => [
                 ["Time", ...Object.keys(counts).map(portName)],
                 ...days.map((day, i) => [isoDate(day), ...Object.values(counts).map(data => data[i])]),
             ]
@@ -1244,7 +1258,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             if (chart) mv.expandChart(chart, title);
         });
         card.querySelector("[data-export]").addEventListener("click", () =>
-            saveCsv(`${id}_${nodeId}.csv`, csvRows[id])
+            saveCsv(`${id}_${nodeId}.csv`, csvRows[id]())
         );
     }
     window.addEventListener("resize", () => {
@@ -1265,7 +1279,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     await mv.ready;
 
     initMap();
-    loadValues();
+    const valuesShown = loadValues();
     loadCharts(["neighbors"], loadNeighborChart);
     loadCharts(["packet_histogram"], loadPacketsPerDay);
     loadPackets();
