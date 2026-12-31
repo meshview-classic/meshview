@@ -115,6 +115,13 @@ body.ready {
     color: #1a7f37;
 }
 
+/* A name with an explanation, from mv.explain. */
+.mv-explained {
+    text-decoration: underline dotted;
+    text-underline-offset: 3px;
+    cursor: help;
+}
+
 /* A payload row follows its packet's row and shows while that one has the class "expanded". */
 .mv-table tbody .payload-row {
     display: none;

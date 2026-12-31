@@ -429,11 +429,14 @@ document.addEventListener("DOMContentLoaded", async () => {
         const { battery, voltage, uptime, channel, air } = readValues(latest);
         const decimals = (value, digits) =>
             value.toLocaleString([], { minimumFractionDigits: digits, maximumFractionDigits: digits });
-        const add = (name, label, text, title) => {
+        const add = (name, label, text, { title = "", explained } = {}) => {
             const row = document.createElement("div");
             row.dataset.value = name;
             const strong = document.createElement("strong");
-            strong.textContent = `${label}:`;
+            const words = document.createElement("span");
+            words.textContent = label;
+            if (explained) mv.explain(words, explained);
+            strong.append(words, ":");
             const shown = document.createElement("span");
             shown.textContent = text;
             if (title) shown.title = title;
@@ -444,11 +447,22 @@ document.addEventListener("DOMContentLoaded", async () => {
         if (voltage) add("voltage", mv.t("voltage", "Voltage"), `${decimals(voltage, 2)} V`);
         if (uptime) add("uptime", mv.t("uptime", "Uptime"), uptimeText(uptime));
         if (channel !== undefined) {
-            add("channel", mv.t("channel_utilization", "Channel Utilization"), `${decimals(channel, 1)}%`);
+            add("channel", mv.t("channel_utilization", "Channel Utilization"), `${decimals(channel, 1)}%`, {
+                explained: mv.t(
+                    "channel_utilization_help",
+                    "How much of the time the channel is in use around the node"
+                ),
+            });
         }
-        if (air !== undefined) add("air", mv.t("air_util_tx", "Air Util Tx"), `${decimals(air, 1)}%`);
+        if (air !== undefined) {
+            add("air", mv.t("air_util_tx", "Air Util Tx"), `${decimals(air, 1)}%`, {
+                explained: mv.t("air_util_tx_help", "How much of the last hour the node spent sending"),
+            });
+        }
         const time = latest.import_time_us; // the server's, not the node's own clock
-        add("reported", mv.t("reported", "Reported"), mv.timeAgo(time), time ? mv.formatFullTime(time) : "");
+        add("reported", mv.t("reported", "Reported"), mv.timeAgo(time), {
+            title: time ? mv.formatFullTime(time) : "",
+        });
         byId("node-values").hidden = false;
     }
 

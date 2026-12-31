@@ -180,6 +180,8 @@ Live Map also saves its filters in the browser:
 - A missing value is `mv.orMissing(value)`, which gives "N/A". A number that is still loading is "...",
   and "N/A" if loading failed. Unknown categories, such as a port, are "Unknown". For a node without a
   name, use `mv.nodeName(longName, id)`.
+- A name that newcomers may not know: `mv.explain(element, text)`. It gets a dotted line, and hover, tap or keyboard open the plain
+  text. Never use a `title` alone for an explanation, because phones do not show it.
 - The SNR of a report is `mv.signalHtml(snr, rssi, preset)`: the number, and after it the rating
   of the Android app, which has a color only in tables (`.mv-table`). `mv.signalQuality(snr, rssi, preset)` gives the rating alone, as
   "good", "fair", "bad", "none" or null. There is none without a known preset, without an SNR, or

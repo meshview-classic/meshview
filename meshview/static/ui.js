@@ -418,6 +418,30 @@
             escapeHtml(text)}</span>`;
     };
 
+    /* ---------- Explanations ---------- */
+
+    let explanation = null; // the open one
+
+    // Puts a dotted line below a name and explains it with a plain text, on hover, tap and focus. Esc
+    // and a tap elsewhere close it, which phones do not do by themselves. Only one is open at a time.
+    mv.explain = function (element, text) {
+        element.classList.add("mv-explained");
+        element.tabIndex = 0;
+        element.setAttribute("role", "button");
+        const tooltip = new bootstrap.Tooltip(element, { title: text, trigger: "hover focus" });
+        element.addEventListener("show.bs.tooltip", () => {
+            if (explanation !== tooltip) explanation?.hide();
+            explanation = tooltip;
+        });
+    };
+
+    document.addEventListener("keydown", event => {
+        if (event.key === "Escape") explanation?.hide();
+    });
+    document.addEventListener("pointerdown", event => {
+        if (!event.target.closest(".mv-explained, .tooltip")) explanation?.hide();
+    }, true);
+
     /* ---------- Pop-ups ----------
        Expected markup, with the page's own content inside the card:
          <div class="mv-pop" id="qr-pop" hidden>
