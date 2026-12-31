@@ -187,6 +187,27 @@
 </div>
 
 
+<!------------------------------ HEARD DIRECTLY BY ------------------------------>
+<h2>/api/node/{node_id}/heard_directly_by</h2>
+
+<div class="endpoint">
+    <span class="method get">GET</span>
+    <span class="path">/api/node/&lt;node_id&gt;/heard_directly_by</span>
+    <p>Returns the gateways that received a node without a relay in between, each with its newest such
+    report among the latest 1,000 packets of the node. The newest packet comes first, and for the same packet
+    the best SNR. <code>total</code> counts all of them, <code>gateways</code> lists up to 100. The node's own
+    gateway does not count. An empty list does not mean that nobody receives the node: Meshview knows only what
+    gateways report.</p>
+
+    <div class="example">
+        <b>Example:</b><br>
+        <code>/api/node/123/heard_directly_by</code><br>
+        <code>{"total": 1, "gateways": [{"node_id": 456, "long_name": "Hill Top", "short_name": "HILL", "rx_snr": 5.0,
+        "rx_rssi": -90, "preset": "LongFast", "import_time_us": 1736370123456789}]}</code>
+    </div>
+</div>
+
+
 <!------------------------------ CHANNELS ------------------------------>
 <h2>/api/channels</h2>
 

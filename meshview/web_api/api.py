@@ -1336,6 +1336,35 @@ async def api_stats_ports(request):
     return web.json_response({"node_id": node_id, "times": times, "ports": ports})
 
 
+@routes.get("/api/node/{node_id}/heard_directly_by")
+async def api_node_heard_directly_by(request):
+    """The gateways that received a node without a relay, each with its newest such report."""
+    node_id = _match_int(request, "node_id")
+    try:
+        total, gateways = await store.get_direct_gateways(node_id)
+    except Exception:
+        logger.exception("Error in /api/node/{node_id}/heard_directly_by")
+        return web.json_response({"error": "Internal server error"}, status=500)
+    return web.json_response(
+        {
+            "total": total,
+            # Without anything about the packets, because they can be direct messages.
+            "gateways": [
+                {
+                    "node_id": gateway.node_id,
+                    "long_name": gateway.long_name,
+                    "short_name": gateway.short_name,
+                    "rx_snr": finite_or_none(gateway.rx_snr),
+                    "rx_rssi": gateway.rx_rssi,
+                    "preset": gateway.preset,
+                    "import_time_us": gateway.import_time_us,
+                }
+                for gateway in gateways
+            ],
+        }
+    )
+
+
 @routes.get("/api/node/{node_id}/qr")
 async def api_node_qr(request):
     """

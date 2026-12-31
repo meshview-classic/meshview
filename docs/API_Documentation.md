@@ -486,6 +486,41 @@ Notes
 
 ---
 
+### GET `/api/node/{node_id}/heard_directly_by`
+Returns the gateways that received a node without a relay in between, each with its newest such report.
+
+Path Parameters
+- `node_id` (required, int): Node ID.
+
+Response Example
+```json
+{
+  "total": 1,
+  "gateways": [
+    {
+      "node_id": 456,
+      "long_name": "Hill Top",
+      "short_name": "HILL",
+      "rx_snr": 5.0,
+      "rx_rssi": -90,
+      "preset": "LongFast",
+      "import_time_us": 1736370123456789
+    }
+  ]
+}
+```
+
+Notes
+- Looks at the latest 1,000 packets of the node, and at up to 10,000 direct reports of them.
+- A report is direct if its `hop_start` is above 0 and its `hop_limit` is the same. The node's own gateway does not count, and
+  neither does a report with an SNR and RSSI of 0, which no radio measured.
+- The newest packet comes first, and for the same packet the best SNR. `import_time_us` is when the packet first arrived.
+- `total` counts all of them, and `gateways` lists up to 100.
+- `long_name` and `short_name` come from the gateway, so escape them. They, `rx_snr`, `rx_rssi` and `preset` are `null` when unknown.
+- An empty list does not mean that nobody receives the node: Meshview knows only what gateways report.
+
+---
+
 ## 9. Traceroute API
 
 ### GET `/api/traceroute/{packet_id}`

@@ -339,6 +339,87 @@ async def get_gateway_counts(packet_ids: list[int]) -> dict[int, int]:
         return {packet_id: count for packet_id, count in result}
 
 
+# The page of a node lists the gateways that heard it directly. A busy node has thousands of packets
+# and a made-up one thousands of reports, so only the latest are read, and not all are listed.
+MAX_DIRECT_PACKETS = 1_000
+MAX_DIRECT_REPORTS = 10_000
+MAX_DIRECT_GATEWAYS = 100
+
+
+async def get_direct_gateways(node_id: int):
+    """The gateways that received a node without a relay, each with its newest such report.
+
+    Returns their number and the first of them: the newest packet first, then the best SNR. The
+    node's own gateway does not count, and neither does a report that no radio measured.
+    """
+    packets = (
+        # PostgreSQL would sort packets without a time first.
+        select(Packet.id, Packet.import_time_us)
+        .where(Packet.from_node_id == node_id, Packet.import_time_us > 0)
+        .order_by(Packet.import_time_us.desc())
+        .limit(MAX_DIRECT_PACKETS)
+        .subquery()
+    )
+    reports = (
+        select(
+            PacketSeen.node_id,
+            PacketSeen.rx_snr,
+            PacketSeen.rx_rssi,
+            PacketSeen.preset,
+            PacketSeen.import_time_us.label("reported_us"),
+            packets.c.id.label("packet_id"),
+            packets.c.import_time_us,
+        )
+        .join(packets, PacketSeen.packet_id == packets.c.id)
+        .where(
+            PacketSeen.node_id != node_id,
+            PacketSeen.hop_start > 0,
+            PacketSeen.hop_limit == PacketSeen.hop_start,
+            # Both are 0 if the packet did not come by radio.
+            or_(
+                func.coalesce(PacketSeen.rx_snr, 1) != 0,
+                func.coalesce(PacketSeen.rx_rssi, 1) != 0,
+            ),
+        )
+        .order_by(packets.c.import_time_us.desc())
+        .limit(MAX_DIRECT_REPORTS)
+        .subquery()
+    )
+    age = func.row_number().over(
+        partition_by=reports.c.node_id,
+        order_by=(
+            reports.c.import_time_us.desc(),
+            reports.c.packet_id.desc(),
+            reports.c.reported_us.desc(),
+        ),
+    )
+    by_age = select(reports, age.label("age")).subquery()
+    newest = (
+        select(
+            by_age.c.node_id,
+            Node.long_name,
+            Node.short_name,
+            by_age.c.rx_snr,
+            by_age.c.rx_rssi,
+            by_age.c.preset,
+            by_age.c.import_time_us,
+            func.count().over().label("total"),
+        )
+        .outerjoin(Node, Node.node_id == by_age.c.node_id)
+        .where(by_age.c.age == 1)
+        .order_by(
+            by_age.c.import_time_us.desc(),
+            by_age.c.packet_id.desc(),
+            by_age.c.rx_snr.desc().nulls_last(),
+            by_age.c.node_id,
+        )
+        .limit(MAX_DIRECT_GATEWAYS)
+    )
+    async with database.async_session() as session:
+        rows = (await session.execute(newest)).all()
+        return (rows[0].total if rows else 0), rows
+
+
 # A made-up packet can have thousands of reports and a byte thousands of made-up nodes, so
 # relays are looked up for the latest reports only, among a limited number of nodes, and only
 # a few of them are named. A real mesh would need about 256,000 nodes to reach the node limit.

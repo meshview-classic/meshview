@@ -36,6 +36,7 @@
 - `/api/packets` has the new field `reaction`: `true` if the sender marked a public text message as a reaction to another one. `reply_id` is now also there with `packet_id=`.
 - `/api/packets` has the new field `gateways`: how many gateways reported the packet, without the sender's own. It is `null` for map reports.
 - `/api/packets_seen/{packet_id}` has the new fields `long_name` and `short_name`: the names of the gateway.
+- The new `/api/node/{node_id}/heard_directly_by` lists the gateways that received a node without a relay, each with the signal and time of its newest report.
 - `/api/traceroute/{packet_id}` has the new fields `snr_paths`, every reported way with the SNR of each hop in dB, and `preset` in `packet`.
 - `/api/channels` has the new parameter `portnum`: the channels of all stored packets of that type, with their number.
 - On PostgreSQL, a text filter with a zero byte (`%00`) no longer gives an error 500 in `/api/nodes`, `/api/stats`, `/api/stats/count` and `/api/stats/top`. It finds nothing, as on SQLite.
