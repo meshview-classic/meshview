@@ -422,6 +422,30 @@ async def get_direct_gateways(node_id: int):
         return (rows[0].total if rows else 0), rows
 
 
+# For the charts of a node. One with three kinds of telemetry every half hour sends 2,016 in 14 days.
+MAX_TELEMETRY = 5_000
+
+
+async def get_telemetry(node_id: int):
+    """The newest telemetry packets of a node, newest first, and whether it has more.
+
+    Each has only `import_time_us` and `payload`, because reading whole packets takes longer.
+    """
+    query = (
+        select(Packet.import_time_us, Packet.payload)
+        .where(
+            Packet.from_node_id == node_id,
+            Packet.portnum == PortNum.TELEMETRY_APP,
+            Packet.import_time_us > 0,
+        )
+        .order_by(Packet.import_time_us.desc())
+        .limit(MAX_TELEMETRY + 1)
+    )
+    async with database.async_session() as session:
+        rows = (await session.execute(query)).all()
+    return rows[:MAX_TELEMETRY], len(rows) > MAX_TELEMETRY
+
+
 # A made-up packet can have thousands of reports and a byte thousands of made-up nodes, so
 # relays are looked up for the latest reports only, among a limited number of nodes, and only
 # a few of them are named. A real mesh would need about 256,000 nodes to reach the node limit.

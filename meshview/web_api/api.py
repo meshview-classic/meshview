@@ -13,6 +13,7 @@ from aiohttp import web
 from sqlalchemy import func, select
 
 from meshtastic.protobuf.portnums_pb2 import PortNum
+from meshtastic.protobuf.telemetry_pb2 import Telemetry
 from meshview import database, decode_payload, store, traceroute
 from meshview.__version__ import __version__, _git_revision_short, get_version_info
 from meshview.config import CONFIG, stats_cache_seconds
@@ -1363,6 +1364,52 @@ async def api_node_heard_directly_by(request):
             ],
         }
     )
+
+
+# The telemetry that the charts of a node show: block -> its name in the answer and its fields.
+CHARTED_TELEMETRY = {
+    "device_metrics": (
+        "device",
+        ("battery_level", "voltage", "channel_utilization", "air_util_tx"),
+    ),
+    "environment_metrics": (
+        "environment",
+        ("temperature", "relative_humidity", "barometric_pressure"),
+    ),
+}
+
+
+def _reading(row, metrics, fields):
+    """One telemetry packet as numbers, without the fields that were not sent."""
+    reading = {"import_time_us": row.import_time_us}
+    for field in fields:
+        if metrics.HasField(field):
+            value = getattr(metrics, field)
+            if math.isfinite(value):
+                # The radio sends 4.02 as 4.0199999809. Seven digits are what it can hold.
+                reading[field] = float(f"{value:.7g}") if isinstance(value, float) else value
+    return reading
+
+
+@routes.get("/api/node/{node_id}/telemetry")
+async def api_node_telemetry(request):
+    """The newest device and environment metrics of a node as numbers, newest first."""
+    node_id = _match_int(request, "node_id")
+    readings = {name: [] for name, _ in CHARTED_TELEMETRY.values()}
+    try:
+        rows, cut = await store.get_telemetry(node_id)
+        for row in rows:
+            _, telemetry = decode_payload.decode(row)
+            if not isinstance(telemetry, Telemetry):
+                continue
+            block = telemetry.WhichOneof("variant")
+            if block in CHARTED_TELEMETRY:
+                name, fields = CHARTED_TELEMETRY[block]
+                readings[name].append(_reading(row, getattr(telemetry, block), fields))
+    except Exception:
+        logger.exception("Error in /api/node/{node_id}/telemetry")
+        return web.json_response({"error": "Internal server error"}, status=500)
+    return web.json_response({"now_us": time.time_ns() // 1000, "cut": cut, **readings})
 
 
 @routes.get("/api/node/{node_id}/qr")

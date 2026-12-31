@@ -209,6 +209,26 @@
 </div>
 
 
+<!------------------------------ NODE TELEMETRY ------------------------------>
+<h2>/api/node/{node_id}/telemetry</h2>
+
+<div class="endpoint">
+    <span class="method get">GET</span>
+    <span class="path">/api/node/&lt;node_id&gt;/telemetry</span>
+    <p>Returns the device and environment metrics among the newest 5,000 telemetry packets of a node as numbers, the
+    newest first. <code>cut</code> is true if the node has more packets. A field that was not sent is left out.
+    <code>now_us</code> is the time of the server.</p>
+
+    <div class="example">
+        <b>Example:</b><br>
+        <code>/api/node/123/telemetry</code><br>
+        <code>{"now_us": 1736370999000000, "cut": false, "device": [{"import_time_us": 1736370123456789, "battery_level": 87,
+        "voltage": 4.02, "channel_utilization": 12.4, "air_util_tx": 1.8}], "environment": [{"import_time_us": 1736370123456000,
+        "temperature": 21.5, "relative_humidity": 40.1, "barometric_pressure": 1013.2}]}</code>
+    </div>
+</div>
+
+
 <!------------------------------ CHANNELS ------------------------------>
 <h2>/api/channels</h2>
 

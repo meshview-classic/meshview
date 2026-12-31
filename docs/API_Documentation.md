@@ -521,6 +521,45 @@ Notes
 
 ---
 
+### GET `/api/node/{node_id}/telemetry`
+Returns the device and environment metrics that a node sent, as numbers, for charts.
+
+Path Parameters
+- `node_id` (required, int): Node ID.
+
+Response Example
+```json
+{
+  "now_us": 1736370999000000,
+  "cut": false,
+  "device": [
+    {
+      "import_time_us": 1736370123456789,
+      "battery_level": 87,
+      "voltage": 4.02,
+      "channel_utilization": 12.4,
+      "air_util_tx": 1.8
+    }
+  ],
+  "environment": [
+    {
+      "import_time_us": 1736370123456000,
+      "temperature": 21.5,
+      "relative_humidity": 40.1,
+      "barometric_pressure": 1013.2
+    }
+  ]
+}
+```
+
+Notes
+- Reads the newest 5,000 telemetry packets of the node, of all kinds. `cut` is `true` if it has more. Both lists start with the newest.
+- A field that the node did not send is left out, and so is one that is not a finite number. Nothing else is checked: a node can send any number.
+- A `battery_level` above 100 means that the node has external power, and 0 that it was not measured.
+- All times are the server's. `now_us` is when it answered.
+
+---
+
 ## 9. Traceroute API
 
 ### GET `/api/traceroute/{packet_id}`
