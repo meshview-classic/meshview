@@ -33,6 +33,7 @@
 - "Seen By" on the page of a packet rates the SNR of each report as the Android app does: Good, Fair, Bad or None, by the radio preset. The pop-ups of its map show the word too. Reports without a known preset, such as those of older packets, or without a measurement keep the number alone.
 - The number beside a packet type, such as (67), is a lighter gray, because it was hard to read.
 - If the address of a PostgreSQL database in `config.ini` cannot be read, Meshview stops with one line that says what to do. Before, its log could show a part of the password.
+- The new setting `backups_to_keep` says how many daily backups to keep. **The update deletes no backups:** without this line in your `config.ini`, Meshview keeps all of them, as before, and they fill the disk over time. To change that, add `backups_to_keep = 14` under `[cleanup]` and restart. The next backup that works then deletes all but the newest 14, also those from before the update. [Backups made by hand](README-Docker.md#how-many-backups-are-kept) do not count and stay. New installations keep 14.
 - The daily backup checks its copy of the database. If the copy is damaged, the backup counts as failed. Before, a damaged database was backed up as if all was well.
 - The legends of `/heatmap` and `/kiosk` no longer cover the credit of the map, and `/kiosk` names OpenStreetMap. The boxes to tick in the layer list of Live Map are white like the list.
 - Packet types and hop numbers on light colors, such as yellow and orange, have black text. White was hard to read there.

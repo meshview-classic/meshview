@@ -120,6 +120,7 @@ To enable automatic daily backups inside the container:
 [cleanup]
 backup_enabled = True
 backup_dir = /var/lib/meshview/backups
+backups_to_keep = 14
 backup_hour = 2
 backup_minute = 00
 ```
@@ -138,6 +139,17 @@ the container. Backups there are lost when the container is recreated, or cannot
 [Copy them out](#updating) before you update.
 
 This backup, and the next two sections, are for SQLite. For PostgreSQL, use its own tools, such as `pg_dump`.
+
+### How many backups are kept
+
+With `backups_to_keep = 14`, Meshview keeps its newest 14 daily backups. It deletes older ones directly after a new backup has
+worked, never after a failed one. Without this line, or if it is empty or not a whole number from 1 up, Meshview keeps all backups. A
+`config.ini` from Meshview Classic 1.2.1 or older does not have the line.
+
+- **Backups made by hand** with the commands below do not count, and Meshview never deletes them. Delete them yourself when you
+  no longer need them.
+- **To keep a daily backup for good,** rename it or move it to another folder.
+- The disk needs room for one more backup than you keep, and for the uncompressed copy.
 
 ### Making a backup by hand
 

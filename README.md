@@ -92,6 +92,7 @@ Restart Meshview after a change. These are the ones to look at first:
 | `[server]` | `bind`, `port` | The address and port of the website. On macOS, use `bind = 127.0.0.1` |
 | `[cleanup]` | `enabled`, `days_to_keep` | [Delete old data](#deleting-old-data) every day |
 | `[cleanup]` | `backup_enabled`, `backup_dir` | Back up the database every day |
+| `[cleanup]` | `backups_to_keep` | [How many daily backups to keep](README-Docker.md#how-many-backups-are-kept). Empty keeps all |
 
 ### Using PostgreSQL
 

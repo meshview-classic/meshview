@@ -3,9 +3,12 @@ import datetime
 import gzip
 import json
 import logging
+import os
 import re
 import shutil
 import sqlite3
+import stat
+from collections.abc import Mapping
 from contextlib import closing
 from pathlib import Path
 
@@ -172,13 +175,92 @@ def write_backup(db_file: Path, backup_file: Path) -> int:
             _remove_unfinished(copy.with_name(f"{copy.name}{ending}"))
 
 
-async def backup_database(database_url: str, backup_dir: str = ".") -> None:
+def read_backups_to_keep(cleanup: Mapping[str, str]) -> int | None:
+    """How many of its own backups Meshview keeps, or None for all. A wrong value keeps all."""
+    value = cleanup.get("backups_to_keep", "").strip()
+    if not value:
+        return None
+    if re.fullmatch(r"[0-9]{1,6}", value) and int(value) > 0:
+        return int(value)
+    cleanup_logger.warning(
+        f"Expected a whole number from 1 up for [cleanup] backups_to_keep, not {value!r}. "
+        "Keeping all backups."
+    )
+    return None
+
+
+def _name_inside(path: Path) -> str | None:
+    """The file name in the header of a gzip file, or None if it is no such file, or a link."""
+    try:
+        # O_NONBLOCK: opening a pipe would wait for its other end.
+        descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        with open(descriptor, "rb") as file:
+            if not stat.S_ISREG(os.fstat(descriptor).st_mode):
+                return None
+            header = file.read(1024)
+    except OSError:
+        return None
+    # Method 8, and 8 as the only flag: a name follows the 10 bytes, up to a zero byte.
+    if header[:4] != b"\x1f\x8b\x08\x08" or b"\0" not in header[10:]:
+        return None
+    return header[10:].split(b"\0", 1)[0].decode("latin-1")
+
+
+def own_backups(db_file: Path, backup_dir: Path) -> list[Path]:
+    """The backups that Meshview itself made of this database, newest first.
+
+    Backups by hand can have the same kind of name, but another one inside. A date ahead of now
+    comes from a wrong clock, and would make the file the newest one for good.
+    """
+    name = re.compile(re.escape(db_file.stem) + r"_backup_([0-9]{8}_[0-9]{6})\.db\.gz")
+    latest = datetime.datetime.now() + datetime.timedelta(days=1)
+    found = []
+    for path in backup_dir.iterdir():
+        match = name.fullmatch(path.name)
+        if not match:
+            continue
+        try:
+            made_at = datetime.datetime.strptime(match[1], "%Y%m%d_%H%M%S")
+        except ValueError:
+            continue
+        # Up to 1.2.0, a backup was written under its final name.
+        if made_at <= latest and _name_inside(path) in (
+            path.name.removesuffix(".gz"),
+            f"{path.name}.tmp",
+        ):
+            found.append((made_at, path))
+    return [path for _, path in sorted(found, reverse=True)]
+
+
+def remove_old_backups(db_file: Path, new_backup: Path, keep: int | None) -> None:
+    """Delete Meshview's own oldest backups, so that `keep` are left with the new one."""
+    if keep is None or not new_backup.is_file():
+        return
+    try:
+        others = [
+            path for path in own_backups(db_file, new_backup.parent) if path.name != new_backup.name
+        ]
+    except OSError as e:
+        cleanup_logger.warning(f"Could not look for old backups: {e}")
+        return
+    for path in others[max(keep, 1) - 1 :]:
+        try:
+            path.unlink()
+            cleanup_logger.info(f"Deleted the old backup {path.name}")
+        except OSError as e:
+            cleanup_logger.warning(f"Could not delete the old backup {path}: {e}")
+
+
+async def backup_database(
+    database_url: str, backup_dir: str = ".", keep: int | None = None
+) -> None:
     """
     Create a compressed backup of the database file. Other tasks go on meanwhile.
 
     Args:
         database_url: SQLAlchemy connection string
         backup_dir: Directory to store backups (default: current directory)
+        keep: How many of Meshview's own backups to keep, with the new one (default: all)
     """
     backup_status = {
         "status": "running",
@@ -244,6 +326,7 @@ async def backup_database(database_url: str, backup_dir: str = ".") -> None:
             f"({original_size:.2f} MB -> {compressed_size:.2f} MB, "
             f"{compression_ratio:.1f}% compression)"
         )
+        await asyncio.to_thread(remove_old_backups, db_file, backup_file, keep)
 
     except Exception as e:
         cleanup_logger.error(f"Error creating database backup: {e}")
@@ -257,7 +340,9 @@ async def backup_database(database_url: str, backup_dir: str = ".") -> None:
 # -------------------------
 # Database backup scheduler
 # -------------------------
-async def daily_backup_at(hour: int = 2, minute: int = 0, backup_dir: str = "."):
+async def daily_backup_at(
+    hour: int = 2, minute: int = 0, backup_dir: str = ".", keep: int | None = None
+):
     while True:
         now = datetime.datetime.now()
         next_run = now.replace(hour=hour, minute=minute, second=0, microsecond=0)
@@ -268,7 +353,7 @@ async def daily_backup_at(hour: int = 2, minute: int = 0, backup_dir: str = ".")
         await asyncio.sleep(delay)
 
         database_url = CONFIG["database"]["connection_string"]
-        await backup_database(database_url, backup_dir)
+        await backup_database(database_url, backup_dir, keep)
 
 
 # -------------------------
@@ -519,8 +604,14 @@ async def main():
             f"Daily cleanup enabled: keeping {cleanup_days} days of data at {cleanup_hour:02d}:{cleanup_minute:02d}"
         )
     if backup_enabled:
+        backups_to_keep = read_backups_to_keep(CONFIG.get("cleanup", {}))
         logger.info(
-            f"Daily backups enabled: storing in {backup_dir} at {backup_hour:02d}:{backup_minute:02d}"
+            f"Daily backups enabled: storing in {backup_dir} at {backup_hour:02d}:{backup_minute:02d}, "
+            + (
+                f"keeping the newest {backups_to_keep}"
+                if backups_to_keep
+                else "keeping all backups"
+            )
         )
     logger.info(f"Daily snapshots enabled: capturing at {snapshot_hour:02d}:{snapshot_minute:02d}")
 
@@ -537,7 +628,7 @@ async def main():
 
         # Start backup task if enabled
         if backup_enabled:
-            tg.create_task(daily_backup_at(backup_hour, backup_minute, backup_dir))
+            tg.create_task(daily_backup_at(backup_hour, backup_minute, backup_dir, backups_to_keep))
 
         # Start cleanup task if enabled (waits for backup if both run at same time)
         if cleanup_enabled:
