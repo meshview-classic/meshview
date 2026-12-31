@@ -424,14 +424,27 @@
 
     // Puts a dotted line below a name and explains it with a plain text, on hover, tap and focus. Esc
     // and a tap elsewhere close it, which phones do not do by themselves. Only one is open at a time.
+    // Without the fading: a tooltip that opens again while it fades out would vanish.
     mv.explain = function (element, text) {
         element.classList.add("mv-explained");
         element.tabIndex = 0;
         element.setAttribute("role", "button");
-        const tooltip = new bootstrap.Tooltip(element, { title: text, trigger: "hover focus" });
+        const tooltip = new bootstrap.Tooltip(element, { title: text, trigger: "hover focus", animation: false });
         element.addEventListener("show.bs.tooltip", () => {
             if (explanation !== tooltip) explanation?.hide();
             explanation = tooltip;
+        });
+        element.addEventListener("hide.bs.tooltip", () => {
+            if (explanation === tooltip) explanation = null;
+        });
+        // After Esc the name still has the focus and the mouse, so only this opens it again.
+        element.addEventListener("click", () => {
+            if (explanation !== tooltip) tooltip.show();
+        });
+        element.addEventListener("keydown", event => {
+            if (event.key !== "Enter" && event.key !== " ") return;
+            event.preventDefault(); // Space would scroll
+            element.click();
         });
     };
 
@@ -439,7 +452,10 @@
         if (event.key === "Escape") explanation?.hide();
     });
     document.addEventListener("pointerdown", event => {
-        if (!event.target.closest(".mv-explained, .tooltip")) explanation?.hide();
+        if (event.target.closest(".mv-explained, .tooltip")) return;
+        explanation?.hide();
+        // iPhones leave the focus on the name, and then the next tap on it would not keep it open.
+        document.querySelector(".mv-explained:focus")?.blur();
     }, true);
 
     /* ---------- Pop-ups ----------
