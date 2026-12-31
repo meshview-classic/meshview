@@ -316,7 +316,7 @@
     "no_values": "No hay valores de batería ni del canal guardados para este nodo.",
     "heard_directly_by": "Recibido directamente por",
     "heard_directly_help": "Gateways que recibieron este nodo sin retransmisores intermedios. Puede que otros también lo escuchen: Meshview solo sabe lo que informan los gateways.",
-    "heard_directly_none": "No hay recepciones directas de otros gateways en los últimos paquetes de este nodo.",
+    "heard_directly_none": "No hay informes de recepción directa de otros gateways en los últimos paquetes de este nodo.",
     "show_all_n": "Mostrar los {n}",
     "show_newest_n": "Mostrar los {n} más recientes",
     "channel_utilization_help": "Qué parte del tiempo está ocupado el canal alrededor del nodo",
