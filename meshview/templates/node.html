@@ -762,6 +762,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     // The charts keep what they loaded, so another time span needs no request.
     const redraws = []; // one function for each loaded answer
 
+    // The server's time in ms, which comes with the telemetry. Without that, the visitor's has to do.
+    let setNow;
+    const serverNow = new Promise(resolve => (setNow = resolve));
+
     // The first and the last time of a chart in ms. It ends now, so that silence after the last reading
     // shows. `oldest` is the oldest reading loaded, and `cut` says that there are older ones.
     function chartSpan(oldest, now, cut) {
@@ -947,6 +951,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         const id = Number(nodeId);
         if (!Number.isSafeInteger(id)) return telemetryCharts().forEach(chart => hideChart(chart.id));
         const { now_us: now, cut, ...kinds } = await mv.fetchJson(`/api/node/${id}/telemetry`);
+        setNow(now / 1000);
         // Oldest first, with times in ms.
         for (const [kind, newestFirst] of Object.entries(kinds)) {
             kinds[kind] = newestFirst.map(reading => ({ ...reading, time: reading.import_time_us / 1000 })).reverse();
@@ -973,57 +978,74 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
     }
 
-    // Without both limits a busy node gives hundreds of lines over weeks of history.
-    const NEIGHBOR_DAYS = 7;
+    // A busy node hears hundreds of others over weeks.
+    const NEIGHBOR_REPORTS = 500;
     const NEIGHBOR_LINES = 15;
 
     async function loadNeighborChart() {
-        const since = (Date.now() - NEIGHBOR_DAYS * DAY) * 1000;
-        const packets = await fetchPackets({ portnum: 71, from_node_id: nodeId, since, limit: 500 });
-        packets.sort((a, b) => a.import_time_us - b.import_time_us);
+        const packets = await fetchPackets({ portnum: 71, from_node_id: nodeId, limit: NEIGHBOR_REPORTS });
+        // Oldest first, with times in ms.
+        const reports = packets
+            .filter(packet => packet.import_time_us)
+            .map(({ payload, import_time_us: time }) => {
+                const snrs = new Map(); // node_id -> SNR
+                for (const [, block] of payload.matchAll(/neighbors\s*\{([^}]+)\}/g)) {
+                    const id = block.match(/node_id:\s*(\d+)/)?.[1];
+                    const snr = block.match(/snr:\s*(-?[\d.]+(?:e[-+]?\d+)?)/)?.[1];
+                    if (id && snr) snrs.set(id, parseFloat(snr));
+                }
+                return { time: time / 1000, snrs };
+            })
+            .sort((a, b) => a.time - b.time);
+        if (!reports.some(({ snrs }) => snrs.size)) return hideChart("neighbors");
+        const now = await serverNow;
+        let latest = 0; // the names of an earlier choice can come later
+        const redraw = async () => {
+            const draw = ++latest;
+            byId("charts-tools").hidden = false;
+            const span = chartSpan(reports[0].time, now, packets.length >= NEIGHBOR_REPORTS);
+            const shown = reports.filter(({ time }) => time >= span[0]);
+            const { lines, total } = await neighborLines(shown);
+            if (draw === latest) drawNeighbors(shown, lines, total, span);
+        };
+        redraws.push(redraw);
+        await redraw();
+    }
 
-        const history = {}; // node_id -> Map of time -> SNR, oldest first
-        for (const { payload, import_time_us: time } of packets) {
-            if (!time) continue;
-            for (const [, block] of payload.matchAll(/neighbors\s*\{([^}]+)\}/g)) {
-                const id = block.match(/node_id:\s*(\d+)/)?.[1];
-                const snr = block.match(/snr:\s*(-?\d+(?:\.\d+)?)/)?.[1];
-                if (id && snr) (history[id] ??= new Map()).set(time, parseFloat(snr));
-            }
-        }
-
-        // The neighbors with the most data points.
-        const ranked = Object.entries(history).sort((a, b) => b[1].size - a[1].size);
-        if (!ranked.length) return hideChart("neighbors");
+    // The neighbors with the most data points in these reports, with their names, and how many there are.
+    async function neighborLines(reports) {
+        const counts = {}; // node_id -> data points
+        for (const { snrs } of reports) for (const id of snrs.keys()) counts[id] = (counts[id] ?? 0) + 1;
+        const ranked = Object.entries(counts).sort((a, b) => b[1] - a[1]);
         const lines = await Promise.all(
-            ranked.slice(0, NEIGHBOR_LINES).map(async ([id, snrs]) => {
+            ranked.slice(0, NEIGHBOR_LINES).map(async ([id]) => {
                 const node = await fetchNeighbor(id);
                 const name = node?.short_name || node?.long_name;
-                return { id, snrs, name: name || `Node ${id}`, label: name || mv.nodeName("", id) };
+                return { id, name: name || `Node ${id}`, label: name || mv.nodeName("", id) };
             })
         );
-
         // ECharts identifies a line by its name, so neighbors that share one get their id added.
         const used = new Set();
         for (const line of lines) {
             if (used.has(line.name)) line.name = line.label = `${line.name} (${line.id})`;
             used.add(line.name);
         }
+        return { lines, total: ranked.length };
+    }
 
-        const capped = ranked.length > lines.length;
+    function drawNeighbors(reports, lines, total, span) {
+        if (!lines.length) return emptyChart("neighbors");
         const subtext = (
-            capped
+            total > lines.length
                 ? mv.t(
                       "neighbors_chart_subtitle_capped",
-                      "Last {days} days, the {n} neighbors with the most data points, of {total}"
+                      "The {n} neighbors with the most data points, of {total}"
                   )
-                : mv.t("neighbors_chart_subtitle", "Last {days} days, {n} neighbors")
+                : mv.t("neighbors_chart_subtitle", "Neighbors: {n}")
         )
-            .replace("{days}", NEIGHBOR_DAYS)
             .replace("{n}", lines.length)
-            .replace("{total}", ranked.length);
-
-        const times = [...new Set(lines.flatMap(({ snrs }) => [...snrs.keys()]))].sort((a, b) => a - b);
+            .replace("{total}", total);
+        const times = reports.map(({ time }) => time);
         drawChart(
             "neighbors",
             {
@@ -1034,51 +1056,24 @@ document.addEventListener("DOMContentLoaded", async () => {
                     subtextStyle: { color: "#888", fontSize: 11 },
                 },
                 grid: { bottom: 60 },
-                tooltip: {
-                    trigger: "axis",
-                    axisPointer: { type: "line" },
-                    formatter: points =>
-                        [
-                            escapeHtml(new Date(points[0].axisValue / 1000).toLocaleString()),
-                            ...points.map(
-                                ({ marker, seriesName, value }) =>
-                                    `${marker}${escapeHtml(seriesName)}: ${escapeHtml(mv.orMissing(value))}`
-                            ),
-                        ].join("<br>"),
-                },
+                tooltip: readingsTooltip,
                 legend: { type: "scroll", data: lines.map(({ label }) => label), textStyle: light },
-                xAxis: {
-                    type: "category",
-                    data: times,
-                    axisLabel: {
-                        ...light,
-                        lineHeight: 14,
-                        formatter: time =>
-                            twoLines(
-                                new Date(time / 1000).toLocaleString([], {
-                                    year: "2-digit",
-                                    month: "2-digit",
-                                    day: "2-digit",
-                                    hour: "2-digit",
-                                    minute: "2-digit",
-                                })
-                            ),
-                    },
-                },
+                xAxis: timeAxis(span),
                 yAxis: { type: "value", name: "SNR", axisLabel: light },
-                series: lines.map(({ label, snrs }) => ({
+                series: lines.map(({ id, label }) => ({
                     name: label,
                     type: "line",
-                    smooth: true,
-                    connectNulls: true,
-                    showSymbol: false,
-                    data: times.map(time => snrs.get(time) ?? null),
+                    showSymbol: true,
+                    showAllSymbol: true,
+                    symbol: "circle",
+                    // With dots on all of up to 15 lines nothing could be read.
+                    data: lineData(times, reports.map(({ snrs }) => snrs.get(id) ?? null), 0),
                 })),
-                media: mv.dateLabels(times.length),
+                media: timeAxisMedia,
             },
             [
                 ["Neighbor Node ID", "Neighbor Name", "SNR (dB)"],
-                ...lines.map(({ id, name, snrs }) => [id, name, [...snrs.values()].at(-1)]),
+                ...lines.map(({ id, name }) => [id, name, reports.findLast(({ snrs }) => snrs.has(id)).snrs.get(id)]),
             ]
         );
     }
@@ -1277,7 +1272,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const details = loadNode();
     // After the details, which would have to wait for them.
     loadGateways();
-    loadCharts(["battery_voltage", "air_channel", "environment"], loadTelemetry);
+    loadCharts(["battery_voltage", "air_channel", "environment"], loadTelemetry).then(() => setNow(Date.now()));
     loadMap(await details); // its pop-ups show the details
 });
 </script>

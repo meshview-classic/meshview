@@ -234,7 +234,7 @@ or with `mv.closePopup(element)`. Clean up on its `mv:close` event. To enlarge a
 
 ## Charts and maps
 
-- `mv.dateLabels(count, rotate)` as the chart's `media` keeps the dates below it readable on phones.
+- `mv.dateLabels(count, rotate)` as the `media` of a chart with one label for each day keeps the dates below it readable on phones.
 - A chart over time has times to scale and ends now, by the server's clock. See "Charts over time" in `node.html`: `chartSpan`, `timeAxis` and
   `lineData`. As in the Android app, a line stops where two readings are more than 3 times the usual spacing apart, at least 5 minutes. Never join a gap,
   and never write that a node was off: Meshview only has no reading. If the server gives only the newest part, say so and start the chart there.
