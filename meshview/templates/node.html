@@ -121,6 +121,7 @@
     </summary>
     <div class="mv-chart"></div>
     <p class="mv-empty" data-translate-lang="chart_failed" hidden>Couldn't load this chart.</p>
+    <p class="mv-empty" data-none data-translate-lang="no_readings" hidden>No readings in this time.</p>
 </details>
 {%- endmacro %}
 
@@ -182,6 +183,15 @@
 
 <div id="map"></div>
 
+<div class="mv-tools mb-2" id="charts-tools" hidden>
+    <label for="charts-days" data-translate-lang="charts">Charts</label>
+    <select id="charts-days" class="form-select form-select-sm">
+        <option value="1" data-translate-lang="last_24_hours">Last 24 hours</option>
+        <option value="7" data-translate-lang="last_7_days" selected>Last 7 days</option>
+        <option value="all" data-translate-lang="all_time">All time</option>
+    </select>
+    <span class="small text-body-secondary" id="charts-cut" hidden></span>
+</div>
 {% call chart("battery_voltage") %}🔋 <span data-translate-lang="battery_voltage">Battery &amp; Voltage</span>{% endcall %}
 {% call chart("air_channel") %}📶 <span data-translate-lang="air_channel">Air &amp; Channel Utilization</span>{% endcall %}
 {% call chart("environment", hidden=true) %}🌡️ <span data-translate-lang="environment">Environment Metrics</span>{% endcall %}
@@ -706,14 +716,26 @@ document.addEventListener("DOMContentLoaded", async () => {
     const cardOf = id => document.querySelector(`[data-chart="${id}"]`);
     const chartIn = card => echarts.getInstanceByDom(card.querySelector(".mv-chart"));
 
-    function drawChart(id, option, rows) {
+    // Shows a card with its chart, or with the line that there are no readings in the chosen time.
+    function showCard(id, hasChart) {
         const card = cardOf(id);
         card.hidden = false;
-        echarts.init(card.querySelector(".mv-chart")).setOption(option);
-        csvRows[id] = rows;
-        for (const button of card.querySelectorAll("button")) button.disabled = false;
+        card.querySelector(".mv-chart").hidden = !hasChart;
+        card.querySelector("[data-none]").hidden = hasChart;
+        for (const button of card.querySelectorAll("button")) button.disabled = !hasChart;
+        return card;
     }
 
+    // Draws a chart, again if there is one already.
+    function drawChart(id, option, rows) {
+        const card = showCard(id, true);
+        const chart = chartIn(card) ?? echarts.init(card.querySelector(".mv-chart"));
+        chart.setOption(option, true);
+        if (card.open) chart.resize(); // it has no size while it is hidden
+        csvRows[id] = rows;
+    }
+
+    const emptyChart = id => showCard(id, false);
     const hideChart = id => (cardOf(id).hidden = true);
 
     // A failed chart says so. One without data is hidden.
@@ -735,14 +757,94 @@ document.addEventListener("DOMContentLoaded", async () => {
     // The time goes below the date, so that two of them fit on the narrowest phones.
     const twoLines = text => text.replace(/,?\s+(?=\d{1,2}[:.]\d\d)/, "\n");
 
-    function makeLine(name, color, data, yAxisIndex = 0) {
+    /* ---------- Charts over time ---------- */
+
+    // The charts keep what they loaded, so another time span needs no request.
+    const redraws = []; // one function for each loaded answer
+
+    // The first and the last time of a chart in ms. It ends now, so that silence after the last reading
+    // shows. `oldest` is the oldest reading loaded, and `cut` says that there are older ones.
+    function chartSpan(oldest, now, cut) {
+        const days = byId("charts-days").value;
+        const from = days === "all" ? Math.min(oldest, now - DAY) : now - days * DAY;
+        return [cut ? Math.max(from, oldest) : from, now];
+    }
+
+    function timeAxis([min, max]) {
+        return {
+            type: "time",
+            min,
+            max,
+            axisLabel: {
+                ...light,
+                lineHeight: 14,
+                hideOverlap: true,
+                formatter: time =>
+                    twoLines(
+                        new Date(time).toLocaleString([], {
+                            month: "2-digit",
+                            day: "2-digit",
+                            hour: "2-digit",
+                            minute: "2-digit",
+                        })
+                    ),
+            },
+        };
+    }
+
+    const timeAxisMedia = [
+        { query: { maxWidth: 600 }, option: { xAxis: { splitNumber: 3, axisLabel: { fontSize: 11 } } } },
+        { option: { xAxis: { splitNumber: 7, axisLabel: { fontSize: 12 } } } },
+    ];
+
+    // The points of a line at `times` in ms, oldest first. As in the Android app, it stops where two
+    // readings are more than 3 times the usual spacing apart, at least 5 minutes, and where a value is
+    // null. A gap means only that Meshview has no reading. A reading without a line has a dot, and
+    // while there are few readings all have one.
+    const GAP_SPACINGS = 3;
+    const MIN_GAP = 5 * 60 * 1000;
+    function lineData(times, values, dotsUpTo = 50) {
+        const spacings = times.slice(1).map((time, i) => time - times[i]).sort((a, b) => a - b);
+        const middle = spacings.length / 2;
+        const usual = (spacings[Math.ceil(middle) - 1] + spacings[Math.floor(middle)]) / 2;
+        const limit = Math.max(usual * GAP_SPACINGS, MIN_GAP);
+        const isGap = i => times[i] - times[i - 1] > limit;
+        const joined = i =>
+            i > 0 && i < times.length && values[i - 1] !== null && values[i] !== null && !isGap(i);
+        const points = [];
+        times.forEach((time, i) => {
+            // In the middle, where the tooltip of the readings does not reach.
+            if (i && isGap(i)) points.push({ value: [(times[i - 1] + time) / 2, null], symbol: "none" });
+            const hasDot = times.length <= dotsUpTo || (!joined(i) && !joined(i + 1));
+            points.push({ value: [time, values[i]], symbol: hasDot ? "circle" : "none" });
+        });
+        return points;
+    }
+
+    const readingsTooltip = {
+        trigger: "axis",
+        axisPointer: { type: "line" },
+        // Nothing in a gap.
+        formatter: points => {
+            const readings = points.filter(({ value }) => value[1] !== null);
+            if (!readings.length) return "";
+            return [
+                escapeHtml(new Date(readings[0].value[0]).toLocaleString()),
+                ...readings.map(
+                    ({ marker, seriesName, value }) =>
+                        `${marker}${escapeHtml(seriesName)}: ${escapeHtml(value[1])}`
+                ),
+            ].join("<br>");
+        },
+    };
+
+    function makeLine(name, color, data, yAxisIndex) {
         return {
             name,
             type: "line",
-            smooth: true,
-            connectNulls: true,
             yAxisIndex,
             showSymbol: true,
+            showAllSymbol: true,
             symbol: "circle",
             symbolSize: 8,
             lineStyle: {
@@ -760,94 +862,115 @@ document.addEventListener("DOMContentLoaded", async () => {
                     { offset: 1, color: "rgba(0,0,0,0)" },
                 ]),
             },
-            data: data.map(value => (isNaN(value) ? null : value)),
+            data,
         };
     }
 
-    // Lines over the times of the telemetry packets. `columns` are the headers of the CSV file.
-    function drawTelemetry(id, times, series, axisNames, columns, readings) {
-        if (!readings.flat().some(value => !isNaN(value))) return hideChart(id);
+    // The charts of telemetry. A line is [field, header in the CSV file, name, color, number of its axis].
+    function telemetryCharts() {
+        return [
+            {
+                id: "battery_voltage",
+                kind: "device",
+                axes: [mv.t("battery_axis", "Battery (%)"), mv.t("voltage_axis", "Voltage (V)")],
+                // 0 means "not measured", as in the values above.
+                isReading: value => value > 0,
+                lines: [
+                    ["battery_level", "Battery Level", mv.t("battery_level", "Battery Level"), "rgba(255,214,82,1)", 0],
+                    ["voltage", "Voltage", mv.t("voltage", "Voltage"), "rgba(79,155,255,1)", 1],
+                ],
+            },
+            {
+                id: "air_channel",
+                kind: "device",
+                axes: ["%"],
+                isReading: Number.isFinite,
+                lines: [
+                    ["air_util_tx", "Air Util Tx", mv.t("air_util_tx", "Air Util Tx"), "rgba(138,255,108,1)", 0],
+                    ["channel_utilization", "Channel Utilization", mv.t("channel_utilization", "Channel Utilization"), "rgba(255,102,204,1)", 0],
+                ],
+            },
+            {
+                id: "environment",
+                kind: "environment",
+                axes: ["°C / %", mv.t("pressure_unit", "hPa")],
+                isReading: Number.isFinite,
+                lines: [
+                    ["temperature", "Temperature", mv.t("temperature", "Temperature (°C)"), "rgba(255,138,82,1)", 0],
+                    ["relative_humidity", "Humidity", mv.t("humidity", "Humidity (%)"), "rgba(138,255,108,1)", 0],
+                    ["barometric_pressure", "Pressure", mv.t("pressure", "Pressure (hPa)"), "rgba(79,155,255,1)", 1],
+                ],
+            },
+        ];
+    }
+
+    // `readings` are all of its kind, oldest first.
+    function drawTelemetry({ id, axes, isReading, lines }, readings, span) {
+        const valueOf = (reading, [field]) => (isReading(reading[field]) ? reading[field] : null);
+        const hasValues = some => some.some(reading => lines.some(line => valueOf(reading, line) !== null));
+        if (!hasValues(readings)) return hideChart(id);
+        byId("charts-tools").hidden = false;
+        const shown = readings.filter(({ time }) => time >= span[0]);
+        if (!hasValues(shown)) return emptyChart(id);
+        const times = shown.map(({ time }) => time);
         drawChart(
             id,
             {
-                tooltip: { trigger: "axis" },
-                legend: { data: series.map(line => line.name), textStyle: light },
+                tooltip: readingsTooltip,
+                legend: { data: lines.map(([, , name]) => name), textStyle: light },
                 grid: { top: 80, left: 48, right: 48 }, // room for two rows of legend and for "1,200"
-                xAxis: {
-                    type: "category",
-                    data: times,
-                    axisLabel: { ...light, lineHeight: 14, formatter: twoLines },
-                },
-                yAxis: axisNames.map(name => ({ type: "value", name, axisLabel: light })),
-                series,
-                media: mv.dateLabels(times.length),
+                xAxis: timeAxis(span),
+                yAxis: axes.map(name => ({ type: "value", name, axisLabel: light })),
+                series: lines.map(line => {
+                    const [, , name, color, axis] = line;
+                    return makeLine(name, color, lineData(times, shown.map(reading => valueOf(reading, line))), axis);
+                }),
+                media: timeAxisMedia,
             },
-            [["Time", ...columns], ...times.map((time, i) => [time, ...readings.map(r => r[i])])]
+            [
+                ["Time", ...lines.map(([, header]) => header)],
+                ...shown.map(reading => [
+                    new Date(reading.time).toLocaleString([], {
+                        month: "2-digit",
+                        day: "2-digit",
+                        hour: "2-digit",
+                        minute: "2-digit",
+                    }),
+                    ...lines.map(([field]) => reading[field] ?? NaN),
+                ]),
+            ]
         );
     }
 
     async function loadTelemetry() {
-        const newestFirst = await fetchPackets({ portnum: 67, from_node_id: nodeId, limit: TELEMETRY_LIMIT });
-        showValues(newestFirst).catch(error => console.error("Failed to show the node's latest values:", error));
-        const packets = [...newestFirst].reverse();
-        const times = packets.map(packet =>
-            new Date(packet.import_time_us / 1000).toLocaleString([], {
-                month: "2-digit",
-                day: "2-digit",
-                hour: "2-digit",
-                minute: "2-digit",
-            })
-        );
-        // Values can be negative, and tiny ones look like 4.7e-05.
-        const read = (name, textOf = ({ payload }) => payload) => {
-            const pattern = new RegExp(`${name}:\\s*(-?[\\d.]+(?:e[-+]?\\d+)?)`);
-            return packets.map(packet => parseFloat(textOf(packet).match(pattern)?.[1]));
+        // The address can name a node that cannot exist, which has no readings, or a number such as 0x10.
+        const id = Number(nodeId);
+        if (!Number.isSafeInteger(id)) return telemetryCharts().forEach(chart => hideChart(chart.id));
+        const { now_us: now, cut, ...kinds } = await mv.fetchJson(`/api/node/${id}/telemetry`);
+        // Oldest first, with times in ms.
+        for (const [kind, newestFirst] of Object.entries(kinds)) {
+            kinds[kind] = newestFirst.map(reading => ({ ...reading, time: reading.import_time_us / 1000 })).reverse();
+        }
+        if (cut) {
+            const text = mv.t("charts_cut", "Only the newest {n} packets are shown.");
+            byId("charts-cut").textContent = text.replace("{n}", (5000).toLocaleString());
+            byId("charts-cut").hidden = false;
+        }
+        const oldest = Math.min(...Object.values(kinds).map(readings => readings[0]?.time ?? Infinity));
+        const redraw = () => {
+            const span = chartSpan(oldest, now / 1000, cut);
+            for (const chart of telemetryCharts()) drawTelemetry(chart, kinds[chart.kind], span);
         };
+        redraws.push(redraw);
+        redraw();
+    }
 
-        // Power and environment sensors have a voltage too, but not that of the node.
-        const battery = read("battery_level", deviceMetrics);
-        const voltage = read("voltage", deviceMetrics);
-        drawTelemetry(
-            "battery_voltage",
-            times,
-            [
-                makeLine(mv.t("battery_level", "Battery Level"), "rgba(255,214,82,1)", battery),
-                makeLine(mv.t("voltage", "Voltage"), "rgba(79,155,255,1)", voltage, 1),
-            ],
-            [mv.t("battery_axis", "Battery (%)"), mv.t("voltage_axis", "Voltage (V)")],
-            ["Battery Level", "Voltage"],
-            [battery, voltage]
-        );
-
-        const air = read("air_util_tx");
-        const channel = read("channel_utilization");
-        drawTelemetry(
-            "air_channel",
-            times,
-            [
-                makeLine(mv.t("air_util_tx", "Air Util Tx"), "rgba(138,255,108,1)", air),
-                makeLine(mv.t("channel_utilization", "Channel Utilization"), "rgba(255,102,204,1)", channel),
-            ],
-            ["%"],
-            ["Air Util Tx", "Channel Utilization"],
-            [air, channel]
-        );
-
-        const temperature = read("temperature");
-        const humidity = read("relative_humidity");
-        const pressure = read("barometric_pressure");
-        drawTelemetry(
-            "environment",
-            times,
-            [
-                makeLine(mv.t("temperature", "Temperature (°C)"), "rgba(255,138,82,1)", temperature),
-                makeLine(mv.t("humidity", "Humidity (%)"), "rgba(138,255,108,1)", humidity),
-                makeLine(mv.t("pressure", "Pressure (hPa)"), "rgba(79,155,255,1)", pressure, 1),
-            ],
-            ["°C / %", mv.t("pressure_unit", "hPa")],
-            ["Temperature", "Humidity", "Pressure"],
-            [temperature, humidity, pressure]
-        );
+    async function loadValues() {
+        try {
+            await showValues(await fetchPackets({ portnum: 67, from_node_id: nodeId, limit: TELEMETRY_LIMIT }));
+        } catch (error) {
+            console.error("Failed to show the node's latest values:", error);
+        }
     }
 
     // Without both limits a busy node gives hundreds of lines over weeks of history.
@@ -1133,18 +1256,28 @@ document.addEventListener("DOMContentLoaded", async () => {
         for (const card of document.querySelectorAll(".chart[open]")) chartIn(card)?.resize();
     });
 
+    mv.readSelect(byId("charts-days"), "charts_days", { fixed: true });
+    const writeChartDays = () => mv.setParams({ charts_days: byId("charts-days").value }, { charts_days: "7" });
+    writeChartDays();
+    byId("charts-days").addEventListener("change", () => {
+        writeChartDays();
+        for (const redraw of redraws) redraw();
+    });
+
     /* ---------- Load ---------- */
 
     mv.setTitle(nodeId); // until the name arrives, and without one
     await mv.ready;
 
     initMap();
-    loadCharts(["battery_voltage", "air_channel", "environment"], loadTelemetry);
+    loadValues();
     loadCharts(["neighbors"], loadNeighborChart);
     loadCharts(["packet_histogram"], loadPacketsPerDay);
     loadPackets();
     const details = loadNode();
-    loadGateways(); // after the details, which would have to wait for it
+    // After the details, which would have to wait for them.
+    loadGateways();
+    loadCharts(["battery_voltage", "air_channel", "environment"], loadTelemetry);
     loadMap(await details); // its pop-ups show the details
 });
 </script>

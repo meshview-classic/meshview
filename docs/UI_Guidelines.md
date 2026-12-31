@@ -134,6 +134,7 @@ functions are in `ui.js`, under "The address":
 | | `limit` | 10 to 100 in tens | 20 |
 | `/node/{id}` | `hours` | 1, 6, 24, 48, 72, 120, 168 | all time |
 | | `portnum` | a port in the drop-down | all |
+| | `charts_days` | 1, 7, `all` | 7 |
 
 Live Map also saves its filters in the browser:
 
@@ -234,6 +235,9 @@ or with `mv.closePopup(element)`. Clean up on its `mv:close` event. To enlarge a
 ## Charts and maps
 
 - `mv.dateLabels(count, rotate)` as the chart's `media` keeps the dates below it readable on phones.
+- A chart over time has times to scale and ends now, by the server's clock. See "Charts over time" in `node.html`: `chartSpan`, `timeAxis` and
+  `lineData`. As in the Android app, a line stops where two readings are more than 3 times the usual spacing apart, at least 5 minutes. Never join a gap,
+  and never write that a node was off: Meshview only has no reading. If the server gives only the newest part, say so and start the chart there.
 - Traceroute links are orange and neighbor links `#049acd`.
 - Create a map after `mv.ready`, so that its zoom buttons are translated.
 - Most positions are rounded by the radio. `mv.positionRadius(last_lat, last_long)` takes the numbers of the API and gives
