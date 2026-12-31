@@ -1,6 +1,7 @@
 """The telemetry of a node as numbers, for the charts on its page."""
 
 import json
+import pathlib
 import time
 
 import pytest
@@ -218,3 +219,8 @@ async def test_wrong_numbers(ask, node_id, status):
     answer = await ask(node_id=node_id, status=status)
     if status == 200:
         assert answer["device"] == answer["environment"] == []
+
+
+def test_page_names_the_same_limit():
+    page = pathlib.Path(web.__file__).parent / "templates" / "node.html"
+    assert f"const MAX_TELEMETRY = {store.MAX_TELEMETRY};" in page.read_text()

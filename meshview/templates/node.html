@@ -955,6 +955,8 @@ document.addEventListener("DOMContentLoaded", async () => {
         );
     }
 
+    const MAX_TELEMETRY = 5000; // as in store.py
+
     async function loadTelemetry() {
         // The address can name a node that cannot exist, which has no readings, or a number such as 0x10.
         const id = Number(nodeId);
@@ -965,11 +967,9 @@ document.addEventListener("DOMContentLoaded", async () => {
         for (const [kind, newestFirst] of Object.entries(kinds)) {
             kinds[kind] = newestFirst.map(reading => ({ ...reading, time: reading.import_time_us / 1000 })).reverse();
         }
-        if (cut) {
-            const text = mv.t("charts_cut", "Only the newest {n} packets are shown.");
-            byId("charts-cut").textContent = text.replace("{n}", (5000).toLocaleString());
-            byId("charts-cut").hidden = false;
-        }
+        byId("charts-cut").textContent = mv
+            .t("charts_cut", "Only the newest {n} packets are shown.")
+            .replace("{n}", MAX_TELEMETRY.toLocaleString());
         // The values above the charts first, because drawing can take a moment.
         await valuesShown;
         await new Promise(resolve => {
@@ -979,7 +979,11 @@ document.addEventListener("DOMContentLoaded", async () => {
         const oldest = Math.min(...Object.values(kinds).map(readings => readings[0]?.time ?? Infinity));
         const redraw = () => {
             const span = chartSpan(oldest, now / 1000, cut);
-            for (const chart of telemetryCharts()) drawTelemetry(chart, kinds[chart.kind], span);
+            const charts = telemetryCharts();
+            for (const chart of charts) drawTelemetry(chart, kinds[chart.kind], span);
+            // Only if older readings are missing from a chart.
+            const isCut = cut && span[0] === oldest && charts.some(({ id }) => !cardOf(id).hidden);
+            byId("charts-cut").hidden = !isCut;
         };
         redraws.push(redraw);
         redraw();
@@ -1006,14 +1010,16 @@ document.addEventListener("DOMContentLoaded", async () => {
                 const snrs = new Map(); // node_id -> SNR
                 for (const [, block] of payload.matchAll(/neighbors\s*\{([^}]+)\}/g)) {
                     const id = block.match(/node_id:\s*(\d+)/)?.[1];
-                    const snr = block.match(/snr:\s*(-?[\d.]+(?:e[-+]?\d+)?)/)?.[1];
-                    if (id && snr) snrs.set(id, parseFloat(snr));
+                    // Protobuf leaves out a value of 0, which is a reading like any other.
+                    const snr = Number(block.match(/snr:\s*(\S+)/)?.[1] ?? 0);
+                    if (id && Number.isFinite(snr)) snrs.set(id, snr);
                 }
                 return { time: time / 1000, snrs };
             })
             .sort((a, b) => a.time - b.time);
         if (!reports.some(({ snrs }) => snrs.size)) return hideChart("neighbors");
-        const now = await serverNow;
+        // The visitor's clock can be slow, if it had to do.
+        const now = Math.max(await serverNow, reports.at(-1).time);
         let latest = 0; // the names of an earlier choice can come later
         const redraw = async () => {
             const draw = ++latest;

@@ -423,6 +423,7 @@ async def get_direct_gateways(node_id: int):
 
 
 # For the charts of a node. One with three kinds of telemetry every half hour sends 2,016 in 14 days.
+# The page says this number too.
 MAX_TELEMETRY = 5_000
 
 
