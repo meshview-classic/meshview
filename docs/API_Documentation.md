@@ -645,6 +645,11 @@ Returns service health and database status. Server file paths are not reported: 
 backup is named by its file name only. Unreadable status files and failed cleanups or
 backups only report that they failed; the details go to the server logs.
 
+`backup.warning` is `true` if the last backup failed, if the last good one is more than 2 days old, or if there was
+none in the first 2 days. It is always `false` if backups are off, and for PostgreSQL. `backup.last_good_at` is the time of
+the last good backup, or `null` if none is known. A failed backup does not change the `status` of Meshview or the status code.
+`last_run` is missing before the first backup.
+
 Response Example
 ```json
 {
@@ -679,6 +684,8 @@ Response Example
     "enabled": true,
     "scheduled_time": "02:00",
     "status": "ok",
+    "warning": false,
+    "last_good_at": "2026-06-04T09:00:02+00:00",
     "last_run": {
       "status": "ok",
       "started_at": "2026-06-04T09:00:00+00:00",

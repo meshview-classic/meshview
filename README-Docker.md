@@ -131,8 +131,11 @@ The backups are stored next to the database, in the same volume. To copy them ou
 docker cp meshview:/var/lib/meshview/backups .
 ```
 
-A backup needs free space for one uncompressed copy of the database while it runs. `backup` in `/health` shows
-whether the last one worked.
+A backup needs free space for one uncompressed copy of the database while it runs.
+
+`backup` in `/health` shows whether the last one worked. `warning` is `true` there if it failed, or if the last good backup is
+more than 2 days old, and `last_good_at` says when that was. The log says the same. A failed backup does not make
+`/health` answer with an error, so a tool that watches Meshview for you has to look at `backup.warning`.
 
 Check `backup_dir` if your `config.ini` is from Meshview Classic 1.2.0 or older: it was `./backups`, a folder inside
 the container. Backups there are lost when the container is recreated, or cannot be written at all.

@@ -41,6 +41,7 @@
 - Packet lists say "deleted" or "expired" beside such a waypoint, "No counts" for a Paxcounter packet without any, and "1 byte" instead of "1 bytes".
 
 ### API
+- `/health` has two new fields in `backup`: `warning`, which is `true` if the daily backup does not work, and `last_good_at`, the time of the last good one.
 - `/api/packets` has the new filters `channel`, `preset` and `before`. With `portnum=1`, the new fields `next_before` and `checked_until` say how to get older and newer messages.
 - `/api/packets` has the new field `reaction`: `true` if the sender marked a public text message as a reaction to another one. `reply_id` is now also there with `packet_id=`.
 - `/api/packets` has the new field `gateways`: how many gateways reported the packet, without the sender's own. It is `null` for map reports.

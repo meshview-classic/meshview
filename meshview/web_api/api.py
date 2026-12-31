@@ -16,6 +16,7 @@ from meshtastic.protobuf.portnums_pb2 import PortNum
 from meshtastic.protobuf.telemetry_pb2 import Telemetry
 from meshview import database, decode_payload, store, traceroute
 from meshview.__version__ import __version__, _git_revision_short, get_version_info
+from meshview.backup_health import backup_warning, last_good_at
 from meshview.config import CONFIG, stats_cache_seconds
 from meshview.models import DailySnapshot, Node
 from meshview.models import Packet as PacketModel
@@ -111,10 +112,15 @@ def _get_backup_health() -> dict:
         "enabled": _config_bool("cleanup", "backup_enabled", False),
         "scheduled_time": f"{backup_hour:02d}:{backup_minute:02d}",
         "status": "disabled",
+        "warning": False,
+        "last_good_at": None,
     }
 
     if backup_health["enabled"]:
         backup_health["status"] = "unknown"
+
+    connection_string = CONFIG.get("database", {}).get("connection_string", "")
+    can_warn = backup_health["enabled"] and connection_string.startswith("sqlite")
 
     status_file = _backup_status_file()
     if not os.path.exists(status_file):
@@ -123,14 +129,23 @@ def _get_backup_health() -> dict:
     try:
         with open(status_file, encoding="utf-8") as f:
             last_run = json.load(f)
+        if not isinstance(last_run, dict):
+            raise ValueError("Expected a JSON object")
     except Exception:
         logger.warning("Unable to read backup status file %s", status_file, exc_info=True)
         backup_health["status"] = "error"
         backup_health["error"] = "Unable to read backup status"
+        backup_health["warning"] = can_warn
         return backup_health
 
+    last_good = last_good_at(last_run)
+    backup_health["last_good_at"] = last_good.isoformat() if last_good else None
+    backup_health["warning"] = can_warn and backup_warning(
+        last_run, datetime.datetime.now(datetime.UTC)
+    )
+
     # The status file records server paths; keep only the backup's file name.
-    for key in ("backup_dir", "database_path"):
+    for key in ("backup_dir", "database_path", "last_good_at", "waiting_since"):
         last_run.pop(key, None)
     if last_run.get("backup_file"):
         last_run["backup_file"] = os.path.basename(last_run["backup_file"])
@@ -139,7 +154,8 @@ def _get_backup_health() -> dict:
         last_run["error"] = "Backup failed"
 
     backup_health["status"] = last_run.get("status", backup_health["status"])
-    backup_health["last_run"] = last_run
+    if backup_health["status"] != "unknown":  # "unknown": there was no run yet
+        backup_health["last_run"] = last_run
     return backup_health
 
 

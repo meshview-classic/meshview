@@ -8,6 +8,7 @@ import logging
 import os
 import sqlite3
 from contextlib import closing
+from types import SimpleNamespace
 
 import pytest
 
@@ -223,3 +224,98 @@ def test_postgresql_never_warns(startdb, tmp_path, caplog):
     assert prepare(startdb, POSTGRES, tmp_path) == {"status": "error"}
     assert back_up(startdb, POSTGRES, tmp_path)["status"] == "unsupported"
     assert warnings(caplog) == []
+
+
+SQLITE = "sqlite+aiosqlite:////srv/meshview/packets.db"
+
+
+@pytest.fixture
+def health(monkeypatch, tmp_path):
+    """Returns the backup part of /health for a status file, which can also be missing."""
+    from meshview.web_api import api
+
+    def read(status=None, enabled="True", database=SQLITE):
+        config = {
+            "logging": {"db_cleanup_logfile": str(tmp_path / "dbcleanup.log")},
+            "cleanup": {"backup_enabled": enabled},
+            "database": {"connection_string": database},
+        }
+        monkeypatch.setattr(api, "CONFIG", config)
+        if status is not None:
+            text = status if isinstance(status, str) else json.dumps(status)
+            (tmp_path / "dbbackup.status.json").write_text(text)
+        backup = api._get_backup_health()
+        assert "/srv/" not in json.dumps(backup) and str(tmp_path) not in json.dumps(backup)
+        return backup
+
+    return read
+
+
+def test_health_after_a_good_backup(health):
+    good = recently(hours=3)
+    backup = health({"status": "ok", "last_good_at": good, "waiting_since": None})
+    assert (backup["status"], backup["warning"], backup["last_good_at"]) == ("ok", False, good)
+    assert backup["last_run"] == {"status": "ok"}
+
+
+def test_health_after_a_failure(health):
+    good = recently(hours=30)
+    failed = {"status": "error", "error": "No file /srv/x", "last_good_at": good}
+    backup = health(failed)
+    assert (backup["status"], backup["warning"], backup["last_good_at"]) == ("error", True, good)
+    assert backup["last_run"] == {"status": "error", "error": "Backup failed"}
+
+
+@pytest.mark.parametrize(
+    "status, expected",
+    [
+        ({"status": "ok", "last_good_at": recently(days=3)}, True),
+        ({"status": "running", "last_good_at": recently(days=1)}, False),
+        ({"status": "unknown", "waiting_since": recently(days=3)}, True),
+        ({"status": "ok", "last_good_at": "/srv/x"}, False),
+    ],
+)
+def test_health_warns_of_old_backups(health, status, expected):
+    assert health(status)["warning"] is expected
+
+
+def test_health_before_the_first_backup(health):
+    without_a_file = health()
+    assert without_a_file["status"] == "unknown"
+    assert (without_a_file["warning"], without_a_file["last_good_at"]) == (False, None)
+    assert health({"status": "unknown", "waiting_since": recently(days=1)}) == without_a_file
+
+
+@pytest.mark.parametrize("damaged", ["[]", "{not json", '"ok"', ""])
+def test_health_with_a_status_file_that_makes_no_sense(health, damaged):
+    backup = health(damaged)
+    assert (backup["status"], backup["warning"], backup["last_good_at"]) == ("error", True, None)
+    assert backup["error"] == "Unable to read backup status"
+
+
+@pytest.mark.parametrize("status", [None, "{not json", {"status": "error"}])
+def test_health_does_not_warn_without_backups(health, status):
+    assert health(status, enabled="False")["warning"] is False
+    assert health(status, database=POSTGRES)["warning"] is False
+
+
+def test_a_failed_backup_leaves_meshview_healthy(health, monkeypatch):
+    # Docker or a load balancer could restart or drop a server that says otherwise.
+    from meshview.web_api import api
+
+    class Session:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *error):
+            pass
+
+        async def execute(self, query):
+            return SimpleNamespace(scalar=lambda: None)
+
+    monkeypatch.setattr(api.database, "async_session", Session, raising=False)
+    health({"status": "error"})
+    response = asyncio.run(api.health_check(None))
+    answer = json.loads(response.text)
+    assert (response.status, answer["status"]) == (200, "healthy")
+    assert answer["backup"]["warning"] is True
