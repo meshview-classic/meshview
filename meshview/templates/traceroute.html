@@ -99,6 +99,14 @@
 .traceroute-legend-line.dashed {
     border-top-style: dashed;
 }
+
+@media (max-width: 768px) {
+    /* Below the picture, where it covers no node. */
+    #traceroute-legend {
+        position: static;
+        margin-top: 8px;
+    }
+}
 </style>
 {% endblock %}
 
@@ -127,45 +135,6 @@
 function packetIdFromPath() {
     const parts = window.location.pathname.split("/").filter(Boolean);
     return parts[parts.length - 1];
-}
-
-function addPathEdges(path, edges, style) {
-    for (let i = 0; i < path.length - 1; i++) {
-        edges.push({
-            source: String(path[i]),
-            target: String(path[i + 1]),
-            lineStyle: style
-        });
-    }
-}
-
-function pathKey(path) {
-    return path.map(id => String(id)).join(">");
-}
-
-function addMissingEndpoints(path, startId, endId) {
-    const fullPath = path.map(id => String(id));
-    if (startId && (!fullPath.length || fullPath[0] !== startId)) {
-        fullPath.unshift(startId);
-    }
-    if (endId && (!fullPath.length || fullPath[fullPath.length - 1] !== endId)) {
-        fullPath.push(endId);
-    }
-    return fullPath;
-}
-
-// These lists are deduplicated across observations. A forward path is only known to
-// reach the target if some response reported it; a reverse path carries no such marker.
-function uniqueForwardPaths(data, originId, targetId) {
-    return (data?.unique_forward_paths || [])
-        .map(item => addMissingEndpoints(item.path || [], originId, item.complete ? targetId : null))
-        .filter(path => path.length > 1);
-}
-
-function uniqueReversePaths(data, originId, targetId) {
-    return (data?.unique_reverse_paths || [])
-        .map(path => addMissingEndpoints(path || [], targetId, null))
-        .filter(path => path.length > 1);
 }
 
 const UNKNOWN_HOP = 0xffffffff; // the firmware's entry for a hop that did not add itself
@@ -281,8 +250,7 @@ function waysCard(id, title, ways, nodesById, preset) {
 }
 
 // Returns whether there is any way to show.
-function showWays(data, nodeList) {
-    const nodesById = new Map(nodeList.map(node => [node.node_id, node]));
+function showWays(data, nodesById) {
     const { forward, reverse } = data.snr_paths;
     const box = document.getElementById("traceroute-ways");
     const add = (id, title, ways) => {
@@ -292,6 +260,36 @@ function showWays(data, nodeList) {
     add("way-back", mv.t("way_back", "Return route"), reverse);
     box.hidden = !box.children.length;
     return !box.hidden;
+}
+
+const PICTURE_STYLES = {
+    arrived: { line: { color: "#34c759", width: 3 }, text: "#7be495" },
+    back: { line: { color: "#ff3b30", width: 2, type: "dashed" }, text: "#ff9d96" },
+    reported: { line: { color: "#7c858f", width: 1.5, opacity: 0.45 }, text: "#adb5bd" },
+};
+
+// The nodes and arrows of the picture. An arrow says how well the node at its end received the packet.
+function pictureOf({ forward, reverse }) {
+    const nodes = new Map(); // id in the picture -> node id
+    const arrows = new Map();
+    const draw = (way, kind) => {
+        // Nobody knows which node an unknown hop was, so each place in a route is a node of its own.
+        const ids = way.path.map((id, i) => id === UNKNOWN_HOP
+            ? `${kind === "back" ? "back" : "there"}:${way.path.slice(0, i + 1).join(">")}`
+            : String(id));
+        ids.forEach((id, i) => nodes.set(id, way.path[i]));
+        for (let i = 1; i < ids.length; i++) {
+            const link = `${ids[i - 1]}|${ids[i]}|`;
+            if (kind === "reported" && arrows.has(`${link}arrived`)) continue;
+            const key = link + kind;
+            if (!arrows.has(key)) arrows.set(key, { source: ids[i - 1], target: ids[i], kind, snr: null });
+            arrows.get(key).snr ??= way.snr[i];
+        }
+    };
+    forward.filter(way => way.complete).forEach(way => draw(way, "arrived"));
+    forward.filter(way => !way.complete).forEach(way => draw(way, "reported"));
+    reverse.forEach(way => draw(way, "back"));
+    return { nodes, arrows: [...arrows.values()] };
 }
 
 async function loadTraceroute() {
@@ -324,81 +322,36 @@ async function loadTraceroute() {
         return;
     }
 
-    if (!showWays(data, nodeList)) {
+    const nodesById = new Map(nodeList.map(node => [node.node_id, node]));
+    if (!showWays(data, nodesById)) {
         status.textContent = mv.t("no_route", "No route in this packet.");
         return;
     }
     status.hidden = true;
 
-    const nodeShortNameById = new Map(
-        nodeList.map(n => [String(n.node_id), n.short_name || n.long_name || String(n.node_id)])
-    );
-    const nodeLongNameById = new Map(
-        nodeList.map(n => [String(n.node_id), n.long_name || n.short_name || String(n.node_id)])
-    );
-    const nodes = new Map();
-    const edges = [];
+    const { initiator, target } = data.packet;
+    const { forward, reverse } = data.snr_paths;
+    const { nodes, arrows } = pictureOf(data.snr_paths);
+    const onArrivedWay = new Set(forward.filter(way => way.complete).flatMap(way => way.path));
+    const startNodeColor = reverse.length ? "#ff3b30" : "#34c759";
+    const endNodeColor = reverse.length ? "#34c759" : "#ff3b30";
 
-    // A response packet carries from/to reversed, so use the endpoints the API resolved.
-    const originId = data?.packet?.initiator != null ? String(data.packet.initiator) : null;
-    const targetId = data?.packet?.target != null ? String(data.packet.target) : null;
-    const forwardPaths = (data?.winning_paths?.forward || []).map(path => path.map(id => String(id)));
-    const reversePaths = (data?.winning_paths?.reverse || []).map(path => path.map(id => String(id)));
-    const winningPathKeys = new Set([
-        ...forwardPaths.map(pathKey),
-        ...reversePaths.map(pathKey)
-    ]);
-    const winningForwardNodeIds = new Set(forwardPaths.flat());
-    const hasWinningReversePath = reversePaths.some(path => path.length > 1);
-    const winningForwardPath = forwardPaths.find(path => path.length > 1);
-    const colorStartId = winningForwardPath ? winningForwardPath[0] : originId;
-    const colorEndId = winningForwardPath ? winningForwardPath[winningForwardPath.length - 1] : targetId;
-    const startNodeColor = hasWinningReversePath ? "#ff3b30" : "#34c759";
-    const endNodeColor = hasWinningReversePath ? "#34c759" : "#ff3b30";
-
-    uniqueForwardPaths(data, originId, targetId).forEach(path => {
-        if (winningPathKeys.has(pathKey(path))) {
-            return;
-        }
-        path.forEach(id => nodes.set(String(id), { name: String(id) }));
-        addPathEdges(path, edges, { color: "#7c858f", width: 1.5, opacity: 0.45 });
-    });
-
-    uniqueReversePaths(data, originId, targetId).forEach(path => {
-        if (winningPathKeys.has(pathKey(path))) {
-            return;
-        }
-        path.forEach(id => nodes.set(String(id), { name: String(id) }));
-        addPathEdges(path, edges, { color: "#7c858f", width: 1.5, opacity: 0.45, type: "dashed" });
-    });
-
-    forwardPaths.forEach(path => {
-        path.forEach(id => nodes.set(String(id), { name: String(id) }));
-        addPathEdges(path, edges, { color: "#34c759", width: 3 });
-    });
-
-    reversePaths.forEach(path => {
-        path.forEach(id => nodes.set(String(id), { name: String(id) }));
-        addPathEdges(path, edges, { color: "#ff3b30", width: 2, type: "dashed" });
-    });
-
-    const graphNodes = Array.from(nodes.values()).map(n => {
-        const isColorStart = colorStartId && n.name === colorStartId;
-        const isColorEnd = colorEndId && n.name === colorEndId;
-        const isWinningForwardNode = winningForwardNodeIds.has(n.name);
+    const graphNodes = [...nodes].map(([id, nodeId]) => {
+        const unknown = nodeId === UNKNOWN_HOP;
+        const node = nodesById.get(nodeId);
+        const isEnd = nodeId === initiator || nodeId === target;
         let color = "#3f454d";
-        if (isColorStart) {
+        if (nodeId === initiator) {
             color = startNodeColor;
-        } else if (isColorEnd) {
+        } else if (nodeId === target) {
             color = endNodeColor;
-        } else if (isWinningForwardNode) {
+        } else if (onArrivedWay.has(nodeId) && !unknown) {
             color = "#b88a2a";
         }
-        const size = isColorStart || isColorEnd ? 44 : 36;
         return {
-            id: n.name,
-            name: nodeShortNameById.get(n.name) || n.name,
-            symbolSize: size,
+            id,
+            name: unknown ? "?" : node?.short_name || node?.long_name || String(nodeId),
+            symbolSize: isEnd ? 44 : 36,
             itemStyle: { color },
             label: {
                 show: true,
@@ -407,20 +360,34 @@ async function loadTraceroute() {
             },
             tooltip: {
                 formatter: () => {
-                    const longName = nodeLongNameById.get(n.name) || n.name;
-                    return longName === n.name ? n.name : `${escapeHtml(longName)} (${n.name})`;
+                    if (unknown) return escapeHtml(mv.t("unknown_hop", "Unknown hop"));
+                    const longName = node?.long_name || node?.short_name;
+                    return longName ? `${escapeHtml(longName)} (${nodeId})` : String(nodeId);
                 }
             }
         };
     });
 
-    if (!edges.length) return;
+    const edges = arrows.map(({ source, target, kind, snr }) => ({
+        source,
+        target,
+        snr,
+        lineStyle: PICTURE_STYLES[kind].line,
+        label: { color: PICTURE_STYLES[kind].text, opacity: 1 },
+    }));
+
     const wrap = document.getElementById("traceroute-graph-wrap");
     wrap.hidden = false;
     document.getElementById("traceroute-legend")
         .setAttribute("aria-label", mv.t("legend", "Traceroute edge legend"));
     const chart = echarts.init(document.getElementById("traceroute-graph"));
     window.addEventListener("resize", () => chart.resize());
+
+    // On phones the numbers would cover the names. The lists above have them.
+    const wide = window.matchMedia("(min-width: 769px)");
+    wide.addEventListener("change", () => {
+        chart.setOption({ series: [{ edgeLabel: { show: wide.matches } }] });
+    });
 
     const option = {
         backgroundColor: "transparent",
@@ -430,12 +397,22 @@ async function loadTraceroute() {
                 type: "graph",
                 layout: "force",
                 roam: true,
-                zoom: 1.2,
+                zoom: wide.matches || graphNodes.length < 6 ? 1.2 : 0.8,
                 draggable: true,
-                force: { repulsion: 200, edgeLength: 80 },
+                force: wide.matches
+                    ? { repulsion: 420, edgeLength: 110 }
+                    : { repulsion: 200, edgeLength: 80 },
                 data: graphNodes,
-                edges: edges,
-                lineStyle: { opacity: 0.8, curveness: 0.1 },
+                edges,
+                edgeLabel: {
+                    show: wide.matches,
+                    formatter: arrow => String(arrow.data.snr ?? "?"),
+                    fontSize: 12,
+                    fontWeight: "bold",
+                    backgroundColor: "#151920",
+                    padding: [1, 3]
+                },
+                lineStyle: { opacity: 0.8, curveness: 0.25 },
                 edgeSymbol: ["none", "arrow"],
                 edgeSymbolSize: 10
             }
