@@ -1142,9 +1142,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     loadCharts(["battery_voltage", "air_channel", "environment"], loadTelemetry);
     loadCharts(["neighbors"], loadNeighborChart);
     loadCharts(["packet_histogram"], loadPacketsPerDay);
-    loadGateways();
     loadPackets();
-    loadMap(await loadNode()); // its pop-ups show the details
+    const details = loadNode();
+    loadGateways(); // after the details, which would have to wait for it
+    loadMap(await details); // its pop-ups show the details
 });
 </script>
 {% endblock %}
