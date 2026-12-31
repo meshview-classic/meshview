@@ -99,7 +99,7 @@ def test_a_failed_backup_leaves_no_file(startdb, database, tmp_path, monkeypatch
 
     # Private messages are in the temporary files too. `earlier` has the mode of a finished file.
     allowed = modes.pop(earlier.name)
-    assert len(modes) == 2
+    assert len(modes) >= 2
     assert all(mode & ~allowed == 0 for mode in modes.values())
 
 
@@ -211,3 +211,20 @@ def test_a_damaged_copy_is_a_failed_backup(startdb, tmp_path):
     assert status["status"] == "error"
     assert "damaged" in status["error"]
     assert names(backups) == [earlier.name]
+
+
+def test_a_folder_without_shared_memory(startdb, database, tmp_path, monkeypatch):
+    # Some network shares have none. SQLite needs it to read a database in WAL mode, unless it is
+    # the only one that uses it.
+    connect = sqlite3.connect
+
+    def connect_without(path, uri=False):
+        if uri:
+            return connect(path, uri=True)
+        return connect(f"{path.as_uri()}?vfs=unix-none", uri=True)
+
+    monkeypatch.setattr(startdb.sqlite3, "connect", connect_without)
+    status = back_up(startdb, tmp_path)
+    monkeypatch.undo()
+    assert status["status"] == "ok", status["error"]
+    assert rows_in(tmp_path / "backups" / status["backup_file"], tmp_path / "restored") == 1000

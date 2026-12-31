@@ -31,6 +31,8 @@ def backup_warning(status: dict, now: datetime.datetime) -> bool:
     """Whether the last backup failed, or no good one was made for too long."""
     if status.get("status") == "error":
         return True
+    if status.get("status") == "running" and status.get("failed_before") is True:
+        return True
     if status.get("status") == "unsupported":
         return False
     since = last_good_at(status) or parse_time(status.get("waiting_since"))

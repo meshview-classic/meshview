@@ -7,6 +7,7 @@ import json
 import logging
 import os
 import sqlite3
+import time
 from contextlib import closing
 from types import SimpleNamespace
 
@@ -36,6 +37,7 @@ def ago(**time):
         ({"status": "ok"}, False),
         ({"status": "running", "last_good_at": ago(days=1)}, False),
         ({"status": "running", "last_good_at": ago(days=3)}, True),
+        ({"status": "running", "last_good_at": ago(days=1), "failed_before": True}, True),
         ({"status": "unknown", "waiting_since": ago(days=1)}, False),
         ({"status": "unknown", "waiting_since": ago(days=3)}, True),
         ({"status": "unknown", "last_good_at": ago(days=1), "waiting_since": ago(days=3)}, False),
@@ -187,7 +189,7 @@ def test_an_update_after_a_failed_backup(startdb, url, tmp_path, caplog):
     for day in ("20260501", "20260502"):
         path = tmp_path / "backups" / f"packets_backup_{day}_020000.db.gz"
         with gzip.open(path, "wb") as file:
-            file.write(b"backup")
+            file.write((tmp_path / "packets.db").read_bytes())
         os.utime(path, (made_at.timestamp(), made_at.timestamp()))
     write_status(tmp_path, {"status": "error", "completed_at": recently(hours=5)})
     status = prepare(startdb, url, tmp_path)
@@ -204,7 +206,10 @@ def test_a_killed_backup_failed(startdb, url, tmp_path, caplog):
     assert len(warnings(caplog)) == 1
 
 
-@pytest.mark.parametrize("damaged", ["[]", "{not json", '{"last_good_at": 5}', '"ok"', ""])
+DEEP = "[" * 200_000
+
+
+@pytest.mark.parametrize("damaged", ["[]", "{not json", '{"last_good_at": 5}', '"ok"', "", DEEP])
 def test_a_status_file_that_makes_no_sense(startdb, url, tmp_path, damaged):
     write_status(tmp_path, damaged)
     status = prepare(startdb, url, tmp_path)
@@ -212,6 +217,44 @@ def test_a_status_file_that_makes_no_sense(startdb, url, tmp_path, damaged):
     assert is_now(status["waiting_since"])
     write_status(tmp_path, damaged)
     assert back_up(startdb, url, tmp_path)["status"] == "ok"
+
+
+@pytest.mark.parametrize("zone", ["America/New_York", "Asia/Tokyo"])
+@pytest.mark.parametrize("last_good", ["0001-01-01T00:00:00+00:00", "9999-12-31T23:00:00+00:00"])
+def test_a_time_at_the_end_of_the_calendar(startdb, url, tmp_path, monkeypatch, zone, last_good):
+    monkeypatch.setenv("TZ", zone)
+    time.tzset()
+    try:
+        write_status(tmp_path, {"status": "error", "last_good_at": last_good})
+        prepare(startdb, url, tmp_path)
+        monkeypatch.setattr(startdb.shutil, "copyfileobj", fail)
+        assert back_up(startdb, url, tmp_path)["status"] == "error"
+    finally:
+        monkeypatch.undo()
+        time.tzset()
+
+
+def test_an_unknown_error_does_not_stop_the_start(startdb, url, tmp_path, monkeypatch, caplog):
+    def broken(*args):
+        raise RuntimeError("nobody thought of this")
+
+    monkeypatch.setattr(startdb, "own_backups", broken)
+    startdb.prepare_backup_status(url, str(tmp_path / "backups"))
+    assert "nobody thought of this" in caplog.text
+
+
+def test_the_warning_stays_while_the_next_backup_runs(startdb, url, tmp_path, monkeypatch):
+    back_up(startdb, url, tmp_path)
+    seen = []
+
+    def write_backup(db_file, backup_file):
+        seen.append(backup_warning(read_status(tmp_path), datetime.datetime.now(datetime.UTC)))
+        raise OSError("stop here")
+
+    monkeypatch.setattr(startdb, "write_backup", write_backup)
+    back_up(startdb, url, tmp_path)
+    back_up(startdb, url, tmp_path)
+    assert seen == [False, True]
 
 
 def test_a_backup_folder_that_is_missing(startdb, url, tmp_path):
@@ -261,6 +304,7 @@ def test_health_after_a_good_backup(health):
 def test_health_after_a_failure(health):
     good = recently(hours=30)
     failed = {"status": "error", "error": "No file /srv/x", "last_good_at": good}
+    failed["failed_before"] = True
     backup = health(failed)
     assert (backup["status"], backup["warning"], backup["last_good_at"]) == ("error", True, good)
     assert backup["last_run"] == {"status": "error", "error": "Backup failed"}

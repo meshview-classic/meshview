@@ -3,6 +3,7 @@
 import asyncio
 import configparser
 import datetime
+import errno
 import gzip
 import json
 import logging
@@ -14,6 +15,12 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).parent.parent
+
+with closing(sqlite3.connect(":memory:")) as connection:
+    connection.execute("CREATE TABLE packet (id INTEGER PRIMARY KEY, payload BLOB)")
+    connection.executemany("INSERT INTO packet (payload) VALUES (?)", [(b"x" * 200,)] * 1000)
+    connection.commit()
+    DATABASE = connection.serialize()
 
 
 @pytest.fixture
@@ -40,21 +47,21 @@ def name(day):
 
 def write(path, stored_name):
     with open(path, "wb") as raw, gzip.GzipFile(stored_name, "wb", fileobj=raw) as file:
-        file.write(b"backup")
+        file.write(DATABASE)
     return path.name
 
 
 def own(folder, day):
     """A backup as Meshview Classic 1.2.0 and older write it."""
     with gzip.open(folder / name(day), "wb") as file:
-        file.write(b"backup")
+        file.write(DATABASE)
     return name(day)
 
 
 def own_tmp(folder, day):
     """A backup as Meshview Classic 1.2.1 and newer write it, under another name first."""
     with gzip.open(folder / f"{name(day)}.tmp", "wb") as file:
-        file.write(b"backup")
+        file.write(DATABASE)
     (folder / f"{name(day)}.tmp").rename(folder / name(day))
     return name(day)
 
@@ -188,6 +195,35 @@ def a_folder(folder):
     return name("20200101")
 
 
+def packed_with_gzip(folder):
+    """By hand, but with the command gzip on a copy with such a name. It names its system."""
+    write(folder / name("20200101"), name("20200101").removesuffix(".gz"))
+    packed = bytearray((folder / name("20200101")).read_bytes())
+    packed[9] = 3
+    (folder / name("20200101")).write_bytes(packed)
+    return name("20200101")
+
+
+def cut_off(folder):
+    """What 1.2.0 and older left when they were killed: they wrote under the final name."""
+    path = folder / own(folder, "20260301")
+    path.write_bytes(path.read_bytes()[:-100])
+    return path.name
+
+
+def half_a_database(folder):
+    """The same after an error: the gzip file is whole, what is in it is not."""
+    with gzip.open(folder / name("20260301"), "wb") as file:
+        file.write(DATABASE[: len(DATABASE) // 2])
+    return name("20260301")
+
+
+def no_database(folder):
+    with gzip.open(folder / name("20260301"), "wb") as file:
+        file.write(b"something else")
+    return name("20260301")
+
+
 @pytest.mark.parametrize(
     "make",
     [
@@ -201,6 +237,10 @@ def a_folder(folder):
         empty,
         link,
         a_folder,
+        packed_with_gzip,
+        cut_off,
+        half_a_database,
+        no_database,
     ],
 )
 def test_what_stays_and_does_not_count(startdb, backups, tmp_path, make):
@@ -271,3 +311,32 @@ def test_a_folder_that_cannot_be_listed(startdb, backups, tmp_path, monkeypatch,
     assert status["status"] == "ok", status["error"]
     assert names(backups) == [earlier, new]
     assert any(r.levelno == logging.WARNING for r in caplog.records)
+
+
+def test_an_incomplete_backup_is_named_in_the_log(startdb, backups, tmp_path, caplog):
+    incomplete = cut_off(backups)
+    back_up(startdb, tmp_path, keep=1)
+    assert any(incomplete in r.message and "incomplete" in r.message for r in caplog.records)
+
+
+def test_nothing_is_deleted_before_the_new_backup_is_on_the_disk(
+    startdb, backups, tmp_path, monkeypatch
+):
+    earlier = own(backups, "20260101")
+
+    def fsync(descriptor):
+        raise OSError(errno.EIO, "Input/output error")
+
+    monkeypatch.setattr(startdb.os, "fsync", fsync)
+    status, _ = back_up(startdb, tmp_path, keep=1)
+    assert status["status"] == "error"
+    assert names(backups) == [earlier]
+
+
+def test_a_file_system_without_fsync(startdb, backups, tmp_path, monkeypatch):
+    def fsync(descriptor):
+        raise OSError(errno.EINVAL, "Invalid argument")
+
+    monkeypatch.setattr(startdb.os, "fsync", fsync)
+    status, _ = back_up(startdb, tmp_path)
+    assert status["status"] == "ok", status["error"]

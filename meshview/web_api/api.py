@@ -145,7 +145,8 @@ def _get_backup_health() -> dict:
     )
 
     # The status file records server paths; keep only the backup's file name.
-    for key in ("backup_dir", "database_path", "last_good_at", "waiting_since"):
+    private = ("backup_dir", "database_path")
+    for key in (*private, "last_good_at", "waiting_since", "failed_before"):
         last_run.pop(key, None)
     if last_run.get("backup_file"):
         last_run["backup_file"] = os.path.basename(last_run["backup_file"])

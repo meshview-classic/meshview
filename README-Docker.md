@@ -151,6 +151,10 @@ worked, never after a failed one. Without this line, or if it is empty or not a 
 
 - **Backups made by hand** with the commands below do not count, and Meshview never deletes them. Delete them yourself when you
   no longer need them.
+- **Two Meshviews** whose databases have the same file name need a `backup_dir` each. In a shared one, they would delete each
+  other's backups.
+- **Incomplete backups** that a failed run of 1.2.0 or older left do not count and stay too. The log names them, so that you can
+  delete them.
 - **To keep a daily backup for good,** rename it or move it to another folder.
 - The disk needs room for one more backup than you keep, and for the uncompressed copy.
 

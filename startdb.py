@@ -1,5 +1,6 @@
 import asyncio
 import datetime
+import errno
 import gzip
 import json
 import logging
@@ -8,6 +9,7 @@ import re
 import shutil
 import sqlite3
 import stat
+import zlib
 from collections.abc import Mapping
 from contextlib import closing
 from pathlib import Path
@@ -109,7 +111,7 @@ def read_backup_status() -> dict:
             status = json.load(f)
     except FileNotFoundError:
         return {}
-    except (OSError, ValueError) as e:
+    except Exception as e:  # deeply nested JSON raises a RecursionError
         cleanup_logger.warning(f"Failed to read backup status file: {e}")
         return {}
     return status if isinstance(status, dict) else {}
@@ -125,7 +127,10 @@ def warn_about_backups(status: dict) -> None:
         return
     last_good = "none"
     if good := last_good_at(status):
-        last_good = good.astimezone().strftime("%Y-%m-%d %H:%M")
+        try:
+            last_good = good.astimezone().strftime("%Y-%m-%d %H:%M")
+        except (OverflowError, ValueError, OSError):  # year 1 or 9999, from a damaged file
+            last_good = good.isoformat()
         hours = int((now - good).total_seconds() // 3600)
         if hours >= 48:
             last_good += f" ({hours // 24} days ago)"
@@ -174,6 +179,16 @@ def _check_free_space(db_file: Path, backup_dir: Path) -> None:
         )
 
 
+def _write_to_disk(path: Path) -> None:
+    """Wait until a file is on the disk. Not every file system can do that."""
+    with open(path, "rb+") as file:
+        try:
+            os.fsync(file.fileno())
+        except OSError as e:
+            if e.errno not in (errno.EINVAL, errno.ENOSYS, errno.ENOTSUP):
+                raise
+
+
 def write_backup(db_file: Path, backup_file: Path) -> int:
     """Write a compressed copy of a SQLite database that is in use. Blocks until it is done.
 
@@ -192,6 +207,9 @@ def write_backup(db_file: Path, backup_file: Path) -> int:
             closing(sqlite3.connect(source_uri, uri=True)) as source,
             closing(sqlite3.connect(copy)) as target,
         ):
+            # Without this, reading a copy in WAL mode needs shared memory, which some network
+            # shares lack.
+            target.execute("PRAGMA locking_mode=EXCLUSIVE")
             source.backup(target)
             # A damaged database is copied without an error.
             result = target.execute("PRAGMA quick_check(1)").fetchone()[0]
@@ -200,6 +218,8 @@ def write_backup(db_file: Path, backup_file: Path) -> int:
         size = copy.stat().st_size
         with open(copy, "rb") as f_in, gzip.open(compressed, "wb", compresslevel=9) as f_out:
             shutil.copyfileobj(f_in, f_out)
+        # Old backups are deleted next, so a power cut must not take this one.
+        _write_to_disk(compressed)
         compressed.replace(backup_file)
         return size
     finally:
@@ -223,7 +243,7 @@ def read_backups_to_keep(cleanup: Mapping[str, str]) -> int | None:
 
 
 def _name_inside(path: Path) -> str | None:
-    """The file name in the header of a gzip file, or None if it is no such file, or a link."""
+    """The file name that Python stored in a gzip file, or None if it is no such file, or a link."""
     try:
         # O_NONBLOCK: opening a pipe would wait for its other end.
         descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
@@ -233,10 +253,28 @@ def _name_inside(path: Path) -> str | None:
             header = file.read(1024)
     except OSError:
         return None
-    # Method 8, and 8 as the only flag: a name follows the 10 bytes, up to a zero byte.
-    if header[:4] != b"\x1f\x8b\x08\x08" or b"\0" not in header[10:]:
+    # Method 8, and 8 as the only flag: a name follows the 10 bytes, up to a zero byte. Python
+    # writes 255 as the system, the command gzip another number.
+    if header[:4] != b"\x1f\x8b\x08\x08" or header[9:10] != b"\xff" or b"\0" not in header[10:]:
         return None
     return header[10:].split(b"\0", 1)[0].decode("latin-1")
+
+
+def _is_complete(path: Path) -> bool:
+    """Whether a backup can be unpacked and holds a whole database, by the size in its header."""
+    try:
+        with gzip.open(path, "rb") as file:
+            header = file.read(100)
+            size = len(header)
+            while chunk := file.read(1024 * 1024):
+                size += len(chunk)
+    except (OSError, EOFError, zlib.error):
+        return False
+    if len(header) < 100 or not header.startswith(b"SQLite format 3\0"):
+        return False
+    page_size = int.from_bytes(header[16:18])
+    pages = int.from_bytes(header[28:32])
+    return size >= pages * (65536 if page_size == 1 else page_size)
 
 
 def own_backups(db_file: Path, backup_dir: Path) -> list[Path]:
@@ -256,12 +294,17 @@ def own_backups(db_file: Path, backup_dir: Path) -> list[Path]:
             made_at = datetime.datetime.strptime(match[1], "%Y%m%d_%H%M%S")
         except ValueError:
             continue
-        # Up to 1.2.0, a backup was written under its final name.
-        if made_at <= latest and _name_inside(path) in (
-            path.name.removesuffix(".gz"),
-            f"{path.name}.tmp",
-        ):
-            found.append((made_at, path))
+        if made_at > latest:
+            continue
+        name_inside = _name_inside(path)
+        if name_inside == path.name.removesuffix(".gz"):
+            # Up to 1.2.0, a backup was written under its final name, and a failed one stayed.
+            if not _is_complete(path):
+                cleanup_logger.info(f"{path.name} is incomplete. It stays and does not count.")
+                continue
+        elif name_inside != f"{path.name}.tmp":
+            continue
+        found.append((made_at, path))
     return [path for _, path in sorted(found, reverse=True)]
 
 
@@ -286,6 +329,14 @@ def remove_old_backups(db_file: Path, new_backup: Path, keep: int | None) -> Non
 
 def prepare_backup_status(database_url: str, backup_dir: str) -> None:
     """Bring the status file up to date at the start, and warn if backups do not work."""
+    try:
+        _prepare_backup_status(database_url, backup_dir)
+    except Exception:
+        # Storing packets matters more.
+        cleanup_logger.exception("Could not check the last backup")
+
+
+def _prepare_backup_status(database_url: str, backup_dir: str) -> None:
     url = make_url(database_url)
     if not url.drivername.startswith("sqlite") or url.database in (None, "", ":memory:"):
         return
@@ -339,6 +390,8 @@ async def backup_database(
         "error": None,
         "last_good_at": _iso(last_good_at(before)),
         "waiting_since": _iso(parse_time(before.get("waiting_since"))),
+        # So that a warning stays while this one is running.
+        "failed_before": before.get("status") == "error",
     }
     write_backup_status(backup_status)
 
