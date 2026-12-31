@@ -1107,6 +1107,7 @@ async def api_traceroute(request):
         return web.json_response({"error": "Packet not found"}, status=404)
 
     tr_groups = []
+    reports = []
 
     # --------------------------------------------
     # Decode each traceroute entry
@@ -1116,6 +1117,7 @@ async def api_traceroute(request):
         if route is None:
             continue
 
+        reports.append((route, tr.done, tr.gateway_node_id))
         forward_list = list(route.route)
         reverse_list = list(route.route_back)
 
@@ -1207,11 +1209,13 @@ async def api_traceroute(request):
                 "initiator": initiator,
                 "target": target,
                 "channel": packet.channel,
+                "preset": packet.preset,
             },
             "traceroute_packets": tr_groups,
             "unique_forward_paths": unique_forward_paths_json,
             "unique_reverse_paths": unique_reverse_paths_json,
             "winning_paths": winning_paths_json,
+            "snr_paths": traceroute.snr_paths(from_node_id, to_node_id, reports),
         }
     )
 

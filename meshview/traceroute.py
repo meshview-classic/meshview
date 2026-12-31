@@ -53,3 +53,53 @@ def endpoints(from_node_id, to_node_id, done):
     if done:
         return to_node_id, from_node_id
     return from_node_id, to_node_id
+
+
+def _in_db(value):
+    """An SNR in dB. The firmware sends quarters of a dB as int8, and -128 for unknown."""
+    return value / 4 if -127 <= value <= 127 else None
+
+
+def way(start, end, hops, snr, gateway_node_id, reached=False):
+    """One reported direction of a traceroute, with the SNR at which each node received it.
+
+    Every node that receives the packet adds its SNR, and all but the last one add their ID too. So a
+    way that arrived has one value more than hops. One still on its way has as many, and ends at the
+    gateway that reported it. Anything else cannot be matched, and an SNR at the wrong hop is worse
+    than none. `reached` says that the packet itself proves the arrival, as an answer does.
+    """
+    if start is None or end is None:
+        return None
+    fits = len(snr) == len(hops) + 1
+    complete = fits or reached
+    path = [start, *hops, end] if complete else [start, *hops]
+    if len(path) < 2:
+        return None
+    if not complete:
+        fits = len(snr) == len(hops) and hops[-1] == gateway_node_id
+    values = [_in_db(value) for value in snr] if fits else [None] * (len(path) - 1)
+    return {"path": path, "snr": [None, *values], "complete": complete}
+
+
+def snr_paths(from_node_id, to_node_id, reports):
+    """All ways that gateways reported of one packet, without repeats, in the order of the reports.
+
+    `reports` are (route, done, gateway_node_id). A question has no way back yet.
+    """
+    forward, reverse = {}, {}
+
+    def add(ways, found):
+        if found is None:
+            return
+        known = ways.setdefault(tuple(found["path"]), found)
+        known["complete"] = known["complete"] or found["complete"]
+        known["snr"] = [
+            new if old is None else old for old, new in zip(known["snr"], found["snr"], strict=True)
+        ]
+
+    for route, done, gateway in reports:
+        start, end = endpoints(from_node_id, to_node_id, done)
+        add(forward, way(start, end, route.route, route.snr_towards, gateway, reached=bool(done)))
+        if done:
+            add(reverse, way(end, start, route.route_back, route.snr_back, gateway))
+    return {"forward": list(forward.values()), "reverse": list(reverse.values())}

@@ -509,6 +509,16 @@ initiator.
 reached the target. `complete` on a `unique_forward_paths` entry says whether some
 response reported that hop list, and so whether it is known to end at the target.
 
+`snr_paths` holds every reported way with the signal of each hop, without repeats and in the order of
+the reports. `path` includes the nodes at both ends. `snr` has one value for each node of `path`: the
+SNR in dB at which that node received the packet from the one before it. It is `null` for the first
+node, for a hop that did not report one, and for all hops if the values do not fit the route. Here
+`complete` says whether the packet was seen arriving at the end of that way. A request has no
+`reverse` ways. Node 4294967295 stands for a hop that did not add itself. A value of exactly 0 can
+also mean that the hop was over MQTT.
+
+`preset` is the radio preset of the packet, or `null` if it is not known.
+
 Response Example
 ```json
 {
@@ -518,7 +528,8 @@ Response Example
     "to": 111,
     "initiator": 111,
     "target": 222,
-    "channel": "main"
+    "channel": "main",
+    "preset": "LongFast"
   },
   "traceroute_packets": [
     {
@@ -539,6 +550,14 @@ Response Example
   "winning_paths": {
     "forward": [[111, 444, 555, 222]],
     "reverse": [[222, 555, 444, 111]]
+  },
+  "snr_paths": {
+    "forward": [
+      { "path": [111, 444, 555, 222], "snr": [null, 6.25, null, -3.5], "complete": true }
+    ],
+    "reverse": [
+      { "path": [222, 555, 444, 111], "snr": [null, 8, -12.5, 5.75], "complete": true }
+    ]
   }
 }
 ```

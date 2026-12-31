@@ -359,3 +359,63 @@ async def test_channels_of_the_last_day(real_database, west_of_utc):
     )
 
     assert await store.get_channel_presets_in_period("hour", 24) == [("Recent", None)]
+
+
+@pytest.mark.asyncio
+async def test_the_signal_of_each_hop(real_database):
+    def route(**fields):
+        return RouteDiscovery(route=[2], snr_towards=[25, -14], **fields).SerializeToString()
+
+    rows = [
+        (3, route(route_back=[3], snr_back=[-39])),
+        (1, route(route_back=[3], snr_back=[-39, 0])),
+        (4, b"\xff\xff broken"),
+        (5, RouteDiscovery(route=range(10, 19), snr_towards=[4] * 10).SerializeToString()),
+    ]
+    await add(
+        Packet(id=70, from_node_id=9, to_node_id=1, channel="LongFast", preset="LongFast"),
+        Packet(id=71, from_node_id=9, to_node_id=1),
+        *(
+            Traceroute(
+                packet_id=70, gateway_node_id=gateway, done=True, route=data, import_time_us=i
+            )
+            for i, (gateway, data) in enumerate(rows, 1)
+        ),
+    )
+
+    async def answer(packet_id):
+        request = types.SimpleNamespace(match_info={"packet_id": str(packet_id)})
+        return json.loads((await api.api_traceroute(request)).text)
+
+    data = await answer(70)
+    assert data.pop("snr_paths") == {
+        "forward": [{"path": [1, 2, 9], "snr": [None, 6.25, -3.5], "complete": True}],
+        "reverse": [
+            {"path": [9, 3], "snr": [None, -9.75], "complete": False},
+            {"path": [9, 3, 1], "snr": [None, -9.75, 0], "complete": True},
+        ],
+    }
+    assert data["packet"].pop("preset") == "LongFast"
+    # Everything else is as it was in 1.2.1.
+    group = {"done": True, "forward_hops": [2], "reverse_hops": [3]}
+    assert data == {
+        "packet": {
+            "id": 70,
+            "from": 9,
+            "to": 1,
+            "initiator": 1,
+            "target": 9,
+            "channel": "LongFast",
+        },
+        "traceroute_packets": [
+            {"index": 0, "gateway_node_id": 3, **group, "reverse_complete": False},
+            {"index": 1, "gateway_node_id": 1, **group, "reverse_complete": True},
+        ],
+        "unique_forward_paths": [{"path": [2], "count": 2, "complete": True}],
+        "unique_reverse_paths": [[3]],
+        "winning_paths": {"forward": [[1, 2, 9]], "reverse": [[9, 3], [9, 3, 1]]},
+    }
+
+    without_route = await answer(71)
+    assert without_route["packet"]["preset"] is None
+    assert without_route["snr_paths"] == {"forward": [], "reverse": []}
