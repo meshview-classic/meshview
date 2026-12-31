@@ -350,9 +350,9 @@
         none: () => mv.t("signal_none", "None"),
     };
 
-    // The SNR, and its rating if it has one.
-    mv.signalHtml = function (snr, rssi, preset) {
-        const number = escapeHtml(mv.orMissing(snr));
+    // The SNR, and its rating if it has one. `unit` follows the number, such as " dB".
+    mv.signalHtml = function (snr, rssi, preset, { unit = "" } = {}) {
+        const number = escapeHtml(mv.orMissing(snr) + unit);
         const quality = mv.signalQuality(snr, rssi, preset);
         return quality
             ? `${number} <span class="mv-signal-${quality}">${escapeHtml(SIGNAL_WORDS[quality]())}</span>`

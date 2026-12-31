@@ -413,7 +413,19 @@
     "winning_forward": "Ruta de ida ganadora",
     "reported_reverse": "Ruta de vuelta registrada",
     "reported_route": "Ruta registrada",
-    "legend": "Leyenda de los enlaces del traceroute"
+    "legend": "Leyenda de los enlaces del traceroute",
+    "way_there": "Ruta de envío",
+    "way_back": "Ruta de retorno",
+    "node": "Nodo",
+    "snr": "SNR",
+    "snr_help": "Con qué calidad recibió este nodo el paquete del nodo de arriba. Cuanto más alto, mejor.",
+    "snr_unknown": "SNR desconocida",
+    "unknown_hop": "Salto desconocido",
+    "direct": "directo",
+    "not_arrived": "llegada no registrada",
+    "not_arrived_help": "Los gateways registraron este paquete en camino, pero no su llegada. Aun así, puede haber llegado.",
+    "show_other_ways": "Mostrar las otras rutas ({n})",
+    "hide_other_ways": "Ocultar las otras rutas"
   },
   "reliability": {
     "title": "Fiabilidad",

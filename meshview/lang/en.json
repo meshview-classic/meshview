@@ -419,7 +419,19 @@
       "winning_forward": "Winning forward",
       "reported_reverse": "Reported reverse",
       "reported_route": "Reported route",
-      "legend": "Traceroute edge legend"
+      "legend": "Traceroute edge legend",
+      "way_there": "Outgoing route",
+      "way_back": "Return route",
+      "node": "Node",
+      "snr": "SNR",
+      "snr_help": "How well this node received the packet from the node above it. Higher is better.",
+      "snr_unknown": "SNR unknown",
+      "unknown_hop": "Unknown hop",
+      "direct": "direct",
+      "not_arrived": "not seen arriving",
+      "not_arrived_help": "Gateways reported this packet on its way, but not its arrival. It may have arrived all the same.",
+      "show_other_ways": "Show the other routes ({n})",
+      "hide_other_ways": "Hide the other routes"
     },
     "reliability": {
       "title": "Reliability",

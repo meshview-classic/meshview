@@ -185,7 +185,8 @@ Live Map also saves its filters in the browser:
 - The SNR of a report is `mv.signalHtml(snr, rssi, preset)`: the number, and after it the rating
   of the Android app, which has a color only in tables (`.mv-table`). `mv.signalQuality(snr, rssi, preset)` gives the rating alone, as
   "good", "fair", "bad", "none" or null. There is none without a known preset, without an SNR, or
-  when SNR and RSSI are both 0, which means "not measured".
+  when SNR and RSSI are both 0, which means "not measured". `{ unit: " dB" }` as fourth argument puts the unit after the number,
+  for tables that say more than the SNR in a column.
 - Page texts, in every language, use no long dash and no middle dot. Use a comma, colon or brackets.
 - Quiet text is `text-body-secondary`. Bootstrap's `text-secondary` is too dark on our rows, and a test
   finds it.

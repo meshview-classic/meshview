@@ -10,6 +10,46 @@
 
 {% block css %}
 <style>
+#traceroute-ways {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+    gap: 12px;
+    align-items: start;
+    margin-bottom: 12px;
+}
+
+#traceroute-ways .mv-wrap {
+    margin-top: 6px;
+}
+
+/* Long names wrap, so that the SNR stays in view on phones. */
+#traceroute-ways td:first-child {
+    padding-left: calc(10px + var(--level) * 18px);
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+#traceroute-ways td:last-child {
+    width: 1%;
+}
+
+#traceroute-ways .other-ways {
+    margin-top: 10px;
+}
+
+@media (max-width: 768px) {
+    #traceroute-ways td:first-child {
+        padding-left: calc(8px + var(--level) * 7px);
+    }
+}
+
+@media (max-width: 380px) {
+    #traceroute-ways td:last-child {
+        width: auto;
+        white-space: normal;
+    }
+}
+
 #traceroute-graph {
     width: 100%;
     height: calc(100vh - 270px);
@@ -64,6 +104,7 @@
 
 {% block body %}
 <p class="mv-empty" id="traceroute-status" data-translate-lang="loading">Loading traceroute...</p>
+<div id="traceroute-ways" hidden></div>
 <div id="traceroute-graph-wrap" hidden>
     <div id="traceroute-graph"></div>
     <div id="traceroute-legend">
@@ -127,6 +168,132 @@ function uniqueReversePaths(data, originId, targetId) {
         .filter(path => path.length > 1);
 }
 
+const UNKNOWN_HOP = 0xffffffff; // the firmware's entry for a hop that did not add itself
+
+// Joins the ways where they begin with the same nodes, so that each of those has one row. Gives the
+// rows from top to bottom, with how deep they are in the tree.
+function treeRows(ways) {
+    const root = { children: new Map() };
+    for (const way of ways) {
+        let at = root;
+        way.path.forEach((id, i) => {
+            if (!at.children.has(id)) at.children.set(id, { id, snr: null, children: new Map() });
+            at = at.children.get(id);
+            at.snr ??= way.snr[i];
+        });
+    }
+    const rows = [];
+    const add = (node, level) => {
+        rows.push({ id: node.id, snr: node.snr, level });
+        node.children.forEach(child => add(child, level + 1));
+    };
+    root.children.forEach(child => add(child, 0));
+    return rows;
+}
+
+// The incomplete ways that show something more than the beginning of another way.
+function otherWays(ways) {
+    const key = path => `${path.join(">")}>`;
+    const beginnings = new Set();
+    for (const { path } of ways) {
+        for (let length = 1; length < path.length; length++) beginnings.add(key(path.slice(0, length)));
+    }
+    return ways.filter(way => !way.complete && !beginnings.has(key(way.path)));
+}
+
+function hopRowHtml({ id, snr, level }, node, preset) {
+    const quiet = text => `<span class="text-body-secondary">${escapeHtml(text)}</span>`;
+    const arrow = level ? '<span class="text-body-secondary" aria-hidden="true">↳</span> ' : "";
+    const name = id === UNKNOWN_HOP
+        ? quiet(mv.t("unknown_hop", "Unknown hop"))
+        : `${mv.shortNameHtml(id, node?.short_name)} ${mv.nodeLinkHtml(id, mv.nodeName(node?.long_name, id))}`;
+    let signal = "";
+    if (level) {
+        // Hops over MQTT say 0 too, although nothing was measured. So a 0 gets no rating.
+        signal = snr === null
+            ? quiet(mv.t("snr_unknown", "SNR unknown"))
+            : mv.signalHtml(snr, snr === 0 ? 0 : null, preset, { unit: "\u00a0dB" });
+    }
+    return `<tr><td style="--level: ${level}">${arrow}${name}</td><td>${signal}</td></tr>`;
+}
+
+// One list: the ways that were seen arriving and the others on click, or all if none was.
+function waysCard(id, title, ways, nodesById, preset) {
+    const arrived = ways.filter(way => way.complete);
+    const others = arrived.length ? otherWays(ways) : [];
+    const card = document.createElement("div");
+    card.className = "mv-card";
+    card.id = id;
+    card.innerHTML = `
+        <strong></strong> <span class="text-body-secondary"><span class="way-note"></span></span>
+        <div class="mv-wrap"><table class="mv-table">
+            <thead><tr>
+                <th>${escapeHtml(mv.t("node", "Node"))}</th>
+                <th><span class="way-snr">${escapeHtml(mv.t("snr", "SNR"))}</span></th>
+            </tr></thead>
+            <tbody></tbody>
+        </table></div>`;
+    card.querySelector("strong").textContent = title;
+    mv.explain(card.querySelector(".way-snr"), mv.t(
+        "snr_help",
+        "How well this node received the packet from the node above it. Higher is better."
+    ));
+
+    const note = card.querySelector(".way-note");
+    if (arrived.length) {
+        const hops = arrived[0].path.length - 2;
+        note.textContent = hops
+            ? mv.plural("hops_n", hops, { one: "{n} hop", other: "{n} hops" })
+            : mv.t("direct", "direct");
+    } else {
+        note.textContent = mv.t("not_arrived", "not seen arriving");
+        mv.explain(note, mv.t(
+            "not_arrived_help",
+            "Gateways reported this packet on its way, but not its arrival. It may have arrived all the same."
+        ));
+    }
+
+    const show = shown => {
+        card.querySelector("tbody").innerHTML = treeRows(shown)
+            .map(row => hopRowHtml(row, nodesById.get(row.id), preset)).join("");
+    };
+    show(arrived.length ? arrived : ways);
+
+    if (others.length) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "btn btn-sm btn-outline-secondary text-light other-ways";
+        const label = open => {
+            button.setAttribute("aria-expanded", open);
+            button.textContent = open
+                ? mv.t("hide_other_ways", "Hide the other routes")
+                : mv.t("show_other_ways", "Show the other routes ({n})").replace("{n}", others.length);
+        };
+        label(false);
+        button.addEventListener("click", () => {
+            const open = button.getAttribute("aria-expanded") !== "true";
+            label(open);
+            show(open ? [...arrived, ...others] : arrived);
+        });
+        card.append(button);
+    }
+    return card;
+}
+
+// Returns whether there is any way to show.
+function showWays(data, nodeList) {
+    const nodesById = new Map(nodeList.map(node => [node.node_id, node]));
+    const { forward, reverse } = data.snr_paths;
+    const box = document.getElementById("traceroute-ways");
+    const add = (id, title, ways) => {
+        if (ways.length) box.append(waysCard(id, title, ways, nodesById, data.packet.preset));
+    };
+    add("way-there", mv.t("way_there", "Outgoing route"), forward);
+    add("way-back", mv.t("way_back", "Return route"), reverse);
+    box.hidden = !box.children.length;
+    return !box.hidden;
+}
+
 async function loadTraceroute() {
     const status = document.getElementById("traceroute-status");
     const packetId = packetIdFromPath();
@@ -156,6 +323,12 @@ async function loadTraceroute() {
         }
         return;
     }
+
+    if (!showWays(data, nodeList)) {
+        status.textContent = mv.t("no_route", "No route in this packet.");
+        return;
+    }
+    status.hidden = true;
 
     const nodeShortNameById = new Map(
         nodeList.map(n => [String(n.node_id), n.short_name || n.long_name || String(n.node_id)])
@@ -241,11 +414,7 @@ async function loadTraceroute() {
         };
     });
 
-    if (!edges.length) {
-        status.textContent = mv.t("no_route", "No route in this packet.");
-        return;
-    }
-    status.hidden = true;
+    if (!edges.length) return;
     const wrap = document.getElementById("traceroute-graph-wrap");
     wrap.hidden = false;
     document.getElementById("traceroute-legend")
