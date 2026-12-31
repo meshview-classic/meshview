@@ -394,26 +394,28 @@ async def get_direct_gateways(node_id: int):
         ),
     )
     by_age = select(reports, age.label("age")).subquery()
-    newest = (
-        select(
-            by_age.c.node_id,
-            Node.long_name,
-            Node.short_name,
-            by_age.c.rx_snr,
-            by_age.c.rx_rssi,
-            by_age.c.preset,
-            by_age.c.import_time_us,
-            func.count().over().label("total"),
+
+    def order(rows):
+        return (
+            rows.c.import_time_us.desc(),
+            rows.c.packet_id.desc(),
+            rows.c.rx_snr.desc().nulls_last(),
+            rows.c.node_id,
         )
-        .outerjoin(Node, Node.node_id == by_age.c.node_id)
+
+    listed = (
+        select(by_age, func.count().over().label("total"))
         .where(by_age.c.age == 1)
-        .order_by(
-            by_age.c.import_time_us.desc(),
-            by_age.c.packet_id.desc(),
-            by_age.c.rx_snr.desc().nulls_last(),
-            by_age.c.node_id,
-        )
+        .order_by(*order(by_age))
         .limit(MAX_DIRECT_GATEWAYS)
+        .subquery()
+    )
+    # The names only for those listed: with thousands of made-up gateways, PostgreSQL can read all
+    # nodes for each one.
+    newest = (
+        select(listed, Node.long_name, Node.short_name)
+        .outerjoin(Node, Node.node_id == listed.c.node_id)
+        .order_by(*order(listed))
     )
     async with database.async_session() as session:
         rows = (await session.execute(newest)).all()

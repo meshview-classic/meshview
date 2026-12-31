@@ -502,8 +502,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     async function loadGateways() {
-        // The address can name a node that cannot exist.
-        if (!Number.isSafeInteger(Number(nodeId))) return;
+        // The address can name a node that cannot exist, or in a way that the server refuses, such as 0x10.
+        if (!/^-?\d+$/.test(nodeId) || !Number.isSafeInteger(Number(nodeId))) return;
         let heard;
         try {
             heard = await mv.fetchJson(`/api/node/${encodeURIComponent(nodeId)}/heard_directly_by`);

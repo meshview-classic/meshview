@@ -515,7 +515,7 @@ Notes
 - A report is direct if its `hop_start` is above 0 and its `hop_limit` is the same. The node's own gateway does not count, and
   neither does a report with an SNR and RSSI of 0, which no radio measured.
 - The newest packet comes first, and for the same packet the best SNR. `import_time_us` is when the packet first arrived.
-- `total` counts all of them, and `gateways` lists up to 100.
+- `total` counts the gateways of those reports, and `gateways` lists up to 100 of them.
 - `long_name` and `short_name` come from the gateway, so escape them. They, `rx_snr`, `rx_rssi` and `preset` are `null` when unknown.
 - An empty list does not mean that nobody receives the node: Meshview knows only what gateways report.
 
