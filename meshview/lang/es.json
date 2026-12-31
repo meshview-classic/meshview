@@ -313,7 +313,7 @@
     "uptime_days": "{d} d {h} h",
     "uptime_hours": "{h} h {m} min",
     "uptime_minutes": "{m} min",
-    "no_values": "No hay valores de batería ni del canal guardados de este nodo.",
+    "no_values": "No hay valores de batería ni del canal guardados para este nodo.",
     "channel_utilization_help": "Qué parte del tiempo está ocupado el canal alrededor del nodo",
     "air_util_tx_help": "Qué parte de la última hora pasó el nodo transmitiendo",
     "last_24h": "24 h",

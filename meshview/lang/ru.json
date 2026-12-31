@@ -325,7 +325,7 @@
         "status": "Статус",
         "battery": "Батарея",
         "powered": "Внешнее питание",
-        "uptime": "Аптайм",
+        "uptime": "Время работы",
         "reported": "Получено",
         "uptime_days": "{d} д {h} ч",
         "uptime_hours": "{h} ч {m} мин",
