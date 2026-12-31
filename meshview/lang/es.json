@@ -418,7 +418,7 @@
     "way_back": "Ruta de retorno",
     "node": "Nodo",
     "snr": "SNR",
-    "snr_help": "Con qué calidad recibió este nodo el paquete del nodo de arriba. Cuanto más alto, mejor.",
+    "snr_help": "Con qué calidad recibió este nodo el paquete del nodo de arriba. Cuanto más alta, mejor.",
     "snr_unknown": "SNR desconocida",
     "unknown_hop": "Salto desconocido",
     "direct": "directo",
