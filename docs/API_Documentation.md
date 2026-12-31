@@ -510,7 +510,7 @@ reached the target. `complete` on a `unique_forward_paths` entry says whether so
 response reported that hop list, and so whether it is known to end at the target.
 
 `snr_paths` holds every reported way with the signal of each hop, without repeats and in the order of
-the reports. `path` includes the nodes at both ends. `snr` has one value for each node of `path`: the
+the reports. Reports of the same way are one entry, with the first known value of each hop. `path` includes the nodes at both ends. `snr` has one value for each node of `path`: the
 SNR in dB at which that node received the packet from the one before it. It is `null` for the first
 node, for a hop that did not report one, and for all hops if the values do not fit the route. Here
 `complete` says whether the packet was seen arriving at the end of that way. A request has no

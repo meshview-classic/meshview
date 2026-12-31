@@ -139,16 +139,37 @@ function packetIdFromPath() {
 
 const UNKNOWN_HOP = 0xffffffff; // the firmware's entry for a hop that did not add itself
 
-// Joins the ways where they begin with the same nodes, so that each of those has one row. Gives the
-// rows from top to bottom, with how deep they are in the tree.
+const hopKey = (way, i) => `${way.path[i]}|${way.snr[i]}`;
+
+// What one report does not know, another one that begins with the same nodes can.
+function fillGaps(ways) {
+    const known = new Map();
+    const eachHop = visit => ways.forEach(way => {
+        let route = "";
+        way.path.forEach((id, i) => {
+            route += `${id}>`;
+            visit(way, i, route);
+        });
+    });
+    eachHop((way, i, route) => {
+        if (way.snr[i] !== null && !known.has(route)) known.set(route, way.snr[i]);
+    });
+    const filled = new Map(ways.map(way => [way, []]));
+    eachHop((way, i, route) => filled.get(way).push(way.snr[i] ?? known.get(route) ?? null));
+    return ways.map(way => ({ ...way, snr: filled.get(way) }));
+}
+
+// Joins the ways as long as they begin with the same nodes and values, so that each of those has one
+// row. Reports that disagree about a value stay apart. Gives the rows from top to bottom, with how
+// deep they are in the tree.
 function treeRows(ways) {
     const root = { children: new Map() };
     for (const way of ways) {
         let at = root;
         way.path.forEach((id, i) => {
-            if (!at.children.has(id)) at.children.set(id, { id, snr: null, children: new Map() });
-            at = at.children.get(id);
-            at.snr ??= way.snr[i];
+            const key = hopKey(way, i);
+            if (!at.children.has(key)) at.children.set(key, { id, snr: way.snr[i], children: new Map() });
+            at = at.children.get(key);
         });
     }
     const rows = [];
@@ -162,12 +183,16 @@ function treeRows(ways) {
 
 // The incomplete ways that show something more than the beginning of another way.
 function otherWays(ways) {
-    const key = path => `${path.join(">")}>`;
     const beginnings = new Set();
-    for (const { path } of ways) {
-        for (let length = 1; length < path.length; length++) beginnings.add(key(path.slice(0, length)));
-    }
-    return ways.filter(way => !way.complete && !beginnings.has(key(way.path)));
+    const keys = ways.map(way => {
+        let key = "";
+        way.path.forEach((_, i) => {
+            if (i) beginnings.add(key);
+            key += `${hopKey(way, i)}>`;
+        });
+        return key;
+    });
+    return ways.filter((way, i) => !way.complete && !beginnings.has(keys[i]));
 }
 
 function hopRowHtml({ id, snr, level }, node, preset) {
@@ -210,10 +235,13 @@ function waysCard(id, title, ways, nodesById, preset) {
 
     const note = card.querySelector(".way-note");
     if (arrived.length) {
-        const hops = arrived[0].path.length - 2;
-        note.textContent = hops
-            ? mv.plural("hops_n", hops, { one: "{n} hop", other: "{n} hops" })
-            : mv.t("direct", "direct");
+        // Forged reports can disagree, and then there is no one number.
+        const [hops, ...more] = new Set(arrived.map(way => way.path.length - 2));
+        if (!more.length) {
+            note.textContent = hops
+                ? mv.plural("hops_n", hops, { one: "{n} hop", other: "{n} hops" })
+                : mv.t("direct", "direct");
+        }
     } else {
         note.textContent = mv.t("not_arrived", "not seen arriving");
         mv.explain(note, mv.t(
@@ -250,11 +278,10 @@ function waysCard(id, title, ways, nodesById, preset) {
 }
 
 // Returns whether there is any way to show.
-function showWays(data, nodesById) {
-    const { forward, reverse } = data.snr_paths;
+function showWays({ forward, reverse }, preset, nodesById) {
     const box = document.getElementById("traceroute-ways");
     const add = (id, title, ways) => {
-        if (ways.length) box.append(waysCard(id, title, ways, nodesById, data.packet.preset));
+        if (ways.length) box.append(waysCard(id, title, ways, nodesById, preset));
     };
     add("way-there", mv.t("way_there", "Outgoing route"), forward);
     add("way-back", mv.t("way_back", "Return route"), reverse);
@@ -282,8 +309,8 @@ function pictureOf({ forward, reverse }) {
             const link = `${ids[i - 1]}|${ids[i]}|`;
             if (kind === "reported" && arrows.has(`${link}arrived`)) continue;
             const key = link + kind;
-            if (!arrows.has(key)) arrows.set(key, { source: ids[i - 1], target: ids[i], kind, snr: null });
-            arrows.get(key).snr ??= way.snr[i];
+            if (!arrows.has(key)) arrows.set(key, { source: ids[i - 1], target: ids[i], kind, known: new Set() });
+            if (way.snr[i] !== null) arrows.get(key).known.add(way.snr[i]);
         }
     };
     forward.filter(way => way.complete).forEach(way => draw(way, "arrived"));
@@ -323,15 +350,16 @@ async function loadTraceroute() {
     }
 
     const nodesById = new Map(nodeList.map(node => [node.node_id, node]));
-    if (!showWays(data, nodesById)) {
+    const ways = { forward: fillGaps(data.snr_paths.forward), reverse: fillGaps(data.snr_paths.reverse) };
+    if (!showWays(ways, data.packet.preset, nodesById)) {
         status.textContent = mv.t("no_route", "No route in this packet.");
         return;
     }
     status.hidden = true;
 
     const { initiator, target } = data.packet;
-    const { forward, reverse } = data.snr_paths;
-    const { nodes, arrows } = pictureOf(data.snr_paths);
+    const { forward, reverse } = ways;
+    const { nodes, arrows } = pictureOf(ways);
     const onArrivedWay = new Set(forward.filter(way => way.complete).flatMap(way => way.path));
     const startNodeColor = reverse.length ? "#ff3b30" : "#34c759";
     const endNodeColor = reverse.length ? "#34c759" : "#ff3b30";
@@ -368,12 +396,17 @@ async function loadTraceroute() {
         };
     });
 
-    const edges = arrows.map(({ source, target, kind, snr }) => ({
+    const edges = arrows.map(({ source, target, kind, known }) => ({
         source,
         target,
-        snr,
+        snr: [...known][0] ?? null,
         lineStyle: PICTURE_STYLES[kind].line,
-        label: { color: PICTURE_STYLES[kind].text, opacity: 1 },
+        label: {
+            color: PICTURE_STYLES[kind].text,
+            opacity: 1,
+            // One arrow cannot say two different numbers. The lists have them.
+            ...(known.size > 1 && { show: false })
+        },
     }));
 
     const wrap = document.getElementById("traceroute-graph-wrap");
