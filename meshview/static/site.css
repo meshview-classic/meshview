@@ -215,7 +215,7 @@ body.ready {
     margin-left: 4px;
 }
 /* So that all columns fit on a phone. */
-#gateways-pop td:first-child {
+.mv-table .mv-gateway {
     white-space: normal;
     overflow-wrap: anywhere;
 }

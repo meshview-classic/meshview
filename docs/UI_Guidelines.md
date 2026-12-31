@@ -171,6 +171,8 @@ Live Map also saves its filters in the browser:
   `{ words: true }` where there is room. It is empty for map reports and answers of older servers. A click lists the gateways,
   without any code on the page. `mv.updateGatewayBadge(root, packet)` raises the number when reports arrive late. The sender's
   own gateway does not count. Never write that a packet was not received: Meshview knows only what gateways report.
+- A gateway in a table: `<td class="mv-gateway">${mv.gatewayHtml(report)}</td>`, its short name and link. Long names wrap there, so that
+  the other columns fit on a phone.
 - Small round buttons are `mv-badge`, in a line of the class `mv-badges`.
 - Reactions on Chat are badges below their message. The text of a reaction is whatever its sender likes, so only a
   short one without letters, digits, spaces and signs for the direction of writing becomes a badge. Never loosen

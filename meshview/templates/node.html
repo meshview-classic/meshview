@@ -33,13 +33,15 @@
     }
     .node-info .mv-card > div { padding: 2px 0; }
     .node-info strong { color: #9fd4ff; }
-    #node-values { grid-template-columns: minmax(0, 1fr); }
+    #node-values, #heard-directly { grid-template-columns: minmax(0, 1fr); }
     #value-list {
         display: flex;
         flex-wrap: wrap;
         gap: 0 28px;
     }
     #value-list > div { min-width: 0; }
+    #heard-directly .mv-wrap { margin-top: 6px; }
+    #heard-more { margin-top: 10px; }
 
     #map {
         height: 400px;
@@ -155,6 +157,26 @@
     <div class="mv-card">
         <div id="value-list"></div>
         <div class="text-body-secondary" id="no-values" data-translate-lang="no_values" hidden>No battery or channel values stored for this node.</div>
+    </div>
+</div>
+
+<div class="node-info" id="heard-directly" hidden>
+    <div class="mv-card">
+        <div id="heard-head"><strong><span data-translate-lang="heard_directly_by">Heard directly by</span>:</strong> <span id="heard-count"></span></div>
+        <div class="mv-wrap">
+            <table class="mv-table">
+                <thead>
+                    <tr>
+                        <th data-translate-lang="gateway">Gateway</th>
+                        <th data-translate-lang="snr">SNR</th>
+                        <th data-translate-lang="time">Time</th>
+                    </tr>
+                </thead>
+                <tbody id="heard-rows"></tbody>
+            </table>
+        </div>
+        <button type="button" id="heard-more" class="btn btn-sm btn-outline-secondary text-light" hidden></button>
+        <div class="text-body-secondary" id="heard-note" hidden></div>
     </div>
 </div>
 
@@ -467,6 +489,77 @@ document.addEventListener("DOMContentLoaded", async () => {
             title: time ? mv.formatFullTime(time) : "",
         });
         byId("node-values").hidden = false;
+    }
+
+    /* ---------- The gateways that heard the node directly ---------- */
+
+    const HEARD_ROWS = 10; // more are on click
+
+    function showHeardNote(text) {
+        byId("heard-head").hidden = byId("heard-directly").querySelector(".mv-wrap").hidden = true;
+        byId("heard-note").textContent = text;
+        byId("heard-note").hidden = byId("heard-directly").hidden = false;
+    }
+
+    async function loadGateways() {
+        // The address can name a node that cannot exist.
+        if (!Number.isSafeInteger(Number(nodeId))) return;
+        let heard;
+        try {
+            heard = await mv.fetchJson(`/api/node/${encodeURIComponent(nodeId)}/heard_directly_by`);
+        } catch (error) {
+            console.error("Failed to load the gateways that heard the node:", error);
+            showHeardNote(mv.t("gateways_failed", "Couldn't load the gateways."));
+            return;
+        }
+        const { total, gateways } = heard;
+        if (!gateways.length) {
+            // Without details the page says so already.
+            if (!(await fetchNode(nodeId).catch(() => null))) return;
+            showHeardNote(
+                mv.t(
+                    "heard_directly_none",
+                    "No direct reports from other gateways in the latest packets of this node."
+                )
+            );
+            return;
+        }
+        byId("heard-count").textContent = mv.plural("gateways_n", total, { one: "{n} gateway", other: "{n} gateways" });
+        mv.explain(
+            byId("heard-head").querySelector("strong span"),
+            mv.t(
+                "heard_directly_help",
+                "Gateways that received this node without a relay in between. Others may hear it too: Meshview knows only what gateways report."
+            )
+        );
+        const rows = byId("heard-rows");
+        const show = shown => (rows.innerHTML = shown.map(heardRow).join(""));
+        show(gateways.slice(0, HEARD_ROWS));
+        const more = byId("heard-more");
+        if (gateways.length > HEARD_ROWS) {
+            more.textContent = (
+                total > gateways.length
+                    ? mv.t("show_newest_n", "Show the newest {n}")
+                    : mv.t("show_all_n", "Show all {n}")
+            ).replace("{n}", gateways.length);
+            more.hidden = false;
+            more.addEventListener("click", () => {
+                show(gateways);
+                more.hidden = true;
+                rows.rows[HEARD_ROWS].querySelector("a").focus();
+            });
+        }
+        byId("heard-directly").hidden = false;
+    }
+
+    function heardRow(gateway) {
+        const { rx_snr: snr, rx_rssi: rssi, preset, import_time_us: time } = gateway;
+        return `
+            <tr>
+                <td class="mv-gateway">${mv.gatewayHtml(gateway)}</td>
+                <td>${mv.signalHtml(snr, rssi, preset)}</td>
+                <td><span title="${escapeHtml(mv.formatFullTime(time))}">${escapeHtml(mv.timeAgo(time))}</span></td>
+            </tr>`;
     }
 
     /* ---------- Map ---------- */
@@ -1049,6 +1142,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     loadCharts(["battery_voltage", "air_channel", "environment"], loadTelemetry);
     loadCharts(["neighbors"], loadNeighborChart);
     loadCharts(["packet_histogram"], loadPacketsPerDay);
+    loadGateways();
     loadPackets();
     loadMap(await loadNode()); // its pop-ups show the details
 });

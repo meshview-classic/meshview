@@ -1046,6 +1046,10 @@
     const byReception = (a, b) =>
         (hopsOf(a) ?? Infinity) - (hopsOf(b) ?? Infinity) || (b.rx_snr ?? -Infinity) - (a.rx_snr ?? -Infinity) || 0;
 
+    // The short name and the link of a gateway, for a table cell of the class "mv-gateway".
+    mv.gatewayHtml = ({ node_id: id, long_name: longName, short_name: shortName }) =>
+        `${mv.shortNameHtml(id, shortName)} <a href="/node/${id}">${escapeHtml(mv.nodeName(longName, id))}</a>`;
+
     function gatewayRow(report) {
         const hops = hopsOf(report);
         let distance = mv.orMissing(hops);
@@ -1053,8 +1057,7 @@
         else if (hops) distance = mv.plural("hops_n", hops, { one: "{n} hop", other: "{n} hops" });
         return `
             <tr>
-                <td>${mv.shortNameHtml(report.node_id, report.short_name)}
-                    <a href="/node/${report.node_id}">${escapeHtml(mv.nodeName(report.long_name, report.node_id))}</a></td>
+                <td class="mv-gateway">${mv.gatewayHtml(report)}</td>
                 <td>${escapeHtml(distance)}</td>
                 <td>${mv.signalHtml(report.rx_snr, report.rx_rssi, report.preset)}</td>
             </tr>`;
