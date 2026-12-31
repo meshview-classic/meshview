@@ -34,6 +34,7 @@
 - The number beside a packet type, such as (67), is a lighter gray, because it was hard to read.
 - If the address of a PostgreSQL database in `config.ini` cannot be read, Meshview stops with one line that says what to do. Before, its log could show a part of the password.
 - The new setting `backups_to_keep` says how many daily backups to keep. **The update deletes no backups:** without this line in your `config.ini`, Meshview keeps all of them, as before, and they fill the disk over time. To change that, add `backups_to_keep = 14` under `[cleanup]` and restart. The next backup that works then deletes all but the newest 14, also those from before the update. [Backups made by hand](README-Docker.md#how-many-backups-are-kept) do not count and stay. New installations keep 14.
+- The log warns when the daily backup does not work: after each failed one, and at the start if the last one failed or the last good one is more than 2 days old. It says when the last good backup was. Before, only the reason of the failure was there.
 - The daily backup checks its copy of the database. If the copy is damaged, the backup counts as failed. Before, a damaged database was backed up as if all was well.
 - The legends of `/heatmap` and `/kiosk` no longer cover the credit of the map, and `/kiosk` names OpenStreetMap. The boxes to tick in the layer list of Live Map are white like the list.
 - Packet types and hop numbers on light colors, such as yellow and orange, have black text. White was hard to read there.

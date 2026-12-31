@@ -16,6 +16,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.engine.url import make_url
 
 from meshview import migrations, models, mqtt_database, mqtt_reader, mqtt_store
+from meshview.backup_health import backup_warning, last_good_at, parse_time
 from meshview.config import CONFIG
 from meshview.deps import check_optional_deps
 
@@ -99,6 +100,38 @@ def write_backup_status(status: dict) -> None:
         tmp_path.replace(status_path)
     except Exception as e:
         cleanup_logger.warning(f"Failed to write backup status file: {e}")
+
+
+def read_backup_status() -> dict:
+    """What the last backup wrote, or an empty status if there is nothing to read."""
+    try:
+        with open(backup_status_file, encoding="utf-8") as f:
+            status = json.load(f)
+    except FileNotFoundError:
+        return {}
+    except (OSError, ValueError) as e:
+        cleanup_logger.warning(f"Failed to read backup status file: {e}")
+        return {}
+    return status if isinstance(status, dict) else {}
+
+
+def _iso(time: datetime.datetime | None) -> str | None:
+    return time.isoformat() if time else None
+
+
+def warn_about_backups(status: dict) -> None:
+    now = datetime.datetime.now(datetime.UTC)
+    if not backup_warning(status, now):
+        return
+    last_good = "none"
+    if good := last_good_at(status):
+        last_good = good.astimezone().strftime("%Y-%m-%d %H:%M")
+        hours = int((now - good).total_seconds() // 3600)
+        if hours >= 48:
+            last_good += f" ({hours // 24} days ago)"
+        elif hours >= 0:
+            last_good += f" ({hours} h ago)"
+    cleanup_logger.warning(f"The daily backup is not working. Last good backup: {last_good}")
 
 
 # -------------------------
@@ -251,6 +284,36 @@ def remove_old_backups(db_file: Path, new_backup: Path, keep: int | None) -> Non
             cleanup_logger.warning(f"Could not delete the old backup {path}: {e}")
 
 
+def prepare_backup_status(database_url: str, backup_dir: str) -> None:
+    """Bring the status file up to date at the start, and warn if backups do not work."""
+    url = make_url(database_url)
+    if not url.drivername.startswith("sqlite") or url.database in (None, "", ":memory:"):
+        return
+    status = read_backup_status()
+    if status.get("status") == "running":
+        status["status"] = "error"
+        status["error"] = "Meshview stopped before the backup was done"
+    elif status.get("status") not in ("ok", "error"):
+        status["status"] = "unknown"
+
+    good = last_good_at(status)
+    if good is None:
+        try:
+            newest = own_backups(Path(url.database), Path(backup_dir))[:1]
+            if newest:
+                good = datetime.datetime.fromtimestamp(newest[0].stat().st_mtime, datetime.UTC)
+        except OSError:
+            pass  # The folder is made with the first backup.
+    status["last_good_at"] = _iso(good)
+    if good is None:
+        since = parse_time(status.get("waiting_since")) or datetime.datetime.now(datetime.UTC)
+        status["waiting_since"] = _iso(since)
+    else:
+        status["waiting_since"] = None
+    write_backup_status(status)
+    warn_about_backups(status)
+
+
 async def backup_database(
     database_url: str, backup_dir: str = ".", keep: int | None = None
 ) -> None:
@@ -262,6 +325,7 @@ async def backup_database(
         backup_dir: Directory to store backups (default: current directory)
         keep: How many of Meshview's own backups to keep, with the new one (default: all)
     """
+    before = read_backup_status()
     backup_status = {
         "status": "running",
         "started_at": datetime.datetime.now(datetime.UTC).isoformat(),
@@ -273,6 +337,8 @@ async def backup_database(
         "compressed_size_bytes": None,
         "compression_percent": None,
         "error": None,
+        "last_good_at": _iso(last_good_at(before)),
+        "waiting_since": _iso(parse_time(before.get("waiting_since"))),
     }
     write_backup_status(backup_status)
 
@@ -334,7 +400,11 @@ async def backup_database(
         backup_status["error"] = str(e)
     finally:
         backup_status["completed_at"] = datetime.datetime.now(datetime.UTC).isoformat()
+        if backup_status["status"] == "ok":
+            backup_status["last_good_at"] = backup_status["completed_at"]
+            backup_status["waiting_since"] = None
         write_backup_status(backup_status)
+        warn_about_backups(backup_status)
 
 
 # -------------------------
@@ -613,6 +683,7 @@ async def main():
                 else "keeping all backups"
             )
         )
+        prepare_backup_status(database_url, backup_dir)
     logger.info(f"Daily snapshots enabled: capturing at {snapshot_hour:02d}:{snapshot_minute:02d}")
 
     async with asyncio.TaskGroup() as tg:
