@@ -343,7 +343,7 @@
     "chart_failed": "No se pudo cargar este gráfico.",
     "charts": "Gráficos",
     "charts_cut": "Solo se muestran los {n} paquetes más recientes.",
-    "no_readings": "No hay lecturas en este período.",
+    "no_readings": "No hay lecturas en este periodo.",
     "qr_failed": "No se pudo generar el código QR",
     "packets_per_day": "Paquetes por día (últimos 7 días)",
     "battery_level": "Nivel de batería",
