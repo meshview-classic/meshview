@@ -30,6 +30,14 @@
 
     #search-box { width: 240px; }
 
+    /* One line below the name, cut if long. The whole text is its tooltip. */
+    .node-status-text {
+        max-width: 240px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        font-size: 0.85em;
+    }
+
     /* The table is sorted by its header. */
     @media (min-width: 768.02px) {
         #sort-tools { display: none; }
@@ -37,6 +45,7 @@
     @media (max-width: 768px) {
         #node-list { display: none; }
         #search-box { width: 100%; }
+        .node-status-text { max-width: none; font-size: inherit; overflow-wrap: anywhere; }
     }
 </style>
 {% endblock %}
@@ -111,13 +120,15 @@
                 <th data-sort="last_long"><span data-translate-lang="last_long">Last Longitude</span> <span class="sort-icon"></span></th>
                 <th data-sort="channel"><span data-translate-lang="channel">Channel</span> <span class="sort-icon"></span></th>
                 <th data-sort="is_mqtt_gateway"><span data-translate-lang="mqtt_gateway">MQTT</span> <span class="sort-icon"></span></th>
+                <th data-sort="battery_level" data-new><span data-translate-lang="battery">Battery</span> <span class="sort-icon"></span></th>
                 <th data-sort="last_seen_us"><span data-translate-lang="last_seen">Last heard</span> <span class="sort-icon"></span></th>
+                <th data-sort="first_seen_us" data-new><span data-translate-lang="first_heard">First heard</span> <span class="sort-icon"></span></th>
                 <th><span data-translate-lang="favorite">Favorite</span></th>
             </tr>
         </thead>
         <tbody id="node-table-body">
             <tr>
-                <td colspan="11" class="text-center" data-translate-lang="loading_nodes">Loading nodes...</td>
+                <td colspan="13" class="text-center" data-translate-lang="loading_nodes">Loading nodes...</td>
             </tr>
         </tbody>
     </table>
@@ -128,7 +139,9 @@
 <script>
 document.addEventListener("DOMContentLoaded", async () => {
     // The CSV file keeps these English words.
-    const CSV = { missing: "N/A", now: "just now", min: "min ago", hr: "hr ago", days: "days ago" }; // csv-keeps-na
+    const CSV = { missing: "N/A", powered: "Powered", now: "just now", min: "min ago", hr: "hr ago", days: "days ago" }; // csv-keeps-na
+    const TIMES = ["last_seen_us", "first_seen_us"]; // sorted from the newest at first
+    const MISSING_LAST = ["battery_level", "first_seen_us"];
     const FAVORITES_KEY = "nodelist_favorites";
     const phone = matchMedia("(max-width: 768px)"); // as in the styles
 
@@ -262,7 +275,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     function sortValue(node) {
         const value = node[sortColumn];
         if (sortColumn === "is_mqtt_gateway") return value ? 1 : 0;
-        if (["last_lat", "last_long", "last_seen_us"].includes(sortColumn)) {
+        if (["last_lat", "last_long", ...TIMES, "battery_level"].includes(sortColumn)) {
             return value || -Infinity;
         }
         return (value || "").toLowerCase();
@@ -271,6 +284,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     function compareNodes(a, b) {
         const A = sortValue(a);
         const B = sortValue(b);
+        // Most nodes can lack these, so they would hide the lowest ones.
+        if (MISSING_LAST.includes(sortColumn) && (A === -Infinity) !== (B === -Infinity)) {
+            return A === -Infinity ? 1 : -1;
+        }
         if (A < B) return sortAsc ? -1 : 1;
         if (A > B) return sortAsc ? 1 : -1;
         return 0;
@@ -288,12 +305,35 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     const lastSeenHtml = (us, now) => mv.onlineHtml(us, mv.timeAgo(us), now);
 
+    // The text of a value, with the time when it came as tooltip.
+    const timedHtml = (text, us) =>
+        us ? `<span title="${escapeHtml(mv.formatFullTime(us))}">${escapeHtml(text)}</span>` : escapeHtml(text);
+
+    // As on the page of a node: over 100 means external power.
+    const batteryText = (level, powered) => (level > 100 ? powered : level > 0 ? `${level}%` : null);
+    const batteryHtml = node =>
+        timedHtml(
+            mv.orMissing(batteryText(node.battery_level, mv.t("powered", "Powered"))),
+            node.battery_us
+        );
+
+    const firstHeardHtml = node => timedHtml(mv.timeAgo(node.first_seen_us), node.first_seen_us);
+
+    // The words of a stranger, so in quotation marks. Nothing for a node without a status.
+    const statusHtml = node => {
+        if (!node.status) return "";
+        const text = mv.payloadText({ details: { kind: "status", text: node.status } });
+        const title = `${text}\n${mv.formatFullTime(node.status_us)}`;
+        return `<div class="node-status-text text-body-secondary"
+            title="${escapeHtml(title)}">${escapeHtml(text)}</div>`;
+    };
+
     const rowHtml = (node, now) => `
         <tr>
             <td>${mv.shortNameHtml(node.node_id, node.short_name) || orMissing(null)}</td>
             <td><a href="/node/${node.node_id}">${escapeHtml(
                 mv.nodeName(node.long_name, node.node_id)
-            )}</a></td>
+            )}</a>${statusHtml(node)}</td>
             <td>${orMissing(node.hw_model)}</td>
             <td>${orMissing(node.firmware)}</td>
             <td>${escapeHtml(mv.roleName(node.role))}</td>
@@ -301,7 +341,9 @@ document.addEventListener("DOMContentLoaded", async () => {
             <td>${orMissing(coordinate(node.last_long, 7))}</td>
             <td>${orMissing(node.channel)}</td>
             <td>${escapeHtml(yesNo(node.is_mqtt_gateway))}</td>
+            <td>${batteryHtml(node)}</td>
             <td>${lastSeenHtml(node.last_seen_us, now)}</td>
+            <td>${firstHeardHtml(node)}</td>
             <td class="text-center">${starHtml(node)}</td>
         </tr>`;
 
@@ -316,14 +358,16 @@ document.addEventListener("DOMContentLoaded", async () => {
             </div>
             <a href="/node/${node.node_id}">${escapeHtml(
                 mv.nodeName(node.long_name, node.node_id)
-            )}</a>
+            )}</a>${statusHtml(node)}
             <div>${orMissing(node.hw_model)},
                 ${escapeHtml(mv.t("firmware", "Firmware"))} ${orMissing(node.firmware)}</div>
             <div>${escapeHtml(mv.roleName(node.role))}, ${orMissing(node.channel)}</div>
             <div>ID: ${node.node_id}</div>
             <div>${escapeHtml(mv.t("location", "Location"))}:
                 ${position.some(Boolean) ? position.map(orMissing).join(", ") : orMissing(null)}</div>
+            <div>${escapeHtml(mv.t("battery", "Battery"))}: ${batteryHtml(node)}</div>
             <div>${escapeHtml(mv.t("last_seen", "Last heard"))} ${lastSeenHtml(node.last_seen_us, now)}</div>
+            <div>${escapeHtml(mv.t("first_heard", "First heard"))} ${firstHeardHtml(node)}</div>
         </div>`;
     };
 
@@ -364,7 +408,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     // Times start with the newest, everything else with the lowest.
     function sortBy(column) {
         sortColumn = column;
-        sortAsc = column !== "last_seen_us";
+        sortAsc = !TIMES.includes(column);
     }
 
     function reverseOrder() {
@@ -440,11 +484,23 @@ document.addEventListener("DOMContentLoaded", async () => {
             yesNo(node.is_mqtt_gateway),
             ago(node.last_seen_us),
             favorites.has(node.node_id) ? "★" : "☆",
+            batteryText(node.battery_level, CSV.powered),
+            node.status,
+            ago(node.first_seen_us),
         ].map(value => value || CSV.missing);
 
     function exportCsv() {
-        const titles = document.querySelectorAll("#node-list th > [data-translate-lang]");
-        const rows = [[...titles].map(el => el.textContent), ...shownNodes.map(nodeCsvRow)];
+        // Newer columns come last, so that the others keep their place.
+        const titles = document.querySelectorAll("#node-list th:not([data-new]) > [data-translate-lang]");
+        const newer = [
+            mv.t("battery", "Battery"),
+            mv.t("status", "Status"),
+            mv.t("first_heard", "First heard"),
+        ];
+        const rows = [
+            [...[...titles].map(el => el.textContent), ...newer],
+            ...shownNodes.map(nodeCsvRow),
+        ];
         // A Blob, not a data: URL: encodeURI() leaves "#" alone, which cut the file short at
         // the first "#" in any cell (node names such as "Big Rock Ridge #1").
         const blob = new Blob(["\uFEFF" + csvFromRows(rows)], { type: "text/csv;charset=utf-8" });

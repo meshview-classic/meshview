@@ -113,7 +113,7 @@ functions are in `ui.js`, under "The address":
 | | `role`, `channel`, `hw_model`, `firmware` | as in the drop-down | all |
 | | `days_active` | 1 to 14 | 3 |
 | | `online` | `1` hides offline nodes, whatever `days_active` says | off |
-| | `sort` | the `data-sort` name of a column | `last_seen_us`, newest first |
+| | `sort` | the `data-sort` name of a column, such as `battery_level` or `first_seen_us` | `last_seen_us`, newest first |
 | | `order` | `desc`, or `asc`, which is left out | `asc` with `sort`; alone it sorts by `short_name` |
 | `/chat`, `/firehose` | `channel` | channel name | all |
 | | `preset` | preset name, `unknown`; on `/firehose` only together with `channel` | all |
@@ -160,6 +160,9 @@ Live Map also saves its filters in the browser:
   `data-bs-theme="light"` around it, for its border. `mv.nodeColors(nodeId)` gives the colors alone.
 - Text on a color: `mv.textOn("#ffbf00")` gives black or white, by the rule that short names use. A port label outside of
   `mv.portHtml` takes both colors from `mv.portStyle(portnum)`.
+- What a node says about itself, on Nodes: its status stands below its name in `text-body-secondary`, in quotation marks, on one line
+  in a table and whole on a card, and nothing stands there without one. When most values of a column can be missing,
+  sort those last in both directions, as for the battery.
 - What a packet says: `mv.payloadText(packet)`, as plain text with a line break between lines. Never
   show `packet.payload` in its place, except as "Raw Payload" and in a CSV file. It puts the sender's
   text in quotation marks, so that it cannot pass for ours, except for normal text messages. Escape it

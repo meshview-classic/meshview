@@ -361,29 +361,33 @@
 
     /* ---------- Times: microseconds since 1970, in the browser's language and zone ---------- */
 
-    function formatDate(us, options) {
-        return Number(us) > 0 ? new Date(us / 1000).toLocaleString([], options) : mv.orMissing(null);
+    // The formatter is kept, because making one for each date slows long lists down.
+    function dateFormat(options) {
+        const format = new Intl.DateTimeFormat([], options);
+        return us => {
+            if (!(Number(us) > 0)) return mv.orMissing(null);
+            const date = new Date(us / 1000);
+            return Number.isNaN(date.getTime()) ? String(date) : format.format(date);
+        };
     }
 
-    mv.formatTime = us =>
-        formatDate(us, {
-            month: "numeric",
-            day: "numeric",
-            hour: "numeric",
-            minute: "2-digit",
-            second: "2-digit",
-        });
+    mv.formatTime = dateFormat({
+        month: "numeric",
+        day: "numeric",
+        hour: "numeric",
+        minute: "2-digit",
+        second: "2-digit",
+    });
 
-    mv.formatFullTime = us =>
-        formatDate(us, {
-            year: "numeric",
-            month: "long",
-            day: "numeric",
-            hour: "numeric",
-            minute: "2-digit",
-            second: "2-digit",
-            timeZoneName: "short",
-        });
+    mv.formatFullTime = dateFormat({
+        year: "numeric",
+        month: "long",
+        day: "numeric",
+        hour: "numeric",
+        minute: "2-digit",
+        second: "2-digit",
+        timeZoneName: "short",
+    });
 
     mv.timeHtml = us =>
         Number(us) > 0
