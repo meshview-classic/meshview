@@ -265,8 +265,8 @@ bash -c '
 | Tag | Description |
 |-----|-------------|
 | `latest` | Latest release |
-| `1.2.1` | A specific release |
-| `1.2`, `1` | Latest release of that version series |
+| `1.3.0` | A specific release |
+| `1.3`, `1` | Latest release of that version series |
 | `main` | Latest build from the main branch, may be unreleased |
 
 ## Updating
@@ -312,12 +312,12 @@ docker exec meshview /opt/venv/bin/alembic current
 
 Stop Meshview before you change the database, and run the command in a container of its own with the same
 volumes. Use the image your container has now, not the older one. For example, this is how you
-[go back to 1.1.0](CHANGELOG.md#going-back-to-110):
+[go back to 1.2.1](CHANGELOG.md#going-back-to-121-120-or-110):
 
 ```bash
 docker stop meshview
 docker run --rm --volumes-from meshview --entrypoint /opt/venv/bin/alembic \
-  ghcr.io/meshview-classic/meshview:1.2.1 downgrade 44612e74a798
+  ghcr.io/meshview-classic/meshview:1.3.0 downgrade c5e8a1f3d720
 ```
 
 `alembic` finds the database through the configuration file in the variable `MESHVIEW_CONFIG`, which the

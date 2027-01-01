@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## Meshview Classic 1.3.0 (January 1, 2027)
 
 This release shows more of what the Meshtastic apps show, for the whole network: who is online, who hears whom, and how good
 the signal was. It also closes a leak of private text, so it is recommended for everyone.
