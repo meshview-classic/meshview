@@ -12,6 +12,7 @@ from aiohttp import web
 from sqlalchemy import func, inspect, select, text
 from sqlalchemy.exc import DBAPIError
 
+import meshview.web  # noqa: F401  (sets up the API)
 from meshtastic.protobuf.mesh_pb2 import Position, RouteDiscovery, User
 from meshtastic.protobuf.mqtt_pb2 import MapReport, ServiceEnvelope
 from meshtastic.protobuf.portnums_pb2 import PortNum
@@ -246,6 +247,29 @@ async def test_contains(real_database):
     # SQLite cuts the pattern at a zero byte, which leaves "%needle": payloads ending in it.
     assert await found("needle\0zzz") == [2]
     assert await found("secretneedle") == []
+
+
+@pytest.mark.asyncio
+async def test_packets_without_a_time_are_not_listed(real_database):
+    """Very old databases have some. PostgreSQL put them before the newest."""
+    sent_us = hour_old_us()
+    port = PortNum.POSITION_APP
+    await add(
+        *(Packet(id=i, portnum=port, from_node_id=7, to_node_id=8) for i in (1, 2, 3)),
+        *(
+            Packet(id=i, portnum=port, from_node_id=7, to_node_id=8, import_time_us=sent_us + i)
+            for i in (4, 5)
+        ),
+    )
+
+    async def listed(**query):
+        answer = await get_json(api.api_packets, **query)
+        return [packet["id"] for packet in answer["packets"]]
+
+    assert await listed(limit="2") == [5, 4]
+    for query in ({}, {"portnum": "3"}, {"from_node_id": "7"}, {"node_id": "8"}):
+        assert await listed(**query) == [5, 4], query
+    assert await listed(packet_id="1") == [1]
 
 
 @pytest.mark.asyncio

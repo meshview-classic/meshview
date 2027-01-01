@@ -238,6 +238,9 @@ async def get_packets(
 
     async with database.async_session() as session:
         conditions = _packet_conditions(from_node_id, to_node_id, node_id, portnum, after, before)
+        # Only very old databases have packets without a time. PostgreSQL would put them first, and
+        # with "nulls last" it could not use the index.
+        conditions.append(Packet.import_time_us.is_not(None))
 
         # Case-insensitive substring search on payload (BLOB → TEXT)
         if contains:

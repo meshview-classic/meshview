@@ -59,6 +59,7 @@
 - `/api/traceroute/{packet_id}` has the new fields `snr_paths`, every reported way with the SNR of each hop in dB, and `preset` in `packet`.
 - `/api/channels` has the new parameter `portnum`: the channels of all stored packets of that type, with their number.
 - On PostgreSQL, a text filter with a zero byte (`%00`) no longer gives an error 500 in `/api/nodes`, `/api/stats`, `/api/stats/count` and `/api/stats/top`. It finds nothing, as on SQLite.
+- `/api/packets` and `/api/edges` leave out packets without a time, which only very old databases have. On PostgreSQL, they came before the newest ones. `packet_id=` still finds them.
 - `/health` no longer gives an error 500 if `backup_file` in the status file is not text. It is `null` then.
 - `/api/stats/count` answers an unknown `period_type` with status 400 instead of 500.
 

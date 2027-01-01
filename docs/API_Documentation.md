@@ -155,6 +155,7 @@ Notes
   number.
 - The text of a replayed Store & Forward message never shows: `payload` has `<hidden>` instead.
 - For `portnum=1` (text messages), packets are filtered to remove sequence-only payloads.
+- Packets without a time, which only very old databases have, are left out. `packet_id` still finds them.
 - `latest_import_time` is returned when available for incremental polling (microseconds).
 - `next_before` is only there for `portnum=1`, when older messages are stored. Use it as `before` for the next page. A page
   can be empty and still have it: sequence-only payloads are removed, and a search stops after 20,000 messages. Messages
