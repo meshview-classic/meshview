@@ -155,6 +155,7 @@ worked, never after a failed one. Without this line, or if it is empty or not a 
   other's backups.
 - **Incomplete backups** that a failed run of 1.2.0 or older left do not count and stay too. The log names them, so that you can
   delete them.
+- **Backups that Meshview cannot read,** for example because of their permissions, do not count and stay too. The log names them.
 - **To keep a daily backup for good,** rename it or move it to another folder.
 - The disk needs room for one more backup than you keep, and for the uncompressed copy.
 

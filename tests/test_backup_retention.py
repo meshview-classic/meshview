@@ -7,6 +7,7 @@ import errno
 import gzip
 import json
 import logging
+import os
 import shutil
 import sqlite3
 from contextlib import closing
@@ -317,6 +318,37 @@ def test_an_incomplete_backup_is_named_in_the_log(startdb, backups, tmp_path, ca
     incomplete = cut_off(backups)
     back_up(startdb, tmp_path, keep=1)
     assert any(incomplete in r.message and "incomplete" in r.message for r in caplog.records)
+
+
+def test_a_backup_that_cannot_be_read_is_named_in_the_log(
+    startdb, backups, tmp_path, monkeypatch, caplog
+):
+    locked = own(backups, "20260101")
+    linked = link(backups)
+    real = os.open
+
+    def refuse(path, *args, **kwargs):
+        if Path(path).name == locked:
+            raise PermissionError(errno.EACCES, "Permission denied")
+        return real(path, *args, **kwargs)
+
+    monkeypatch.setattr(startdb.os, "open", refuse)
+    status, new = back_up(startdb, tmp_path, keep=1)
+    assert status["status"] == "ok", status["error"]
+    assert {locked, linked, new} <= set(names(backups))
+    lines = [r.message for r in caplog.records if locked in r.message]
+    assert len(lines) == 1 and "Permission denied" in lines[0], lines
+    # A link is not Meshview's own backup.
+    assert not any(linked in r.message for r in caplog.records)
+
+
+@pytest.mark.parametrize("make", [a_folder, link])
+def test_what_is_no_file_is_not_opened_or_named(startdb, backups, tmp_path, caplog, make):
+    other = make(backups)
+    before = os.listdir("/dev/fd")
+    assert startdb.own_backups(tmp_path / "packets.db", backups) == []
+    assert len(os.listdir("/dev/fd")) == len(before)
+    assert not any(other in r.message for r in caplog.records)
 
 
 def test_nothing_is_deleted_before_the_new_backup_is_on_the_disk(

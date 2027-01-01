@@ -43,6 +43,15 @@ def test_health_reports_status_without_paths(monkeypatch, tmp_path):
     assert str(tmp_path) not in text and "/srv/" not in text
 
 
+@pytest.mark.parametrize("value", [5, True, 1.5, ["/srv/x.gz"], {"/srv/x": 1}])
+def test_health_answers_without_the_name_of_the_backup(monkeypatch, tmp_path, value):
+    write_status(tmp_path / "dbbackup.status.json", {"status": "ok", "backup_file": value})
+    _, backup = health_sections(monkeypatch, tmp_path)
+
+    assert backup["status"] == "ok"
+    assert backup["last_run"]["backup_file"] is None
+
+
 def test_health_errors_do_not_quote_paths(monkeypatch, tmp_path):
     (tmp_path / "dbcleanup.status.json").write_text("{not json", encoding="utf-8")
     write_status(

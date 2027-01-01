@@ -247,11 +247,15 @@ def _name_inside(path: Path) -> str | None:
     try:
         # O_NONBLOCK: opening a pipe would wait for its other end.
         descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
-        with open(descriptor, "rb") as file:
+        try:
             if not stat.S_ISREG(os.fstat(descriptor).st_mode):
                 return None
-            header = file.read(1024)
-    except OSError:
+            header = os.read(descriptor, 1024)
+        finally:
+            os.close(descriptor)
+    except OSError as e:
+        if e.errno != errno.ELOOP:  # a link
+            cleanup_logger.warning(f"{path.name} cannot be read: {e}. It stays and does not count.")
         return None
     # Method 8, and 8 as the only flag: a name follows the 10 bytes, up to a zero byte. Python
     # writes 255 as the system, the command gzip another number.

@@ -43,6 +43,7 @@
 - `/kiosk` no longer stops when a node has no channel. Before, its filters and the blinking of its dots did not work then. Channels with similar names, such as "Test" and "TEST", have a box each.
 - Nodes on phones: the arrow beside "Sort by" tells screen readers which way the list is sorted, and very long words wrap on the cards. "Loading nodes..." stays until the nodes are there, also if a filter changes meanwhile.
 - In the picture on the page of a traceroute, a link that there and back use in the same direction has two arrows. Before, one covered the other and its number.
+- With `backups_to_keep`, the log names a backup that Meshview cannot read. Such a file stays and does not count.
 - Packet types and hop numbers on light colors, such as yellow and orange, have black text. White was hard to read there.
 - Packet lists say "deleted" or "expired" beside such a waypoint, "No counts" for a Paxcounter packet without any, and "1 byte" instead of "1 bytes".
 
@@ -58,6 +59,7 @@
 - `/api/traceroute/{packet_id}` has the new fields `snr_paths`, every reported way with the SNR of each hop in dB, and `preset` in `packet`.
 - `/api/channels` has the new parameter `portnum`: the channels of all stored packets of that type, with their number.
 - On PostgreSQL, a text filter with a zero byte (`%00`) no longer gives an error 500 in `/api/nodes`, `/api/stats`, `/api/stats/count` and `/api/stats/top`. It finds nothing, as on SQLite.
+- `/health` no longer gives an error 500 if `backup_file` in the status file is not text. It is `null` then.
 - `/api/stats/count` answers an unknown `period_type` with status 400 instead of 500.
 
 ### Upgrading from 1.2.0 or 1.2.1
