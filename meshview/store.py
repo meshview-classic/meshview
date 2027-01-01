@@ -348,6 +348,18 @@ async def get_gateway_counts(packet_ids: list[int]) -> dict[int, int]:
 MAX_DIRECT_PACKETS = 1_000
 MAX_DIRECT_REPORTS = 10_000
 MAX_DIRECT_GATEWAYS = 100
+MAX_DIRECT_NODES = 100
+
+# A gateway received the packet without a relay, and by radio.
+IS_DIRECT = and_(
+    PacketSeen.hop_start > 0,
+    PacketSeen.hop_limit == PacketSeen.hop_start,
+    # Both are 0 if the packet did not come by radio.
+    or_(
+        func.coalesce(PacketSeen.rx_snr, 1) != 0,
+        func.coalesce(PacketSeen.rx_rssi, 1) != 0,
+    ),
+)
 
 
 async def get_direct_gateways(node_id: int):
@@ -375,16 +387,7 @@ async def get_direct_gateways(node_id: int):
             packets.c.import_time_us,
         )
         .join(packets, PacketSeen.packet_id == packets.c.id)
-        .where(
-            PacketSeen.node_id != node_id,
-            PacketSeen.hop_start > 0,
-            PacketSeen.hop_limit == PacketSeen.hop_start,
-            # Both are 0 if the packet did not come by radio.
-            or_(
-                func.coalesce(PacketSeen.rx_snr, 1) != 0,
-                func.coalesce(PacketSeen.rx_rssi, 1) != 0,
-            ),
-        )
+        .where(PacketSeen.node_id != node_id, IS_DIRECT)
         .order_by(packets.c.import_time_us.desc())
         .limit(MAX_DIRECT_REPORTS)
         .subquery()
@@ -416,6 +419,59 @@ async def get_direct_gateways(node_id: int):
     )
     # The names only for those listed: with thousands of made-up gateways, PostgreSQL can read all
     # nodes for each one.
+    newest = (
+        select(listed, Node.long_name, Node.short_name)
+        .outerjoin(Node, Node.node_id == listed.c.node_id)
+        .order_by(*order(listed))
+    )
+    async with database.async_session() as session:
+        rows = (await session.execute(newest)).all()
+        return (rows[0].total if rows else 0), rows
+
+
+async def get_directly_heard(gateway_id: int):
+    """The nodes that a gateway received without a relay, each with its newest such report.
+
+    Returns their number and the first of them, the newest report first. Its own packets do not
+    count, and neither does a report that no radio measured.
+    """
+    reports = (
+        # PostgreSQL would sort reports without a time first.
+        select(
+            PacketSeen.packet_id,
+            PacketSeen.rx_snr,
+            PacketSeen.rx_rssi,
+            PacketSeen.preset,
+            PacketSeen.import_time_us,
+        )
+        .where(PacketSeen.node_id == gateway_id, PacketSeen.import_time_us > 0, IS_DIRECT)
+        # The "+ 0" keeps PostgreSQL from using the index on the time: for a gateway that has no
+        # direct reports it would read those of all gateways.
+        .order_by((PacketSeen.import_time_us + 0).desc())
+        .limit(MAX_DIRECT_REPORTS)
+        .subquery()
+    )
+    age = func.row_number().over(
+        partition_by=Packet.from_node_id,
+        order_by=(reports.c.import_time_us.desc(), reports.c.packet_id.desc()),
+    )
+    by_age = (
+        select(reports, Packet.from_node_id.label("node_id"), age.label("age"))
+        .join(Packet, Packet.id == reports.c.packet_id)
+        .where(Packet.from_node_id != gateway_id)
+        .subquery()
+    )
+
+    def order(rows):
+        return rows.c.import_time_us.desc(), rows.c.packet_id.desc()
+
+    listed = (
+        select(by_age, func.count().over().label("total"))
+        .where(by_age.c.age == 1)
+        .order_by(*order(by_age))
+        .limit(MAX_DIRECT_NODES)
+        .subquery()
+    )
     newest = (
         select(listed, Node.long_name, Node.short_name)
         .outerjoin(Node, Node.node_id == listed.c.node_id)

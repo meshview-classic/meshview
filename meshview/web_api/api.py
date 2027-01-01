@@ -1359,6 +1359,20 @@ async def api_stats_ports(request):
     return web.json_response({"node_id": node_id, "times": times, "ports": ports})
 
 
+def _direct_row(row):
+    """A node in the two lists of direct reports. It says nothing about the packet, because that can
+    be a direct message."""
+    return {
+        "node_id": row.node_id,
+        "long_name": row.long_name,
+        "short_name": row.short_name,
+        "rx_snr": finite_or_none(row.rx_snr),
+        "rx_rssi": row.rx_rssi,
+        "preset": row.preset,
+        "import_time_us": row.import_time_us,
+    }
+
+
 @routes.get("/api/node/{node_id}/heard_directly_by")
 async def api_node_heard_directly_by(request):
     """The gateways that received a node without a relay, each with its newest such report."""
@@ -1368,24 +1382,19 @@ async def api_node_heard_directly_by(request):
     except Exception:
         logger.exception("Error in /api/node/{node_id}/heard_directly_by")
         return web.json_response({"error": "Internal server error"}, status=500)
-    return web.json_response(
-        {
-            "total": total,
-            # Without anything about the packets, because they can be direct messages.
-            "gateways": [
-                {
-                    "node_id": gateway.node_id,
-                    "long_name": gateway.long_name,
-                    "short_name": gateway.short_name,
-                    "rx_snr": finite_or_none(gateway.rx_snr),
-                    "rx_rssi": gateway.rx_rssi,
-                    "preset": gateway.preset,
-                    "import_time_us": gateway.import_time_us,
-                }
-                for gateway in gateways
-            ],
-        }
-    )
+    return web.json_response({"total": total, "gateways": [_direct_row(row) for row in gateways]})
+
+
+@routes.get("/api/node/{node_id}/hears_directly")
+async def api_node_hears_directly(request):
+    """The nodes that a gateway received without a relay, each with its newest such report."""
+    node_id = _match_int(request, "node_id")
+    try:
+        total, nodes = await store.get_directly_heard(node_id)
+    except Exception:
+        logger.exception("Error in /api/node/{node_id}/hears_directly")
+        return web.json_response({"error": "Internal server error"}, status=500)
+    return web.json_response({"total": total, "nodes": [_direct_row(row) for row in nodes]})
 
 
 # The telemetry that the charts of a node show: block -> its name in the answer and its fields.

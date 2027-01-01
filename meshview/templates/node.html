@@ -33,15 +33,22 @@
     }
     .node-info .mv-card > div { padding: 2px 0; }
     .node-info strong { color: #9fd4ff; }
-    #node-values, #heard-directly { grid-template-columns: minmax(0, 1fr); }
+    #node-values, #direct-reports > div { grid-template-columns: minmax(0, 1fr); }
+    /* Side by side where both fit. */
+    #direct-reports {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+        align-items: start;
+        gap: 0 12px;
+    }
     #value-list {
         display: flex;
         flex-wrap: wrap;
         gap: 0 28px;
     }
     #value-list > div { min-width: 0; }
-    #heard-directly .mv-wrap { margin-top: 6px; }
-    #heard-more { margin-top: 10px; }
+    #direct-reports .mv-wrap { margin-top: 6px; }
+    #direct-reports button { margin-top: 10px; }
 
     #map {
         height: 400px;
@@ -161,24 +168,31 @@
     </div>
 </div>
 
-<div class="node-info" id="heard-directly" hidden>
+{#- The rows of both come from nodes of the mesh, each with a signal and a time. #}
+{%- macro direct_reports(name, column) %}
+<div class="node-info" id="{{ name }}-directly" hidden>
     <div class="mv-card">
-        <div id="heard-head"><strong><span data-translate-lang="heard_directly_by">Heard directly by</span>:</strong> <span id="heard-count"></span></div>
+        <div id="{{ name }}-head"><strong>{{ caller() }}:</strong> <span id="{{ name }}-count"></span></div>
         <div class="mv-wrap">
             <table class="mv-table">
                 <thead>
                     <tr>
-                        <th data-translate-lang="gateway">Gateway</th>
+                        {{ column }}
                         <th data-translate-lang="snr">SNR</th>
                         <th data-translate-lang="time">Time</th>
                     </tr>
                 </thead>
-                <tbody id="heard-rows"></tbody>
+                <tbody id="{{ name }}-rows"></tbody>
             </table>
         </div>
-        <button type="button" id="heard-more" class="btn btn-sm btn-outline-secondary text-light" hidden></button>
-        <div class="text-body-secondary" id="heard-note" hidden></div>
+        <button type="button" id="{{ name }}-more" class="btn btn-sm btn-outline-secondary text-light" hidden></button>
+        <div class="text-body-secondary" id="{{ name }}-note" hidden></div>
     </div>
+</div>
+{%- endmacro %}
+<div id="direct-reports">
+    {% call direct_reports("heard", '<th data-translate-lang="gateway">Gateway</th>' | safe) %}<span data-translate-lang="heard_directly_by">Heard directly by</span>{% endcall %}
+    {% call direct_reports("hears", '<th data-translate-lang="node">Node</th>' | safe) %}<span data-translate-lang="hears_directly">Hears directly</span>{% endcall %}
 </div>
 
 <div id="map"></div>
@@ -503,72 +517,102 @@ document.addEventListener("DOMContentLoaded", async () => {
         byId("node-values").hidden = false;
     }
 
-    /* ---------- The gateways that heard the node directly ---------- */
+    /* ---------- Who heard whom without a relay ---------- */
 
-    const HEARD_ROWS = 10; // more are on click
+    const DIRECT_ROWS = 10; // more are on click
 
-    function showHeardNote(text) {
-        byId("heard-head").hidden = byId("heard-directly").querySelector(".mv-wrap").hidden = true;
-        byId("heard-note").textContent = text;
-        byId("heard-note").hidden = byId("heard-directly").hidden = false;
-    }
-
-    async function loadGateways() {
-        // The address can name a node that cannot exist, or in a way that the server refuses, such as 0x10.
-        if (!/^-?\d+$/.test(nodeId) || !Number.isSafeInteger(Number(nodeId))) return;
-        let heard;
+    // Fills the box `name` with what `load` gives. `texts` are its count, explanation and the line for
+    // an empty list or a failed request. The line shows only if `isExpected(failed)` says so.
+    async function loadDirect(name, load, texts, isExpected) {
+        const part = id => byId(`${name}-${id}`);
+        const showNote = async text => {
+            if (!(await isExpected(text === texts.failed))) return;
+            part("head").hidden = part("directly").querySelector(".mv-wrap").hidden = true;
+            part("note").textContent = text;
+            part("note").hidden = part("directly").hidden = false;
+        };
+        let total, reports;
         try {
-            heard = await mv.fetchJson(`/api/node/${encodeURIComponent(nodeId)}/heard_directly_by`);
+            [total, reports] = await load();
         } catch (error) {
-            console.error("Failed to load the gateways that heard the node:", error);
-            showHeardNote(mv.t("gateways_failed", "Couldn't load the gateways."));
-            return;
+            console.error(`Failed to load the direct reports (${name}):`, error);
+            return showNote(texts.failed);
         }
-        const { total, gateways } = heard;
-        if (!gateways.length) {
-            // Without details the page says so already.
-            if (!(await details)) return;
-            showHeardNote(
-                mv.t(
-                    "heard_directly_none",
-                    "No direct reports from other gateways in the latest packets of this node."
-                )
-            );
-            return;
-        }
-        byId("heard-count").textContent = mv.plural("gateways_n", total, { one: "{n} gateway", other: "{n} gateways" });
-        mv.explain(
-            byId("heard-head").querySelector("strong span"),
-            mv.t(
-                "heard_directly_help",
-                "Gateways that received this node without a relay in between. Others may hear it too: Meshview knows only what gateways report."
-            )
-        );
-        const rows = byId("heard-rows");
-        const show = shown => (rows.innerHTML = shown.map(heardRow).join(""));
-        show(gateways.slice(0, HEARD_ROWS));
-        const more = byId("heard-more");
-        if (gateways.length > HEARD_ROWS) {
+        if (!reports.length) return showNote(texts.none);
+        part("count").textContent = texts.count(total);
+        mv.explain(part("head").querySelector("strong span"), texts.help);
+        const rows = part("rows");
+        const show = shown => (rows.innerHTML = shown.map(directRow).join(""));
+        show(reports.slice(0, DIRECT_ROWS));
+        const more = part("more");
+        if (reports.length > DIRECT_ROWS) {
             more.textContent = (
-                total > gateways.length
+                total > reports.length
                     ? mv.t("show_newest_n", "Show the newest {n}")
                     : mv.t("show_all_n", "Show all {n}")
-            ).replace("{n}", gateways.length);
+            ).replace("{n}", reports.length);
             more.hidden = false;
             more.addEventListener("click", () => {
-                show(gateways);
+                show(reports);
                 more.hidden = true;
-                rows.rows[HEARD_ROWS].querySelector("a").focus();
+                rows.rows[DIRECT_ROWS].querySelector("a").focus();
             });
         }
-        byId("heard-directly").hidden = false;
+        part("directly").hidden = false;
     }
 
-    function heardRow(gateway) {
-        const { rx_snr: snr, rx_rssi: rssi, preset, import_time_us: time } = gateway;
+    function loadDirectReports() {
+        // The address can name a node that cannot exist, or in a way that the server refuses, such as 0x10.
+        if (!/^-?\d+$/.test(nodeId) || !Number.isSafeInteger(Number(nodeId))) return;
+        const url = `/api/node/${encodeURIComponent(nodeId)}`;
+        loadDirect(
+            "heard",
+            async () => {
+                const { total, gateways } = await mv.fetchJson(`${url}/heard_directly_by`);
+                return [total, gateways];
+            },
+            {
+                count: total => mv.plural("gateways_n", total, { one: "{n} gateway", other: "{n} gateways" }),
+                help: mv.t(
+                    "heard_directly_help",
+                    "Gateways that received this node without a relay in between. Others may hear it too: Meshview knows only what gateways report."
+                ),
+                none: mv.t(
+                    "heard_directly_none",
+                    "No direct reports from other gateways in the latest packets of this node."
+                ),
+                failed: mv.t("gateways_failed", "Couldn't load the gateways."),
+            },
+            // Without details the page says so already.
+            async failed => failed || (await details)
+        );
+        loadDirect(
+            "hears",
+            async () => {
+                const { total, nodes } = await mv.fetchJson(`${url}/hears_directly`);
+                return [total, nodes];
+            },
+            {
+                count: total => mv.plural("nodes_n", total, { one: "{n} node", other: "{n} nodes" }),
+                help: mv.t(
+                    "hears_directly_help",
+                    "Nodes that this gateway received without a relay in between, by its latest reports."
+                ),
+                none: mv.t(
+                    "hears_directly_none",
+                    "This gateway has not reported any node that it received directly."
+                ),
+                failed: mv.t("hears_directly_failed", "Couldn't load the nodes."),
+            },
+            async () => (await details)?.is_mqtt_gateway
+        );
+    }
+
+    function directRow(report) {
+        const { rx_snr: snr, rx_rssi: rssi, preset, import_time_us: time } = report;
         return `
             <tr>
-                <td class="mv-gateway">${mv.gatewayHtml(gateway)}</td>
+                <td class="mv-gateway">${mv.gatewayHtml(report)}</td>
                 <td>${mv.signalHtml(snr, rssi, preset)}</td>
                 <td><span title="${escapeHtml(mv.formatFullTime(time))}">${escapeHtml(mv.timeAgo(time))}</span></td>
             </tr>`;
@@ -1293,7 +1337,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     loadPackets();
     details = loadNode();
     // After the details, which would have to wait for them.
-    loadGateways();
+    loadDirectReports();
     loadCharts(["battery_voltage", "air_channel", "environment"], loadTelemetry).then(() => setNow(Date.now()));
     loadMap(await details); // its pop-ups show the details
 });

@@ -210,6 +210,26 @@
 </div>
 
 
+<!------------------------------ HEARS DIRECTLY ------------------------------>
+<h2>/api/node/{node_id}/hears_directly</h2>
+
+<div class="endpoint">
+    <span class="method get">GET</span>
+    <span class="path">/api/node/&lt;node_id&gt;/hears_directly</span>
+    <p>Returns the nodes that a gateway received without a relay in between, each with its newest such report
+    among the latest 10,000 direct reports of the gateway. The newest report comes first. <code>total</code> counts
+    them, <code>nodes</code> lists up to 100. The gateway's own packets do not count. The list is empty for a node that has
+    reported nothing, such as one that is no gateway.</p>
+
+    <div class="example">
+        <b>Example:</b><br>
+        <code>/api/node/456/hears_directly</code><br>
+        <code>{"total": 1, "nodes": [{"node_id": 123, "long_name": "Harbor Home", "short_name": "HOME", "rx_snr": 5.0,
+        "rx_rssi": -90, "preset": "LongFast", "import_time_us": 1736370123456789}]}</code>
+    </div>
+</div>
+
+
 <!------------------------------ NODE TELEMETRY ------------------------------>
 <h2>/api/node/{node_id}/telemetry</h2>
 

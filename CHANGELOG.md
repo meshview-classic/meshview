@@ -24,6 +24,7 @@
 - Nodes can be sorted by battery and "First heard", also on phones. Nodes without a value stay at the end. The CSV file has three new columns after the old ones: battery, status and "First heard".
 - The page of a node shows its latest battery, voltage, uptime and channel load as text, with their age. Before, they were only in the charts, which are closed on phones. A node on external power says "Powered". Values that a node does not send are left out, and old ones stay with their age. "Channel Utilization" and "Air Util Tx" are explained on hover or tap.
 - The page of a node shows "Heard directly by": the gateways that received it without a relay in between, each with the signal and time of its newest report. It looks at the latest 1,000 packets of the node, and the node's own gateway does not count. An empty list does not mean that nobody hears the node, because Meshview knows only what gateways report.
+- The page of a gateway shows "Hears directly": the nodes that it received without a relay in between, each with the signal and time of its newest report. It looks at the latest 10,000 direct reports of the gateway.
 - The charts "Battery & Voltage", "Air & Channel Utilization" and "Environment Metrics" on the page of a node have times to scale. Where readings are missing, the line stops, also after the last reading. A gap means only that Meshview has no reading. As in the Android app, a gap is more than 3 times the usual spacing, and more than 5 minutes.
 - They show the last 7 days, and a drop-down offers 24 hours and all that is stored. Before, they showed the newest 50 telemetry packets, often less than a day. The address keeps the choice as `charts_days`. The CSV files have the same columns, the chosen time, and rows only for readings of that chart.
 - The chart "Neighbors" has the same times, gaps and choice of time. A neighbor that is missing from a report has a gap in its line.
@@ -55,6 +56,7 @@
 - `/api/packets` has the new field `gateways`: how many gateways reported the packet, without the sender's own. It is `null` for map reports.
 - `/api/packets_seen/{packet_id}` has the new fields `long_name` and `short_name`: the names of the gateway.
 - The new `/api/node/{node_id}/heard_directly_by` lists the gateways that received a node without a relay, each with the signal and time of its newest report.
+- The new `/api/node/{node_id}/hears_directly` lists the nodes that a gateway received without a relay, in the same way.
 - The new `/api/node/{node_id}/telemetry` gives the battery, voltage, channel load, temperature, humidity and pressure that a node sent, as numbers with their time.
 - `/api/traceroute/{packet_id}` has the new fields `snr_paths`, every reported way with the SNR of each hop in dB, and `preset` in `packet`.
 - `/api/channels` has the new parameter `portnum`: the channels of all stored packets of that type, with their number.

@@ -532,6 +532,40 @@ Notes
 
 ---
 
+### GET `/api/node/{node_id}/hears_directly`
+Returns the nodes that a gateway received without a relay in between, each with its newest such report.
+
+Path Parameters
+- `node_id` (required, int): Node ID of the gateway.
+
+Response Example
+```json
+{
+  "total": 1,
+  "nodes": [
+    {
+      "node_id": 123,
+      "long_name": "Harbor Home",
+      "short_name": "HOME",
+      "rx_snr": 5.0,
+      "rx_rssi": -90,
+      "preset": "LongFast",
+      "import_time_us": 1736370123456789
+    }
+  ]
+}
+```
+
+Notes
+- Looks at the latest 10,000 direct reports of the gateway. What counts as direct is the same as for `heard_directly_by`, and the
+  gateway's own packets do not count.
+- The newest report comes first. `import_time_us` is when it arrived.
+- `total` counts the nodes of those reports, and `nodes` lists up to 100 of them.
+- `long_name` and `short_name` come from the node, so escape them. They, `rx_snr`, `rx_rssi` and `preset` are `null` when unknown.
+- The list is empty for a node that has reported nothing, such as one that is no gateway.
+
+---
+
 ### GET `/api/node/{node_id}/telemetry`
 Returns the device and environment metrics that a node sent, as numbers, for charts.
 
