@@ -40,7 +40,7 @@
 - The log warns when the daily backup does not work: after each failed one, and at the start if the last one failed or the last good one is more than 2 days old. It says when the last good backup was. Before, only the reason of the failure was there.
 - The daily backup checks its copy of the database. If the copy is damaged, the backup counts as failed. Before, a damaged database was backed up as if all was well.
 - The legends of `/heatmap` and `/kiosk` no longer cover the credit of the map, and `/kiosk` names OpenStreetMap. The boxes to tick in the layer list of Live Map are white like the list.
-- `/kiosk` no longer stops when a node has no channel. Before, its filters and the blinking of its dots did not work then. Channels with similar names, such as "Test" and "TEST", have a box each.
+- `/kiosk` no longer stops when a node has no channel. Before, its filters and the blinking of its dots did not work then. Channels with similar names, such as "Test" and "TEST", have a box each. A channel that you hide stays hidden, also if no node was on it for a while.
 - Nodes on phones: the arrow beside "Sort by" tells screen readers which way the list is sorted, and very long words wrap on the cards. "Loading nodes..." stays until the nodes are there, also if a filter changes meanwhile.
 - In the picture on the page of a traceroute, a link that there and back use in the same direction has two arrows. Before, one covered the other and its number.
 - With `backups_to_keep`, the log names a backup that Meshview cannot read. Such a file stays and does not count.

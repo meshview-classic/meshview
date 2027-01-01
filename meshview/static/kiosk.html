@@ -159,17 +159,17 @@ body { margin: 0; font-family: monospace; background: #121212; color: #eee; }
         boxes.forEach((checkbox,channel)=>{
             markers.get(channel).forEach(({marker})=>marker.setStyle({fillOpacity: checkbox.checked?1:0}));
         });
-        localStorage.setItem('meshview_map_filters', JSON.stringify({
-            channels: Object.fromEntries([...boxes].map(([channel,checkbox])=>[channel, checkbox.checked]))
-        }));
+        boxes.forEach((checkbox,channel)=>choices.set(channel, checkbox.checked));
+        localStorage.setItem('meshview_map_filters', JSON.stringify({channels: Object.fromEntries(choices)}));
     }
 
     boxes.forEach(checkbox=>checkbox.addEventListener("change",updateMarkers));
 
-    // Load saved filters
+    // Load saved filters. Hidden channels that no node on the map uses right now stay remembered.
     const savedFilters=JSON.parse(localStorage.getItem('meshview_map_filters')||'{}');
-    Object.entries(savedFilters.channels||{}).forEach(([channel,checked])=>{
-        if(boxes.has(channel)) boxes.get(channel).checked=checked;
+    const choices = new Map(Object.entries(savedFilters.channels||{}).filter(([,checked])=>!checked));
+    choices.forEach((checked,channel)=>{
+        if(boxes.has(channel)) boxes.get(channel).checked=false;
     });
     updateMarkers();
 
