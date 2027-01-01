@@ -160,12 +160,12 @@
     },
 
   "map": {
-  "panel_title": "Filters and signs",
+  "panel_title": "Filters and legend",
   "panel_channels": "Channels",
   "panel_nodes": "Nodes",
-  "panel_signs": "Signs",
+  "panel_signs": "Legend",
   "sign_router": "Router",
-  "sign_node": "Other node",
+  "sign_node": "Other nodes",
   "sign_spot": "Several nodes at one spot",
   "position": "Position",
   "show_routers_only": "Show Routers Only",

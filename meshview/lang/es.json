@@ -171,7 +171,7 @@
   "panel_nodes": "Nodos",
   "panel_signs": "Leyenda",
   "sign_router": "Router",
-  "sign_node": "Otro nodo",
+  "sign_node": "Otros nodos",
   "sign_spot": "Varios nodos en un mismo punto",
   "position": "Posición",
   "filter_routers_only": "Mostrar solo enrutadores",
