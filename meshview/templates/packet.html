@@ -6,6 +6,7 @@
 
 {% block head %}
 <script src="{{ static_url('portmaps.js') }}"></script>
+<script src="{{ static_url('map.js') }}"></script>
 {% endblock %}
 
 {% block css %}
@@ -35,27 +36,6 @@
         border: 1px solid #333;
         border-radius: 6px;
     }
-    .source-marker {
-        width: 24px;
-        height: 24px;
-        background: rgba(255,0,0,0.55);
-        border: 3px solid #ff0000;
-        border-radius: 50%;
-        box-shadow: 0 0 6px rgba(255,0,0,0.7);
-    }
-    .hop-marker div {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        width: 24px;
-        height: 24px;
-        border: 2px solid rgba(0,0,0,0.35);
-        border-radius: 50%;
-        box-shadow: 0 0 5px rgba(0,0,0,0.45);
-        font-size: 11px;
-        font-weight: 700;
-    }
-
     #seen { margin-top: 20px; }
     #seen h2 { font-size: 1rem; }
     #seen-count { color: #4da6ff; }
@@ -73,6 +53,7 @@
 <div id="packet-card" class="mv-card" hidden></div>
 
 <div id="map" hidden></div>
+<p class="mv-empty" id="no-positions" data-translate-lang="no_positions" hidden>None of these nodes has sent a position.</p>
 
 <section id="seen" hidden>
     <h2>📡 <span data-translate-lang="seen_by">Seen By</span> <span id="seen-count"></span></h2>
@@ -126,11 +107,13 @@
     }
 
     // Without the names the ids are shown. "Seen By" is main content: null means it failed.
+    let positionsKnown = true; // false when they failed to load, which is not the same as none
     const [nodes, seen] = await Promise.all([
         mv.fetchJson("/api/nodes").then(
             data => data.nodes,
             error => {
                 console.error("Failed to load the node names:", error);
+                positionsKnown = false;
                 return [];
             }
         ),
@@ -145,7 +128,6 @@
     ]);
     const nodeLookup = Object.fromEntries(nodes.map(n => [n.node_id, n]));
     const nodeName = id => nodeLookup[id]?.long_name || id;
-    const portName = window.PORT_LABEL_MAP[p.portnum] || "Unknown";
 
     /* ---------- The packet ---------- */
 
@@ -201,40 +183,36 @@
     status.hidden = true;
     card.hidden = false;
 
-    /* ---------- Map with the sender ---------- */
+    /* ---------- Map: the sender and the gateways ---------- */
 
-    byId("map").hidden = false;
-    const map = L.map("map");
-    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19 }).addTo(map);
-    const bounds = [];
+    const sender = nodeLookup[p.from_node_id] || { node_id: p.from_node_id };
+    const source = lat && lon ? [lat, lon] : mapKit.latLng(sender);
+    const points = [];
 
-    let srcLat = lat;
-    let srcLon = lon;
-    const sender = nodeLookup[p.from_node_id];
-    if ((!srcLat || !srcLon) && sender?.last_lat && sender.last_long) {
-        srcLat = sender.last_lat / 1e7;
-        srcLon = sender.last_long / 1e7;
+    // Of a rounded position only how rough it is, never numbers that look exact.
+    function addPoint(node, position, point, more = "") {
+        const radius = mv.positionRadius(...position.map(value => Math.round(value * 1e7)));
+        const text = radius ? mv.withinText(radius) : position.map(value => value.toFixed(6)).join(", ");
+        const popup = mv.nodePopupHtml(node, more + mv.popupLine(mv.t("position", "Position"), text));
+        points.push({ node, position, radius, popup, ...point });
     }
 
-    if (srcLat && srcLon) {
-        bounds.push([srcLat, srcLon]);
-        const icon = L.divIcon({
-            html: '<div class="source-marker"></div>',
-            className: "",
-            iconSize: [26, 26],
-            iconAnchor: [13, 13],
-        });
-        L.marker([srcLat, srcLon], { icon, zIndexOffset: 9999 }).addTo(map).bindPopup(`
-            <div style="font-size:0.9em">
-                <b>${mv.t("packet_source", "Packet Source")}</b><br>
-                ${mv.t("lat", "Lat")}: ${srcLat.toFixed(6)}<br>
-                ${mv.t("lon", "Lon")}: ${srcLon.toFixed(6)}<br>
-                ${mv.t("from_node", "From Node")}: ${escapeHtml(nodeName(p.from_node_id))}<br>
-                ${mv.t("channel", "Channel")}: ${escapeHtml(mv.orMissing(p.channel))}<br>
-                ${mv.t("port", "Port")}: ${portName} (${p.portnum})
-            </div>`);
-    } else {
-        map.setView([0, 0], 2);
+    if (source) addPoint(sender, source, { color: mapKit.CHOSEN_COLOR, chosen: true });
+
+    function showMap() {
+        if (!points.length) {
+            byId("no-positions").hidden = !(positionsKnown && seen);
+            return;
+        }
+        byId("map").hidden = false;
+        const map = mapKit.create("map").setView(points[0].position, 13);
+        const shown = mapKit.points(map);
+        shown.show(points);
+        mapKit.legend(map)([
+            source && { text: mv.t("sender", "Sender"), color: mapKit.CHOSEN_COLOR },
+            points.some(({ sign }) => sign) && { text: mv.t("hops", "Hops"), color: HOP_COLORS[1], sign: "1" },
+        ].filter(Boolean));
+        mapKit.keepFitted(map, shown.bounds, 13).fit();
     }
 
     /* ---------- Seen By: the gateways, grouped by hops ---------- */
@@ -245,46 +223,17 @@
         "#87d957", "#57d9c4", "#3db2ff", "#1e63ff",
     ];
 
-    function distanceKm(lat1, lon1, lat2, lon2) {
-        const radians = degrees => (degrees * Math.PI) / 180;
-        const a =
-            Math.sin(radians(lat2 - lat1) / 2) ** 2 +
-            Math.cos(radians(lat1)) * Math.cos(radians(lat2)) *
-                Math.sin(radians(lon2 - lon1) / 2) ** 2;
-        return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-    }
-
+    // Each gateway once, with its shortest way: `seen` comes from 0 hops upwards.
     function addGateway(s, hops) {
         const node = nodeLookup[s.node_id];
-        if (!node?.last_lat || !node.last_long) return;
-        const position = [node.last_lat / 1e7, node.last_long / 1e7];
-        bounds.push(position);
-
-        let distance = "";
-        if (srcLat && srcLon) {
-            const km = distanceKm(srcLat, srcLon, ...position);
-            distance = `${mv.t("distance", "Distance")}:
-                ${km.toFixed(1)} km / ${(km * 0.621371).toFixed(1)} mi<br>`;
-        }
+        const position = mapKit.latLng(node);
+        if (!position || s.node_id === p.from_node_id || points.some(point => point.node === node)) return;
         const color = HOP_COLORS[Math.min(hops, HOP_COLORS.length - 1)];
-        const icon = L.divIcon({
-            html: `<div style="background:${color};color:${mv.textOn(color)}">${hops}</div>`,
-            className: "hop-marker",
-            iconSize: [24, 24],
-            iconAnchor: [12, 12],
-        });
-        L.marker(position, { icon }).addTo(map).bindPopup(`
-            <div style="font-size:0.9em">
-                <b>${escapeHtml(nodeName(s.node_id))}</b><br>
-                ${mv.t("node_id_short", "Node ID")}: <a href="/node/${s.node_id}">${s.node_id}</a><br>
-                ${mv.t("hw", "HW")}: ${escapeHtml(mv.orMissing(node.hw_model))}<br>
-                ${mv.t("channel", "Channel")}: ${escapeHtml(mv.orMissing(s.channel))}<br>
-                ${distance}<br>
-                <b>${mv.t("signal", "Signal")}</b><br>
-                RSSI: ${mv.orMissing(s.rx_rssi)}<br>
-                SNR: ${mv.signalHtml(s.rx_snr, s.rx_rssi, s.preset)}<br><br>
-                <b>${mv.t("hops", "Hops")}</b>: ${hops}/${mv.orMissing(s.hop_start)}
-            </div>`);
+        addPoint(node, position, { color, sign: String(hops) }, `
+            ${mv.popupLine(mv.t("hops", "Hops"), `${hops}/${mv.orMissing(s.hop_start)}`)}
+            <b>SNR:</b> ${mv.signalHtml(s.rx_snr, s.rx_rssi, s.preset)}<br>
+            ${mv.popupLine("RSSI", String(mv.orMissing(s.rx_rssi)))}
+            ${source ? mv.popupLine(mv.t("distance", "Distance"), mv.distance(L.latLng(source).distanceTo(position))) : ""}`);
     }
 
     // The node that passed the packet on to a gateway: the last byte of its ID, which is all that
@@ -343,7 +292,7 @@
         section.hidden = false;
     }
 
-    if (bounds.length) map.fitBounds(bounds, { padding: [40, 40], maxZoom: 13 });
+    showMap();
 })();
 </script>
 {% endblock %}

@@ -111,6 +111,7 @@
 <script src="/static/vendor/echarts-5.5.0/dist/echarts.min.js"></script>
 <script src="/static/vendor/qrcodejs-1.0.0/qrcode.min.js"></script>
 <script src="{{ static_url('portmaps.js') }}"></script>
+<script src="{{ static_url('map.js') }}"></script>
 {% endblock %}
 
 {% block body %}
@@ -620,55 +621,29 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     /* ---------- Map ---------- */
 
+    const TRACK_COLOR = "#052152";
+
     let map;
-    const markers = []; // and the circle: what the map has to show
+    let fitting; // keeps the map fitted until the visitor moves it
 
     function initMap() {
-        map = L.map("map", { preferCanvas: true }).setView([37.7749, -122.4194], 8);
-        L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-            attribution: "&copy; OpenStreetMap",
-        }).addTo(map);
-        L.control.scale({ position: "bottomleft", metric: true, imperial: true }).addTo(map);
+        map = mapKit.create("map", { preferCanvas: true }).setView([37.7749, -122.4194], 8);
     }
 
     // How far the node can be from a point of the map, or null if the position is exact.
     const radiusAt = ([latitude, longitude]) =>
         mv.positionRadius(Math.round(latitude * 1e7), Math.round(longitude * 1e7));
 
-    // `position` is the point under the pop-up. The node's own one can come from a map report, which
-    // is rounded in another way.
-    function mapPopupHtml(node, position) {
-        const line = (label, text) => `<b>${escapeHtml(label)}:</b> ${escapeHtml(mv.orMissing(text || null))}<br>`;
+    // A point of the map. `position` is where it stands: the node's own one can come from a map
+    // report, which is rounded in another way.
+    function mapPoint(node, position, color, chosen = false) {
         const radius = radiusAt(position);
-        const within = radius && mv.t("position_within", "within {distance}").replace("{distance}", mv.distance(radius));
-        return `
-            <div data-bs-theme="light" style="font-size:0.9em">
-                <a href="/node/${node.node_id}" style="color:inherit; text-decoration:underline;">
-                    <b>${escapeHtml(node.long_name || node.short_name || node.node_id)}</b>
-                </a>
-                ${mv.shortNameHtml(node.node_id, node.short_name)}<br>
-                ${line(mv.t("node_id", "Node ID"), node.node_id)}
-                ${line(mv.t("hw_model", "Hardware Model"), node.hw_model)}
-                ${within ? line(mv.t("position", "Position"), within) : ""}
-                ${line(mv.t("channel", "Channel"), node.channel)}
-                ${line(mv.t("role", "Role"), mv.roleName(node.role))}
-                ${line(mv.t("firmware", "Firmware"), node.firmware)}
-                <b>${escapeHtml(mv.t("last_update", "Last heard"))}:</b> ${lastHeardHtml(node)}<br>
-                ${line(mv.t("first_update", "First heard"), mv.formatFullTime(node.first_seen_us))}
-            </div>`;
-    }
-
-    function addMarker(position, color, popupHtml) {
-        const style = { radius: 6, color, fillColor: color, fillOpacity: 1 };
-        markers.push(L.circleMarker(position, style).addTo(map).bindPopup(popupHtml));
-    }
-
-    // As on Live Map: a rounded position is somewhere in this circle.
-    function addCircle(position) {
-        const radius = radiusAt(position);
-        if (!radius || radius > mv.MAX_CIRCLE_METERS) return;
-        const style = { radius, color: "red", weight: 2, fillOpacity: 0.15, interactive: false };
-        markers.push(L.circle(position, style).addTo(map).bringToBack());
+        const more = [
+            radius && mv.popupLine(mv.t("position", "Position"), mv.withinText(radius)),
+            mv.popupLine(mv.t("firmware", "Firmware"), node.firmware),
+            mv.popupLine(mv.t("first_update", "First heard"), mv.formatFullTime(node.first_seen_us)),
+        ];
+        return { node, position, color, chosen, radius, popup: mv.nodePopupHtml(node, more.filter(Boolean).join("")) };
     }
 
     // The node's latest positions, oldest first.
@@ -709,34 +684,40 @@ document.addEventListener("DOMContentLoaded", async () => {
         byId("coverage").hidden = byId("coverage-help").hidden = !ownPosition;
         const first = track[0];
         const latest = track.at(-1);
-        L.polyline(track, { color: "#052152", weight: 2 }).addTo(map);
-        addMarker(first, "green", node ? mapPopupHtml(node, first) : escapeHtml(mv.t("track_start", "Start")));
-        addMarker(latest, "red", node ? mapPopupHtml(node, latest) : escapeHtml(mv.t("track_latest", "Latest")));
-        addCircle(latest);
-        fitMap();
+        const shown = node || { node_id: nodeId };
+        const moved = first.join() !== latest.join();
+        const travelled = track.some(position => position.join() !== latest.join());
+        const own = [mapPoint(shown, latest, mapKit.CHOSEN_COLOR, true)];
+        if (moved) own.push(mapPoint(shown, first, "green"));
+        L.polyline(track, { color: TRACK_COLOR, weight: 2 }).addTo(map);
+
+        const points = mapKit.points(map);
+        const setLegend = mapKit.legend(map);
+        const show = near => {
+            points.show([...own, ...near.map(one => mapPoint(one, positionOf(one), mapKit.LINK_COLORS.neighbor))]);
+            setLegend([
+                { text: mv.t("legend_latest", "Latest position"), color: mapKit.CHOSEN_COLOR },
+                moved && { text: mv.t("legend_start", "Start of the track"), color: "green" },
+                travelled && { text: mv.t("legend_track", "Track"), color: TRACK_COLOR, line: true },
+                near.length && { text: mv.t("legend_neighbor", "Neighbor"), color: mapKit.LINK_COLORS.neighbor, line: true },
+            ].filter(Boolean));
+        };
+        show([]);
+        fitting = mapKit.keepFitted(map, points.bounds, 11);
+        fitting.fit();
 
         try {
             const neighbors = await Promise.all((await fetchNeighborIds()).map(fetchNeighbor));
-            for (const neighbor of neighbors) {
-                const position = neighbor && positionOf(neighbor);
-                if (!position) continue;
-                addMarker(position, "blue", mapPopupHtml(neighbor, position));
-                L.polyline([latest, position], { color: "gray", weight: 1 }).addTo(map);
+            const near = neighbors.filter(neighbor => neighbor && positionOf(neighbor));
+            if (!near.length) return;
+            for (const neighbor of near) {
+                L.polyline([latest, positionOf(neighbor)], { color: mapKit.LINK_COLORS.neighbor, weight: 2 }).addTo(map);
             }
+            show(near);
         } catch (error) {
             console.error("Failed to load the node's neighbors:", error);
         }
-        fitMap();
-        setTimeout(fitMap, 1000);
-        window.addEventListener("resize", fitMap);
-        window.addEventListener("focus", fitMap);
-    }
-
-    function fitMap() {
-        requestAnimationFrame(() => {
-            map.invalidateSize();
-            map.fitBounds(L.featureGroup(markers).getBounds(), { padding: [20, 20], maxZoom: 11 });
-        });
+        fitting.fit();
     }
 
     let coverage = null;
@@ -764,8 +745,9 @@ document.addEventListener("DOMContentLoaded", async () => {
                 fillColor: "#000000",
                 fillOpacity: 0.1,
             }).addTo(map);
-            map.fitBounds(coverage.getBounds(), { padding: [20, 20] });
             map.invalidateSize();
+            map.fitBounds(coverage.getBounds(), { padding: [20, 20] });
+            fitting.release(); // the coverage is what the visitor wants to see now
         } catch (error) {
             console.error("Failed to load the coverage:", error);
             mv.note(button, mv.t("coverage_failed", "Couldn't load the coverage."));

@@ -1,5 +1,9 @@
 {
   "base": {
+    "last_heard": "Última escucha",
+    "role": "Rol",
+    "hw_model": "Modelo de hardware",
+    "node_id": "ID de nodo",
     "chat": "Conversaciones",
     "nodes": "Nodos",
     "everything": "Mostrar todo",
@@ -9,7 +13,6 @@
     "stats": "Estadísticas",
     "top": "Nodos con mayor tráfico",
     "footer": "Visita <strong><a href=\"https://github.com/meshview-classic/meshview\">Meshview Classic</a></strong> en GitHub.",
-    "node_id": "ID de Nodo",
     "go_to_node": "Ir al nodo",
     "all_channels": "Todos los canales",
     "channel": "Canal",
@@ -282,6 +285,10 @@
   },
 
   "node": {
+    "legend_latest": "Última posición",
+    "legend_start": "Inicio del recorrido",
+    "legend_track": "Recorrido",
+    "legend_neighbor": "Enlace entre vecinos",
     "node_id": "ID de nodo",
     "long_name": "Nombre largo",
     "short_name": "Nombre corto",
@@ -370,8 +377,6 @@
     "humidity": "Humedad (%)",
     "pressure": "Presión (hPa)",
     "pressure_unit": "hPa",
-    "track_start": "Inicio",
-    "track_latest": "Más reciente",
     "size": "Tamaño",
     "all_time": "Todo el historial",
     "last_hour": "Última hora",
@@ -388,6 +393,9 @@
   },
 
   "packet": {
+    "sender": "Remitente",
+    "no_positions": "Ninguno de estos nodos ha enviado su posición.",
+    "position": "Posición",
     "loading": "Cargando información del paquete...",
     "packet_id_label": "ID de paquete",
     "from_node": "De",
@@ -408,21 +416,15 @@
     "relay_direct": "Directo",
     "relay_note": "Los retransmisores se deducen de un solo byte del ID de nodo y pueden ser incorrectos.",
     "time": "Hora",
-    "packet_source": "Origen del paquete",
     "distance": "Distancia",
-    "node_id_short": "ID de nodo",
     "all_broadcast": "Todos",
     "direct_to_mqtt": "Directo a MQTT",
-    "signal": "Señal",
     "title": "Paquete",
     "not_found": "Paquete no encontrado.",
     "invalid_url": "URL de paquete no válida",
     "own_gateway": "Gateway del propio remitente",
     "no_reports": "Ningún gateway registró este paquete.",
     "direct": "Directo (0 saltos)",
-    "lat": "Lat",
-    "lon": "Lon",
-    "hw": "Modelo",
     "sats": "Satélites",
     "speed": "Velocidad",
     "altitude": "Altitud"
@@ -450,6 +452,8 @@
     "hide_other_ways": "Ocultar las otras rutas"
   },
   "reliability": {
+    "no_positions": "Ninguno de estos nodos ha enviado su posición.",
+    "below_half": "Menos del 50%",
     "title": "Fiabilidad",
     "explanation": "Consulta con qué frecuencia cada gateway recibe los paquetes de un nodo. El informe usa una muestra de los últimos paquetes, según la cantidad seleccionada, y calcula la fiabilidad dividiendo el número de paquetes recibidos entre el de paquetes revisados. La tabla de rangos agrupa los gateways por intervalos de fiabilidad, y la lista de gateways muestra cuántos paquetes recibió cada uno y su porcentaje para la misma muestra. La fiabilidad se calcula solo con paquetes Text, Position, Node Info y Telemetry; los demás tipos aparecen en el detalle de paquetes, pero no entran en el cálculo.",
     "search": "Buscar",
@@ -473,7 +477,6 @@
     "gateway": "Gateway",
     "heard": "Recibidos",
     "avg_hops": "Saltos prom.",
-    "avg_hops_short": "Saltos prom.",
     "reliability": "Fiabilidad",
     "no_gateways": "Ningún gateway recibió estos paquetes.",
     "no_more_gateways": "No hay más gateways.",

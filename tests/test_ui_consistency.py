@@ -97,7 +97,7 @@ async def test_kiosk_scripts_are_not_outdated():
     own = re.findall(r'src="/static/(?!vendor/)([^"]+)"', page)
     assert own == [
         web.static_url(n).removeprefix("/static/")
-        for n in ("portmaps.js", "html-escape.js", "roles.js")
+        for n in ("portmaps.js", "html-escape.js", "roles.js", "map.js")
     ]
 
 

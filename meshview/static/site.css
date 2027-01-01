@@ -341,3 +341,85 @@ body.ready {
         font-size: 16px !important;
     }
 }
+
+/* ---------- Maps: points, names and the legend, drawn by map.js ---------- */
+.map-point {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 16px;
+    height: 16px;
+    border: 2px solid #fff;
+    border-radius: 999px;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
+    font: 700 12px/1 system-ui, sans-serif;
+    white-space: nowrap;
+}
+.map-point:not(:empty) {
+    min-width: 24px;
+    height: 24px;
+    padding: 0 4px;
+}
+.leaflet-marker-icon > .map-point {
+    position: absolute;
+    translate: -50% -50%;
+}
+.map-point.map-point-chosen {
+    min-width: 22px;
+    height: 22px;
+    box-shadow: 0 0 0 2px red, 0 1px 6px rgba(0, 0, 0, 0.7);
+}
+/* How many more nodes share the point. */
+.map-count {
+    position: absolute;
+    top: -10px;
+    left: calc(100% - 7px);
+    padding: 1px 4px;
+    border-radius: 999px;
+    background: #212529;
+    color: #fff;
+    font-size: 10px;
+}
+/* The name of a node in its color, above or below its point. */
+.map-label {
+    position: absolute;
+    max-width: 90px;
+    padding: 2px 6px;
+    overflow: hidden;
+    translate: -50%;
+    border: 1px solid #fff;
+    border-radius: 5px;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
+    font: 12px/1.2 system-ui, sans-serif;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.map-legend {
+    padding: 6px 10px;
+    border-radius: 5px;
+    box-shadow: 0 0 10px rgba(0, 0, 0, 0.3);
+    background: #fff;
+    color: #000;
+    font-size: 13px;
+    pointer-events: none;
+}
+.map-legend > div {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.map-legend > div + div {
+    margin-top: 4px;
+}
+.map-line {
+    flex: none;
+    width: 16px;
+    height: 3px;
+}
+.map-legend .map-point {
+    flex: none;
+    box-shadow: none;
+}
+.leaflet-popup-content hr {
+    margin: 8px 0;
+}

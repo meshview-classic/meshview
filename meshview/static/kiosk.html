@@ -23,6 +23,13 @@ body { margin: 0; font-family: monospace; background: #121212; color: #eee; }
 #filter-container { margin-bottom: 6px; text-align: left; }
 .filter-checkbox { margin-right: 4px; }
 
+#load-error {
+  position: absolute; top: 10px; left: 50%; z-index: 1000; translate: -50%;
+  padding: 8px 14px; border-radius: 5px;
+  background: #b02a37; color: #fff; font-size: 15px;
+}
+#load-error[hidden] { display: none; }
+
 .blinking-tooltip {
   background: white;
   color: black;
@@ -36,6 +43,8 @@ body { margin: 0; font-family: monospace; background: #121212; color: #eee; }
 
 <div id="map"></div>
 
+<div id="load-error" role="alert" hidden>Couldn't load the nodes. Try reloading the page.</div>
+
 <div id="legend">
   <div id="filter-container"></div>
 </div>
@@ -45,6 +54,7 @@ body { margin: 0; font-family: monospace; background: #121212; color: #eee; }
 <script src="/static/portmaps.js"></script>
 <script src="/static/html-escape.js"></script>
 <script src="/static/roles.js"></script>
+<script src="/static/map.js"></script>
 
 <script>
 (async function(){
@@ -52,6 +62,7 @@ body { margin: 0; font-family: monospace; background: #121212; color: #eee; }
     let config = {};
     try {
         const res = await fetch('/api/config');
+        if (!res.ok) throw new Error(`HTTP error ${res.status}`);
         config = await res.json();
     } catch(err){ console.error('Failed to load config', err); }
 
@@ -62,11 +73,7 @@ body { margin: 0; font-family: monospace; background: #121212; color: #eee; }
     ];
 
     // --- Initialize map ---
-    const map = L.map('map');
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        maxZoom: 19,
-        attribution: '&copy; OpenStreetMap'
-    }).addTo(map);
+    const map = mapKit.create('map').setView([0, 0], 2);
     // As a control of the map, the legend sits above the attribution instead of on it.
     const legend = L.control({ position: 'bottomright' });
     legend.onAdd = () => {
@@ -76,22 +83,19 @@ body { margin: 0; font-family: monospace; background: #121212; color: #eee; }
         return box;
     };
     legend.addTo(map);
-    map.fitBounds(bayAreaBounds);
+    const hasBounds = bayAreaBounds.flat().every(Number.isFinite);
+    if (hasBounds) map.fitBounds(bayAreaBounds);
 
     // --- Utilities ---
-    const palette = ["#e6194b","#4363d8","#f58231","#911eb4","#46f0f0","#f032e6","#bcf60c","#fabebe","#008080","#e6beff","#9a6324","#fffac8","#800000","#aaffc3","#808000","#ffd8b1","#000075","#808080"];
-    const colorMap = new Map(); let nextColorIndex=0;
-    function hashToColor(str){
-        if(colorMap.has(str)) return colorMap.get(str);
-        const color = palette[nextColorIndex % palette.length];
-        colorMap.set(str, color); nextColorIndex++;
-        return color;
-    }
+    const colorOf = mapKit.channelColors(config.site?.map_channel_colors);
 
+    // In the words of the other maps (mv.timeAgo in ui.js).
     function timeAgoFromUs(us){
-        const diff = Date.now() - (us / 1000);
-        const s=Math.floor(diff/1000), m=Math.floor(s/60), h=Math.floor(m/60), d=Math.floor(h/24);
-        if(d>0) return d+'d'; if(h>0) return h+'h'; if(m>0) return m+'m'; return s+'s';
+        const minutes = Math.floor((Date.now() - us / 1000) / 60000);
+        if(minutes < 1) return 'just now';
+        if(minutes < 60) return `${minutes} min ago`;
+        const hours = Math.floor(minutes / 60), days = Math.floor(hours / 24);
+        return hours < 24 ? `${hours} hr ago` : `${days} ${days === 1 ? 'day' : 'days'} ago`;
     }
 
     function isInvalidCoord(node){ return !node || !node.last_lat || !node.last_long; }
@@ -100,9 +104,13 @@ body { margin: 0; font-family: monospace; background: #121212; color: #eee; }
     let nodes = [];
     try {
         const res = await fetch('/api/nodes');
+        if (!res.ok) throw new Error(`HTTP error ${res.status}`);
         const data = await res.json();
         nodes = data.nodes || [];
-    } catch(err){ console.error('Failed to load nodes', err); }
+    } catch(err){
+        console.error('Failed to load nodes', err);
+        document.getElementById('load-error').hidden = false;
+    }
 
     const markers = new Map();  // channel -> markers; Map, because channel names come from the mesh
     const markerById = {};      // Keyed by numeric node_id for packets
@@ -121,21 +129,26 @@ body { margin: 0; font-family: monospace; background: #121212; color: #eee; }
         if(node.channel) channels.add(node.channel);  // null until a packet names it; no box then
         nodeMap.set(node.node_id,node);
 
-        const color = hashToColor(node.channel);
+        const color = colorOf(node.channel);
         const marker = L.circleMarker([lat,lng],{radius:isRouter?9:7,color:"white",fillColor:color,fillOpacity:1,weight:0.7}).addTo(map);
         marker.nodeId = node.node_id;
         marker.originalColor = color;
         markerById[node.node_id]=marker;
 
-        let popupContent=`<b>${escapeHtml(node.long_name)} (${escapeHtml(node.short_name)})</b><br>
-                          <b>Channel:</b> ${escapeHtml(node.channel)}<br>
-                          <b>Model:</b> ${escapeHtml(node.hw_model)}<br>
-                          <b>Role:</b> ${escapeHtml(ROLE_NAMES.get(node.role) ?? node.role)}<br>`;
-        if(node.last_seen_us) popupContent+=`<b>Last heard:</b> ${timeAgoFromUs(node.last_seen_us)}<br>`;
-        if(node.firmware) popupContent+=`<b>Firmware:</b> ${escapeHtml(node.firmware)}<br>`;
+        // As on the other maps, as far as this page goes.
+        const line = (label, text) => `<b>${label}:</b> ${escapeHtml(text || 'N/A')}<br>`;
+        const [long, short] = [node.long_name, node.short_name].map(text => (text || '').trim());
+        const name = long && short ? `${long} (${short})` : long || short || `Node ${node.node_id}`;
+        const popupContent = `<b>${escapeHtml(name)}</b><br>`
+            + line('Last heard', node.last_seen_us && timeAgoFromUs(node.last_seen_us))
+            + line('Role', ROLE_NAMES.get(node.role) ?? node.role)
+            + line('Hardware Model', node.hw_model)
+            + line('Channel', node.channel)
+            + line('Node ID', String(node.node_id))
+            + line('Firmware', node.firmware);
 
         marker.on('click', e=>{
-            e.originalEvent.stopPropagation();
+            e.originalEvent?.stopPropagation();
             marker.bindPopup(popupContent).openPopup();
             setTimeout(()=>marker.closePopup(),3000);
         });
@@ -149,7 +162,7 @@ body { margin: 0; font-family: monospace; background: #121212; color: #eee; }
     const boxes = new Map();  // channel -> its checkbox
     channels.forEach(channel=>{
         const label=document.createElement('label');
-        label.style.color=hashToColor(channel);
+        label.style.color=colorOf(channel);
         label.innerHTML=`<input type="checkbox" class="filter-checkbox" checked> ${escapeHtml(channel)}`;
         filterContainer.appendChild(label);
         boxes.set(channel, label.querySelector('input'));
@@ -157,7 +170,7 @@ body { margin: 0; font-family: monospace; background: #121212; color: #eee; }
 
     function updateMarkers(){
         boxes.forEach((checkbox,channel)=>{
-            markers.get(channel).forEach(({marker})=>marker.setStyle({fillOpacity: checkbox.checked?1:0}));
+            markers.get(channel).forEach(({marker})=>checkbox.checked ? marker.addTo(map) : marker.remove());
         });
         boxes.forEach((checkbox,channel)=>choices.set(channel, checkbox.checked));
         localStorage.setItem('meshview_map_filters', JSON.stringify({channels: Object.fromEntries(choices)}));
@@ -172,6 +185,9 @@ body { margin: 0; font-family: monospace; background: #121212; color: #eee; }
         if(boxes.has(channel)) boxes.get(channel).checked=false;
     });
     updateMarkers();
+    if (!hasBounds && Object.keys(markerById).length) {
+        map.fitBounds(Object.values(markerById).map(marker => marker.getLatLng()), { maxZoom: 12 });
+    }
 
     // --- Packet blinking ---
     function blinkNode(marker,longName,portnum){

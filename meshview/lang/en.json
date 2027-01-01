@@ -1,5 +1,9 @@
   {
     "base": {
+      "last_heard": "Last heard",
+      "role": "Role",
+      "hw_model": "Hardware Model",
+      "node_id": "Node ID",
       "chat": "Chat",
       "nodes": "Nodes",
       "everything": "See Everything",
@@ -289,6 +293,10 @@
         "graph": "Graph"
       },
     "node": {
+        "legend_latest": "Latest position",
+        "legend_start": "Start of the track",
+        "legend_track": "Track",
+        "legend_neighbor": "Neighbor",
         "node_id": "Node ID",
         "long_name": "Long Name",
         "short_name": "Short Name",
@@ -376,8 +384,6 @@
         "humidity": "Humidity (%)",
         "pressure": "Pressure (hPa)",
         "pressure_unit": "hPa",
-        "track_start": "Start",
-        "track_latest": "Latest",
         "size": "Size",
         "all_time": "All time",
         "last_hour": "Last hour",
@@ -393,6 +399,9 @@
         "no_packets_to_export": "No packets to export."
     },
     "packet": {
+      "sender": "Sender",
+      "no_positions": "None of these nodes has sent a position.",
+      "position": "Position",
       "loading": "Loading packet information...",
       "packet_id_label": "Packet ID",
       "from_node": "From Node",
@@ -413,9 +422,7 @@
       "relay_direct": "Direct",
       "relay_note": "Relays are worked out from one byte of the node ID and can be wrong.",
       "time": "Time",
-      "packet_source": "Packet Source",
       "distance": "Distance",
-      "node_id_short": "Node ID",
       "all_broadcast": "All",
       "direct_to_mqtt": "Direct to MQTT",
       "title": "Packet",
@@ -424,10 +431,6 @@
       "own_gateway": "Sender's own gateway",
       "no_reports": "No gateway reported this packet.",
       "direct": "Direct (0 hops)",
-      "signal": "Signal",
-      "lat": "Lat",
-      "lon": "Lon",
-      "hw": "HW",
       "sats": "Sats",
       "speed": "Speed",
       "altitude": "Altitude"
@@ -455,6 +458,8 @@
       "hide_other_ways": "Hide the other routes"
     },
     "reliability": {
+      "no_positions": "None of these nodes has sent a position.",
+      "below_half": "Below 50%",
       "title": "Reliability",
       "explanation": "Review how often each gateway hears packets from a selected node. The report uses the latest selected packet sample and calculates reliability as heard packets divided by packets reviewed. The range table groups gateways by reliability bands, while the gateway list shows each gateway's heard count and percentage for the same sample. Reliability is calculated only from Text, Position, Node Info, and Telemetry packets; other packet types are shown in packet details but skipped from the calculation.",
       "search": "Search",
@@ -478,7 +483,6 @@
       "gateway": "Gateway",
       "heard": "Heard",
       "avg_hops": "Avg Hops",
-      "avg_hops_short": "Avg. hops",
       "reliability": "Reliability",
       "no_gateways": "No gateways heard these packets.",
       "no_more_gateways": "No additional gateways.",

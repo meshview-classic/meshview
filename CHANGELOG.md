@@ -26,6 +26,8 @@
 - The page of a node shows "Heard directly by": the gateways that received it without a relay in between, each with the signal and time of its newest report. It looks at the latest 1,000 packets of the node, and the node's own gateway does not count. An empty list does not mean that nobody hears the node, because Meshview knows only what gateways report.
 - The page of a gateway shows "Hears directly": the nodes that it received without a relay in between, each with the signal and time of its newest report. It looks at the latest 10,000 direct reports of the gateway.
 - The map on the page of a node draws a circle around a rounded position, as Live Map does, and its pop-ups say "within 2.9 km".
+- All maps work alike now. The pop-ups say the same about a node, in the same order, and then what only that page knows, such as hops or reliability. Each small map has a legend, and every map has the same background, scale and credit.
+- The maps of a node, a packet and Reliability show the short names of the nodes. A name that would cover another one or a dot shows only after zooming in. Nodes at the same spot share a dot and a pop-up.
 - The charts "Battery & Voltage", "Air & Channel Utilization" and "Environment Metrics" on the page of a node have times to scale. Where readings are missing, the line stops, also after the last reading. A gap means only that Meshview has no reading. As in the Android app, a gap is more than 3 times the usual spacing, and more than 5 minutes.
 - They show the last 7 days, and a drop-down offers 24 hours and all that is stored. Before, they showed the newest 50 telemetry packets, often less than a day. The address keeps the choice as `charts_days`. The CSV files have the same columns, the chosen time, and rows only for readings of that chart.
 - The chart "Neighbors" has the same times, gaps and choice of time. A neighbor that is missing from a report has a gap in its line.
@@ -43,6 +45,10 @@
 - The daily backup checks its copy of the database. If the copy is damaged, the backup counts as failed. Before, a damaged database was backed up as if all was well.
 - The legends of `/heatmap` and `/kiosk` no longer cover the credit of the map, and `/kiosk` names OpenStreetMap. The boxes to tick in the layer list of Live Map are white like the list.
 - `/kiosk` no longer stops when a node has no channel. Before, its filters and the blinking of its dots did not work then. Channels with similar names, such as "Test" and "TEST", have a box each. A channel that you hide stays hidden, also if no node was on it for a while.
+- `/kiosk` gives channels the colors of Live Map, also those of `[map_channel_colors]`. Hiding a channel takes its dots away, without leaving rings that can be clicked. `/kiosk` and `/heatmap` say when the nodes cannot be loaded, and `/kiosk` works without the config.
+- The map on the page of a node stays where you moved it. Before, it jumped back when you returned to the window. Its neighbor links are blue, as on Live Map.
+- The map of a packet draws a circle around a rounded position of the sender. If no position is known, a line of text stands there instead of a map of the world. The map now names OpenStreetMap.
+- Reliability shows gateways that heard less than half of the packets on its map and in its bands, as "Below 50%". Before, they were only in the list.
 - Mesh Graphs has another color for the role Client Base, which had the one of neighbor links.
 - Nodes on phones: the arrow beside "Sort by" tells screen readers which way the list is sorted, and very long words wrap on the cards. "Loading nodes..." stays until the nodes are there, also if a filter changes meanwhile.
 - In the picture on the page of a traceroute, a link that there and back use in the same direction has two arrows. Before, one covered the other and its number.

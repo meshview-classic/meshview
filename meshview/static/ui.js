@@ -672,6 +672,34 @@
         return `${metric} (${miles < 0.1 ? `${Math.round(meters / 0.3048)} ft` : `${number(miles)} mi`})`;
     };
 
+    // "within 2.9 km (1.8 mi)"
+    mv.withinText = radius =>
+        mv.t("position_within", "within {distance}").replace("{distance}", mv.distance(radius));
+
+    /* ---------- Pop-ups of maps ---------- */
+
+    // One line: a label and a text, or "N/A".
+    mv.popupLine = (label, text) =>
+        `<b>${escapeHtml(label)}:</b> ${escapeHtml(mv.orMissing(text || null))}<br>`;
+
+    // What every map says about a node of the API, the same and in the same order, and then `more`,
+    // the HTML of what only this page knows. Leaflet's pop-ups are white, so it is light in them.
+    mv.nodePopupHtml = function (node, more = "") {
+        const name = node.long_name?.trim() || node.short_name?.trim() || mv.nodeName("", node.node_id);
+        return `
+            <div data-bs-theme="light">
+                <b><a href="/node/${node.node_id}">${escapeHtml(name)}</a></b>
+                ${mv.shortNameHtml(node.node_id, node.short_name)}<br>
+                <b>${escapeHtml(mv.t("last_heard", "Last heard"))}:</b> ${
+                    mv.onlineHtml(node.last_seen_us, mv.timeAgo(node.last_seen_us))}<br>
+                ${mv.popupLine(mv.t("role", "Role"), mv.roleName(node.role))}
+                ${mv.popupLine(mv.t("hw_model", "Hardware Model"), node.hw_model)}
+                ${mv.popupLine(mv.t("channel", "Channel"), node.channel)}
+                ${mv.popupLine(mv.t("node_id", "Node ID"), node.node_id)}
+                ${more}
+            </div>`;
+    };
+
     /* ---------- Messages: rows of a .mv-messages list, on Chat and Weekly Net ---------- */
 
     mv.nodeName = (longName, nodeId) =>

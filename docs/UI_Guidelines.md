@@ -3,12 +3,13 @@
 Rules for the pages with a menu, so that the same kind of element looks and behaves the same
 everywhere. `/api`, `/heatmap` and `/kiosk` stand alone and do not follow them.
 
-The shared pieces are in three files. Use them instead of making a copy in your page, and look in them
+The shared pieces are in four files. Use them instead of making a copy in your page, and look in them
 for the details.
 
 - `meshview/templates/base.html`: header, menu, title row and error line
 - `meshview/static/site.css`: the `mv-` classes and `port-tag`
 - `meshview/static/ui.js`: the `mv.` functions
+- `meshview/static/map.js`: the `mapKit.` functions for maps, also on `/heatmap` and `/kiosk`
 
 The site is dark only. Pages load nothing from other sites except map tiles.
 
@@ -241,7 +242,16 @@ or with `mv.closePopup(element)`. Clean up on its `mv:close` event. To enlarge a
 - A chart over time has times to scale and ends now, by the server's clock. See "Charts over time" in `node.html`: `chartSpan`, `timeAxis` and
   `lineData`. As in the Android app, a line stops where two readings are more than 3 times the usual spacing apart, at least 5 minutes. Never join a gap,
   and never write that a node was off: Meshview only has no reading. If the server gives only the newest part, say so and start the chart there.
-- Traceroute links are orange and neighbor links `#049acd`.
+- Traceroute links are orange and neighbor links `#049acd`: `mapKit.LINK_COLORS`.
+- A map: load `map.js` and call `mapKit.create(element)`, which gives it the background, the credit and the scale. Never add tiles yourself.
+  The color of a channel is `mapKit.channelColors(mv.config.site.map_channel_colors)(channel)`, the same on every map.
+- Nodes on a small map: `mapKit.points(map)`. Its `show(points)` draws them with their short names, where there is room, and its `bounds()`
+  says what the map has to show. The node that the page is about is `chosen`. A number in the point, its `sign`, says what its color means.
+  Live Map has too many nodes for names, so it keeps its dots.
+- A small map has a legend, `mapKit.legend(map)`, with only what is drawn. `mapKit.keepFitted` fits the map until the visitor moves it. Never
+  move it after that.
+- The pop-up of a node is `mv.nodePopupHtml(node, more)`: the same lines on every map, and then `more`, which are the lines that only this page
+  has, from `mv.popupLine(label, text)`.
 - Create a map after `mv.ready`, so that its zoom buttons are translated.
 - Most positions are rounded by the radio. `mv.positionRadius(last_lat, last_long)` takes the numbers of the API and gives
   how far the node can be from there in meters, or null if the position is exact. `mv.distance(meters)` writes it as

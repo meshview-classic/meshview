@@ -6,6 +6,7 @@
 
 {% block head %}
 <script src="{{ static_url('portmaps.js') }}"></script>
+<script src="{{ static_url('map.js') }}"></script>
 {% endblock %}
 
 {% block css %}
@@ -47,23 +48,6 @@
         border: 1px solid #333;
         border-radius: 6px;
     }
-    .reach-map-marker {
-        width: 34px;
-        height: 34px;
-        border: 2px solid #fff;
-        border-radius: 50%;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        color: #fff;
-        font-size: 0.65rem;
-        font-weight: 800;
-        line-height: 1;
-        text-shadow: 0 1px 2px rgba(0, 0, 0, 0.75);
-        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
-    }
-    .reach-map-marker-source { font-size: 0.95rem; }
-
     /* A packet count that opens the pop-up looks like a link. */
     .reach-heard {
         padding: 0;
@@ -149,6 +133,7 @@
     </div>
 
     <div id="reach-gateway-map"></div>
+    <p class="mv-empty" id="no-positions" data-translate-lang="no_positions" hidden>None of these nodes has sent a position.</p>
 
     <div class="reach-summary">
         <div class="mv-card">
@@ -213,13 +198,17 @@
         { label: "70-79%", color: "#f97316", matches: row => row.percent >= 70 && row.percent < 80 },
         { label: "60-69%", color: "#ef4444", matches: row => row.percent >= 60 && row.percent < 70 },
         { label: "50-59%", color: "#991b1b", matches: row => row.percent >= 50 && row.percent < 60 },
+        { label: "below", color: "#6c757d", matches: row => row.percent < 50 },
     ];
 
     let reachNodes = []; // for suggestions, names and positions
     let gatewayDetails = new Map(); // what the pop-up of each gateway lists
     let latest = 0; // answers for an earlier load are dropped
     let map = null;
-    let mapLayer = null;
+    let mapPoints = null;
+    let setLegend = null;
+    let fitting = null;
+    let positionsKnown = false; // the nodes are here
     const packetTypes = byId("reliability-packet-type");
     const packetLimit = byId("reach-packet-limit");
 
@@ -250,63 +239,42 @@
 
     /* ---------- Map ---------- */
 
-    function nodeLatLng(node) {
-        if (!node?.last_lat || !node.last_long) return null;
-        return [node.last_lat / 1e7, node.last_long / 1e7];
-    }
-
-    function mapIcon(label, color, extraClass = "") {
-        return L.divIcon({
-            className: "",
-            iconSize: [34, 34],
-            iconAnchor: [17, 17],
-            popupAnchor: [0, -17],
-            html: `<div class="reach-map-marker ${extraClass}" style="background:${color}">${label}</div>`,
-        });
-    }
-
     // The report must be on show, so that the map has a size.
     function renderMap(nodeId, gatewayRows, nodesById) {
+        const pointOf = (id, point, more) => {
+            const node = nodesById.get(id);
+            const position = mapKit.latLng(node);
+            if (!position) return null;
+            const radius = mv.positionRadius(node.last_lat, node.last_long);
+            return { node, position, radius, popup: mv.nodePopupHtml(node, more), ...point };
+        };
+        const selected = pointOf(nodeId, { color: mapKit.CHOSEN_COLOR, chosen: true });
+        const gateways = gatewayRows.filter(row => row.nodeId !== nodeId).map(row => pointOf(
+            row.nodeId,
+            { sign: `${Math.round(row.percent)}%`, color: BUCKETS.find(bucket => bucket.matches(row)).color },
+            `<b>${mv.t("reliability", "Reliability")}:</b> ${row.percent.toFixed(1)}%<br>
+             <b>${mv.t("avg_hops", "Avg Hops")}:</b> ${formatAverageHops(row.avgHopCount)}<br>
+             <b>${mv.t("heard", "Heard")}:</b> ${heardButton(row)}`
+        )).filter(Boolean);
+        const points = selected ? [selected, ...gateways] : gateways;
+
+        byId("reach-gateway-map").hidden = !points.length;
+        byId("no-positions").hidden = points.length > 0 || !positionsKnown;
+        if (!points.length) return;
         if (!map) {
-            map = L.map("reach-gateway-map", { preferCanvas: true }).setView([37.7749, -122.4194], 8);
-            L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-                attribution: "&copy; OpenStreetMap",
-                maxZoom: 19,
-            }).addTo(map);
-            L.control.scale({ position: "bottomleft", metric: true, imperial: true }).addTo(map);
-            mapLayer = L.layerGroup().addTo(map);
+            map = mapKit.create("reach-gateway-map").setView(points[0].position, 12);
+            mapPoints = mapKit.points(map);
+            setLegend = mapKit.legend(map);
+            fitting = mapKit.keepFitted(map, mapPoints.bounds, 12);
         }
+        map.closePopup(); // about the report before
         map.invalidateSize();
-        mapLayer.clearLayers();
-
-        const bounds = [];
-        function addMarker(position, icon, popup) {
-            if (!position) return;
-            L.marker(position, { icon }).bindPopup(popup).addTo(mapLayer);
-            bounds.push(position);
-        }
-
-        addMarker(
-            nodeLatLng(nodesById.get(nodeId)),
-            mapIcon("TX", "#111827", "reach-map-marker-source"),
-            `<b>${escapeHtml(gatewayLabel(nodeId, nodesById))}</b><br>${mv.t("selected_node", "Selected Node")}`
-        );
-        for (const row of gatewayRows) {
-            const bucket = BUCKETS.find(b => b.matches(row));
-            if (!bucket) continue;
-            addMarker(
-                nodeLatLng(nodesById.get(row.nodeId)),
-                mapIcon(`${Math.round(row.percent)}%`, bucket.color),
-                // Leaflet's pop-up is white, so Bootstrap's light colours apply in it.
-                `<div data-bs-theme="light">
-                     <b>${nodeLink(row.nodeId, nodesById)}</b><br>
-                     ${mv.t("reliability", "Reliability")}: ${row.percent.toFixed(1)}%,
-                     ${mv.t("avg_hops_short", "Avg. hops")} ${formatAverageHops(row.avgHopCount)}<br>
-                     ${mv.t("heard", "Heard")}: ${heardButton(row)}
-                 </div>`
-            );
-        }
-        if (bounds.length) map.fitBounds(bounds, { padding: [24, 24], maxZoom: 12 });
+        mapPoints.show(points);
+        setLegend([
+            selected && { text: mv.t("selected_node", "Selected Node"), color: mapKit.CHOSEN_COLOR },
+            gateways.length && { text: mv.t("reliability", "Reliability"), color: BUCKETS[0].color, sign: "%" },
+        ].filter(Boolean));
+        fitting.restart();
     }
 
     /* ---------- The packets of one gateway ---------- */
@@ -412,7 +380,7 @@
             const width = counts[i] ? Math.max((counts[i] / largest) * 100, 8) : 0;
             return `
                 <tr>
-                    <td>${bucket.label}</td>
+                    <td>${bucket.label === "below" ? escapeHtml(mv.t("below_half", "Below 50%")) : bucket.label}</td>
                     <td>
                         <div class="reach-bar">
                             <div style="width:${width}%; background:${bucket.color}"></div>
@@ -546,6 +514,7 @@
         try {
             const { nodes } = await mv.fetchJson("/api/nodes?days_active=3");
             reachNodes = nodes.filter(node => node.node_id);
+            positionsKnown = true;
         } catch (error) {
             console.error("Failed to load the node list:", error);
         }
