@@ -127,6 +127,7 @@ functions are in `ui.js`, under "The address":
 | | `node_id` | the selected node | none |
 | `/map` | `channel` | one for each ticked channel | all ticked |
 | | `channels` | `none` when no channel is ticked | absent |
+| | `no_channel` | `1` beside `channel` or `channels`: also nodes without a channel | absent |
 | | `routers_only`, `mqtt_only` | `1` | off |
 | | `lat`, `lng`, `zoom` | position of the map | from the config |
 | | `node_id` | the chosen node; no filter, so it leaves the saved ones alone | none |
@@ -139,7 +140,7 @@ functions are in `ui.js`, under "The address":
 
 Live Map also saves its filters in the browser:
 
-- If the address has `channel`, `channels`, `routers_only` or `mqtt_only`, all filters come from it.
+- If the address has `channel`, `channels`, `no_channel`, `routers_only` or `mqtt_only`, all filters come from it.
   Otherwise the saved ones apply, and are written to the address.
 - Opening a link saves nothing. The next change by the visitor saves what is on screen.
 - A link's filters stay in the address as given until that change.
