@@ -61,6 +61,7 @@
 - On PostgreSQL, a text filter with a zero byte (`%00`) no longer gives an error 500 in `/api/nodes`, `/api/stats`, `/api/stats/count` and `/api/stats/top`. It finds nothing, as on SQLite.
 - `/api/packets` and `/api/edges` leave out packets without a time, which only very old databases have. On PostgreSQL, they came before the newest ones. `packet_id=` still finds them.
 - `/health` no longer gives an error 500 if `backup_file` in the status file is not text. It is `null` then.
+- The free text in telemetry (`user_string` of the host metrics) no longer shows if it was sent to one node only: `/api/packets` says `<hidden>`. The numbers stay. `contains` searches only telemetry that was sent to everyone.
 - `/api/stats/count` answers an unknown `period_type` with status 400 instead of 500.
 
 ### Upgrading from 1.2.0 or 1.2.1

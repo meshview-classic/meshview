@@ -213,6 +213,35 @@ async def test_store_forward_numbers_show_also_when_sent_to_one_node(show):
     assert answer["details"] == {"kind": "paxcounter", "wifi": 1, "ble": 0, "uptime": 0}
 
 
+@pytest.mark.asyncio
+async def test_the_text_in_telemetry_shows_only_when_sent_to_everyone(show):
+    content = Telemetry(time=7, host_metrics={"uptime_seconds": 9, "user_string": "Hello"})
+    shown = 'time: 7\nhost_metrics {\n  uptime_seconds: 9\n%s}'
+    answer = await show(stored(PortNum.TELEMETRY_APP, content))
+    assert (answer["details"], answer["payload"]) == (None, shown % '  user_string: "Hello"\n')
+    answer = await show(stored(PortNum.TELEMETRY_APP, content, to=ONE_NODE))
+    assert (answer["details"], answer["payload"]) == (None, shown % '  user_string: "<hidden>"\n')
+    assert answer["payload_size"] == content.ByteSize()
+
+    content.host_metrics.ClearField("user_string")
+    answer = await show(stored(PortNum.TELEMETRY_APP, content, to=ONE_NODE))
+    assert answer["payload"] == shown % ""
+
+
+def texts_in(message_type, path=""):
+    """The fields of a message and of the messages in it that hold text or bytes."""
+    for field in message_type.fields:
+        if field.type in (FieldDescriptor.TYPE_STRING, FieldDescriptor.TYPE_BYTES):
+            yield path + field.name
+        elif field.message_type:
+            yield from texts_in(field.message_type, f"{path}{field.name}.")
+
+
+def test_telemetry_has_no_other_text():
+    """Telemetry sent to one node shows, except for this field."""
+    assert list(texts_in(Telemetry.DESCRIPTOR)) == ["host_metrics.user_string"]
+
+
 UINT32, BOOL = FieldDescriptor.TYPE_UINT32, FieldDescriptor.TYPE_BOOL
 
 
@@ -412,6 +441,9 @@ def private_packets():
         for to in (ONE_NODE, BROADCAST):
             contents.append((PortNum.STORE_FORWARD_APP, SF(rr=rr, text=NEEDLE), to))
     contents.append((PortNum.STORE_FORWARD_APP, b"\xff" + NEEDLE, BROADCAST))
+    host = Telemetry(host_metrics={"uptime_seconds": 9, "user_string": NEEDLE.decode()})
+    contents.append((PortNum.TELEMETRY_APP, host, ONE_NODE))
+    contents.append((PortNum.TELEMETRY_APP, b"\xff" + NEEDLE, ONE_NODE))
     return [
         stored(port, content, to=to, packet_id=number)
         for number, (port, content, to) in enumerate(contents, 1)

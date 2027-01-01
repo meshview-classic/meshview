@@ -34,11 +34,13 @@ SEARCHABLE_PORTS = (
     PortNum.POSITION_APP,
     PortNum.NODEINFO_APP,
     PortNum.ROUTING_APP,
-    PortNum.TELEMETRY_APP,
     PortNum.TRACEROUTE_APP,
     PortNum.NEIGHBORINFO_APP,
     PortNum.MAP_REPORT_APP,
 )
+
+# Sent to one node, these hide what someone wrote.
+SEARCHABLE_IF_PUBLIC = (PortNum.TEXT_MESSAGE_APP, PortNum.TELEMETRY_APP)
 
 # Text messages are few enough to search further back, but not without end.
 MAX_SEARCHED_TEXTS = 20_000
@@ -247,12 +249,11 @@ async def get_packets(
             window_start = datetime.now(timezone.utc) - CONTAINS_WINDOW  # noqa: UP017
             conditions.append(Packet.import_time_us > int(window_start.timestamp() * 1_000_000))
             conditions.append(_payload_contains(session.get_bind().dialect.name, contains))
-            # Direct text messages are shown as "<redacted>", so they stay out as well.
             conditions.append(
                 or_(
                     Packet.portnum.in_(SEARCHABLE_PORTS),
                     and_(
-                        Packet.portnum == PortNum.TEXT_MESSAGE_APP,
+                        Packet.portnum.in_(SEARCHABLE_IF_PUBLIC),
                         Packet.to_node_id == BROADCAST_NODE_ID,
                     ),
                 )

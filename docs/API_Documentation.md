@@ -76,7 +76,7 @@ Query Parameters
 - `limit` (optional, int): Max packets to return, clamped 1-1000. Default: `50`.
 - `since` (optional, int): Only packets imported after this microsecond timestamp.
 - `portnum` (optional, int): Filter by port number.
-- `contains` (optional, string): Payload substring filter. Without `portnum=1` it searches only the last 24 hours, because the search cannot use an index, and only public text messages and the types whose content is always shown: ports 3, 4, 5, 67, 70, 71 and 73. With `portnum=1` it searches the newest 20,000 public messages in the time range; direct messages are never found.
+- `contains` (optional, string): Payload substring filter. Without `portnum=1` it searches only the last 24 hours, because the search cannot use an index, and only public text messages, public telemetry (port 67) and the types whose content is always shown: ports 3, 4, 5, 70, 71 and 73. With `portnum=1` it searches the newest 20,000 public messages in the time range; direct messages are never found.
 - `before` (optional, int): Only packets imported before this microsecond timestamp.
 - `channel` (optional, string): Only packets of this channel, in capital or small letters.
 - `preset` (optional, string): Only packets heard on this radio preset, such as `LongFast`. It also finds packets without a preset on the channel of exactly that name. `unknown` finds all packets without a preset.
@@ -153,7 +153,8 @@ Notes
 - Fields that a packet does not have are left out, also an unset region and a place that is not on
   Earth. A region, preset or message that Meshview does not know shows as `unknown(99)`, with its
   number.
-- The text of a replayed Store & Forward message never shows: `payload` has `<hidden>` instead.
+- The text of a replayed Store & Forward message never shows: `payload` has `<hidden>` instead. The same goes for the
+  free text in the host metrics of telemetry (`user_string`) that was sent to one node.
 - For `portnum=1` (text messages), packets are filtered to remove sequence-only payloads.
 - Packets without a time, which only very old databases have, are left out. `packet_id` still finds them.
 - `latest_import_time` is returned when available for incremental polling (microseconds).

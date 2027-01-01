@@ -12,6 +12,7 @@ from meshtastic.protobuf.config_pb2 import Config
 from meshtastic.protobuf.mesh_pb2 import MeshPacket
 from meshtastic.protobuf.portnums_pb2 import PortNum
 from meshtastic.protobuf.storeforward_pb2 import StoreAndForward
+from meshtastic.protobuf.telemetry_pb2 import Telemetry
 from meshview.decode_payload import DECODE_MAP, enum_name
 
 # Never decoded: they control nodes and hold keys.
@@ -81,6 +82,16 @@ def _store_forward_payload(message):
     return text_format.MessageToString(shown)
 
 
+def _direct_telemetry_payload(telemetry):
+    """The fields as text, without the one that the sender can write what they like in."""
+    if not telemetry.host_metrics.user_string:
+        return None
+    shown = Telemetry()
+    shown.CopyFrom(telemetry)
+    shown.host_metrics.user_string = "<hidden>"
+    return text_format.MessageToString(shown)
+
+
 def _waypoint(waypoint):
     details = {"kind": "waypoint"}
     if waypoint.name:
@@ -136,6 +147,8 @@ def describe(
         return {"kind": "undecoded"}, None
     if payload is None:
         return {"kind": "damaged"}, None
+    if portnum == PortNum.TELEMETRY_APP and not broadcast:
+        return None, _direct_telemetry_payload(payload)
     if portnum not in DETAILS:
         return None, None
 
