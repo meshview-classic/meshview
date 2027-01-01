@@ -661,6 +661,9 @@
         return count >= 12 && count === zeros(longitude) ? 2 ** count * 1e-7 * 111320 : null;
     };
 
+    // Wider circles say nothing on a map.
+    mv.MAX_CIRCLE_METERS = 25000;
+
     // "2.9 km (1.8 mi)"
     mv.distance = function (meters) {
         const number = value => (value < 100 ? value.toFixed(1) : Math.round(value));

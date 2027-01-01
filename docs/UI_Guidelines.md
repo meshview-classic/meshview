@@ -245,7 +245,7 @@ or with `mv.closePopup(element)`. Clean up on its `mv:close` event. To enlarge a
 - Create a map after `mv.ready`, so that its zoom buttons are translated.
 - Most positions are rounded by the radio. `mv.positionRadius(last_lat, last_long)` takes the numbers of the API and gives
   how far the node can be from there in meters, or null if the position is exact. `mv.distance(meters)` writes it as
-  "2.9 km (1.8 mi)". Never draw a rounded position in a way that looks more exact.
+  "2.9 km (1.8 mi)". Draw a circle of that size, up to `mv.MAX_CIRCLE_METERS`. Never draw a rounded position in a way that looks more exact.
 - Leaflet must know when its box changes size. If something other than the window changes it, call
   `map.invalidateSize()`.
 

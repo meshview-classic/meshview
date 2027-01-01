@@ -258,8 +258,6 @@ var spots = new Map(), markerById = {};
 var nodesLoaded = false, nodesLoading = false;
 var selectedNodeId = null;
 var nodePopup = L.popup({ maxWidth: 300, autoPan: false }); // the only one of the page
-// Wider circles say nothing on a map.
-const MAX_CIRCLE_METERS = 25000;
 // Anyone can send made-up nodes.
 const MAX_LISTED_NODES = 100;
 const MIXED_COLOR = "#5c636a"; // the nodes of a spot are on several channels
@@ -797,7 +795,7 @@ function showSpot(spot){
 function openPopup(spot, node, content, radius, color){
     map.closePopup();
     const latLng = spot.marker.getLatLng();
-    if(radius && radius <= MAX_CIRCLE_METERS){
+    if(radius && radius <= mv.MAX_CIRCLE_METERS){
         L.circle(latLng, { radius, color, weight: 2, fillOpacity: 0.15, interactive: false })
             .addTo(circleLayer).bringToBack();
     }
@@ -950,7 +948,7 @@ function goToNode(node){
     const latLng = L.latLng(node.lat, node.long);
     if(!map.hasLayer(nodeLayer)) map.addLayer(nodeLayer);
     mv.setParams({ lat: null, lng: null, zoom: null }); // of a link to another place
-    if(node.radius && node.radius <= MAX_CIRCLE_METERS){
+    if(node.radius && node.radius <= mv.MAX_CIRCLE_METERS){
         map.fitBounds(latLng.toBounds(2 * node.radius), { maxZoom: 15, padding: [10, 10], animate: false });
     } else {
         map.setView(latLng, node.radius ? map.getZoom() : Math.max(map.getZoom(), 14), { animate: false });

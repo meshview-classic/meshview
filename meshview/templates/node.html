@@ -621,7 +621,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     /* ---------- Map ---------- */
 
     let map;
-    const markers = [];
+    const markers = []; // and the circle: what the map has to show
 
     function initMap() {
         map = L.map("map", { preferCanvas: true }).setView([37.7749, -122.4194], 8);
@@ -631,8 +631,16 @@ document.addEventListener("DOMContentLoaded", async () => {
         L.control.scale({ position: "bottomleft", metric: true, imperial: true }).addTo(map);
     }
 
-    function mapPopupHtml(node) {
+    // How far the node can be from a point of the map, or null if the position is exact.
+    const radiusAt = ([latitude, longitude]) =>
+        mv.positionRadius(Math.round(latitude * 1e7), Math.round(longitude * 1e7));
+
+    // `position` is the point under the pop-up. The node's own one can come from a map report, which
+    // is rounded in another way.
+    function mapPopupHtml(node, position) {
         const line = (label, text) => `<b>${escapeHtml(label)}:</b> ${escapeHtml(mv.orMissing(text || null))}<br>`;
+        const radius = radiusAt(position);
+        const within = radius && mv.t("position_within", "within {distance}").replace("{distance}", mv.distance(radius));
         return `
             <div data-bs-theme="light" style="font-size:0.9em">
                 <a href="/node/${node.node_id}" style="color:inherit; text-decoration:underline;">
@@ -641,6 +649,7 @@ document.addEventListener("DOMContentLoaded", async () => {
                 ${mv.shortNameHtml(node.node_id, node.short_name)}<br>
                 ${line(mv.t("node_id", "Node ID"), node.node_id)}
                 ${line(mv.t("hw_model", "Hardware Model"), node.hw_model)}
+                ${within ? line(mv.t("position", "Position"), within) : ""}
                 ${line(mv.t("channel", "Channel"), node.channel)}
                 ${line(mv.t("role", "Role"), mv.roleName(node.role))}
                 ${line(mv.t("firmware", "Firmware"), node.firmware)}
@@ -652,6 +661,14 @@ document.addEventListener("DOMContentLoaded", async () => {
     function addMarker(position, color, popupHtml) {
         const style = { radius: 6, color, fillColor: color, fillOpacity: 1 };
         markers.push(L.circleMarker(position, style).addTo(map).bindPopup(popupHtml));
+    }
+
+    // As on Live Map: a rounded position is somewhere in this circle.
+    function addCircle(position) {
+        const radius = radiusAt(position);
+        if (!radius || radius > mv.MAX_CIRCLE_METERS) return;
+        const style = { radius, color: "red", weight: 2, fillOpacity: 0.15, interactive: false };
+        markers.push(L.circle(position, style).addTo(map).bringToBack());
     }
 
     // The node's latest positions, oldest first.
@@ -690,11 +707,12 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
         // The coverage is drawn on the map, around where the node says it is.
         byId("coverage").hidden = byId("coverage-help").hidden = !ownPosition;
-        const popupHtml = node && mapPopupHtml(node);
+        const first = track[0];
         const latest = track.at(-1);
         L.polyline(track, { color: "#052152", weight: 2 }).addTo(map);
-        addMarker(track[0], "green", popupHtml || escapeHtml(mv.t("track_start", "Start")));
-        addMarker(latest, "red", popupHtml || escapeHtml(mv.t("track_latest", "Latest")));
+        addMarker(first, "green", node ? mapPopupHtml(node, first) : escapeHtml(mv.t("track_start", "Start")));
+        addMarker(latest, "red", node ? mapPopupHtml(node, latest) : escapeHtml(mv.t("track_latest", "Latest")));
+        addCircle(latest);
         fitMap();
 
         try {
@@ -702,7 +720,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             for (const neighbor of neighbors) {
                 const position = neighbor && positionOf(neighbor);
                 if (!position) continue;
-                addMarker(position, "blue", mapPopupHtml(neighbor));
+                addMarker(position, "blue", mapPopupHtml(neighbor, position));
                 L.polyline([latest, position], { color: "gray", weight: 1 }).addTo(map);
             }
         } catch (error) {
