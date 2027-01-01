@@ -12,7 +12,7 @@ from sqlalchemy.exc import IntegrityError
 from meshtastic.protobuf.config_pb2 import Config
 from meshtastic.protobuf.mesh_pb2 import HardwareModel
 from meshtastic.protobuf.portnums_pb2 import PortNum
-from meshview import decode_payload, mqtt_database
+from meshview import decode_payload, mqtt_database, node_values
 from meshview.models import DailySnapshot, Node, Packet, PacketSeen, Traceroute
 
 logger = logging.getLogger(__name__)
@@ -374,8 +374,10 @@ async def process_envelope(topic, env):
 
         # --- The sender was heard, whatever the packet is and even if no key opens it. A sender
         # without a node gets none: most of them only send what cannot be read.
+        # Only the first report of a packet is news: a late one must not bring back old values.
+        changed = {} if packet else node_values.changed_values(env.packet, now_us)
         await session.execute(
-            update(Node).where(Node.node_id == from_node_id).values(last_seen_us=now_us)
+            update(Node).where(Node.node_id == from_node_id).values(last_seen_us=now_us, **changed)
         )
 
         # --- PacketSeen insert with conflict-safe handling

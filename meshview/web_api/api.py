@@ -319,6 +319,10 @@ async def api_nodes(request):
                     # "last_update": n.last_update.isoformat(),
                     "first_seen_us": n.first_seen_us,
                     "last_seen_us": n.last_seen_us,
+                    "battery_level": n.battery_level,
+                    "battery_us": n.battery_us,
+                    "status": n.status,
+                    "status_us": n.status_us,
                 }
             )
 

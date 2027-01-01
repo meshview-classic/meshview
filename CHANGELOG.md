@@ -41,6 +41,7 @@
 - Packet lists say "deleted" or "expired" beside such a waypoint, "No counts" for a Paxcounter packet without any, and "1 byte" instead of "1 bytes".
 
 ### API
+- `/api/nodes` has the new fields `battery_level`, `battery_us`, `status` and `status_us`: the latest battery and public status message of each node, and when they came.
 - `/health` has two new fields in `backup`: `warning`, which is `true` if the daily backup does not work, and `last_good_at`, the time of the last good one.
 - `/api/packets` has the new filters `channel`, `preset` and `before`. With `portnum=1`, the new fields `next_before` and `checked_until` say how to get older and newer messages.
 - `/api/packets` has the new field `reaction`: `true` if the sender marked a public text message as a reaction to another one. `reply_id` is now also there with `packet_id=`.
@@ -52,6 +53,36 @@
 - `/api/channels` has the new parameter `portnum`: the channels of all stored packets of that type, with their number.
 - On PostgreSQL, a text filter with a zero byte (`%00`) no longer gives an error 500 in `/api/nodes`, `/api/stats`, `/api/stats/count` and `/api/stats/top`. It finds nothing, as on SQLite.
 - `/api/stats/count` answers an unknown `period_type` with status 400 instead of 500.
+
+### Upgrading from 1.2.0 or 1.2.1
+The database changes: nodes get columns for their latest battery and status message. They are empty at first
+and fill as the nodes send both again. Make a backup first.
+
+#### Going back to 1.2.0 or 1.2.1
+They do not start with the changed database: the log says "Can't locate revision". Stop Meshview and undo the change
+first. This keeps all packets and nodes, and removes only the new columns.
+For 1.1.0, use the same steps with `44612e74a798` instead of `c5e8a1f3d720`, and `v1.1.0` instead of `v1.2.1`.
+
+- **Docker:** run this with your container name and the image of the version you leave, then start a container with the
+  older image and the same volumes.
+
+  ```bash
+  docker run --rm --volumes-from meshview --entrypoint /opt/venv/bin/alembic ghcr.io/meshview-classic/meshview:latest downgrade c5e8a1f3d720
+  ```
+
+  If your container starts with another `--config` path, add `-e MESHVIEW_CONFIG=PATH` with that path after `--rm`.
+  If it reaches PostgreSQL by a container name, add `--network NAME` there too, with the name of the network they share.
+
+- **Manual installation:** run these in your Meshview folder, then start Meshview. If your configuration is not
+  `config.ini` in that folder, put `MESHVIEW_CONFIG=PATH` before the first command.
+
+  ```bash
+  ./env/bin/alembic downgrade c5e8a1f3d720
+  ```
+
+  ```bash
+  git checkout v1.2.1
+  ```
 
 ## Meshview Classic 1.2.1 (December 29, 2026)
 

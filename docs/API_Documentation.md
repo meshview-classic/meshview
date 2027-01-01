@@ -33,7 +33,11 @@ Response Example
       "last_long": -1224194000,
       "last_altitude": 125,
       "channel": "main",
-      "last_seen_us": 1736370123456789
+      "last_seen_us": 1736370123456789,
+      "battery_level": 87,
+      "battery_us": 1736370000000000,
+      "status": "Solar, 5 dBi at 12 m",
+      "status_us": 1736360000000000
     }
   ]
 }
@@ -46,6 +50,11 @@ when unknown. It updates with valid node locations from position packets and map
 Position packets without altitude preserve the previous value. Map reports lack altitude
 field presence, so zero values in map reports also preserve the previous value.
 Existing nodes receive altitude as new reports arrive.
+
+`battery_level` is the battery of the latest device telemetry in percent, over 100 on external power, or `null`
+if there is none or it did not name the battery. `status` is the latest status message that the node sent to everyone, up to 200 characters,
+or `null` if there is none or the latest is empty. It is text from a stranger: escape it. `battery_us` and
+`status_us` are when Meshview received them. They stay as long as the node, also when the packet is deleted.
 
 A mesh without nodes, or filters that match none, give an empty list. When the database cannot be
 read, the answer has status 500:

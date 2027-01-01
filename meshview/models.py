@@ -26,6 +26,11 @@ class Node(Base):
     is_mqtt_gateway: Mapped[bool] = mapped_column(nullable=True)
     first_seen_us: Mapped[int] = mapped_column(BigInteger, nullable=True)
     last_seen_us: Mapped[int] = mapped_column(BigInteger, nullable=True)
+    # The latest values that the node sent to everyone, see node_values.py, and when they came.
+    status: Mapped[str | None] = mapped_column(nullable=True)
+    status_us: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    battery_level: Mapped[int | None] = mapped_column(nullable=True)  # over 100: powered
+    battery_us: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
 
     __table_args__ = (
         Index("idx_node_node_id", "node_id"),

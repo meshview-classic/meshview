@@ -73,7 +73,8 @@
 <div class="endpoint">
     <span class="method get">GET</span>
     <span class="path">/api/nodes</span>
-    <p>Returns a list of mesh nodes.</p>
+    <p>Returns a list of mesh nodes, each with its latest battery_level (over 100 on external power) and
+    status message, and when they came (battery_us, status_us), or null.</p>
 
     <h3>Query Parameters</h3>
     <table>
