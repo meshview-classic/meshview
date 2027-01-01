@@ -118,7 +118,7 @@ body { margin: 0; font-family: monospace; background: #121212; color: #eee; }
         const lng = node.last_long/1e7;
         const isRouter = (node.role || "").toLowerCase().includes("router");  // role is null until a NODEINFO/MAP_REPORT arrives
 
-        channels.add(node.channel);
+        if(node.channel) channels.add(node.channel);  // null until a packet names it; no box then
         nodeMap.set(node.node_id,node);
 
         const color = hashToColor(node.channel);
@@ -146,37 +146,31 @@ body { margin: 0; font-family: monospace; background: #121212; color: #eee; }
 
     // --- Filters ---
     const filterContainer=document.getElementById('filter-container');
+    const boxes = new Map();  // channel -> its checkbox
     channels.forEach(channel=>{
-        const id=`filter-${channel.replace(/\s+/g,'-').toLowerCase()}`;
-        const color=hashToColor(channel);
         const label=document.createElement('label');
-        label.style.color=color;
-        label.innerHTML=`<input type="checkbox" class="filter-checkbox" id="${escapeHtml(id)}" checked> ${escapeHtml(channel)}`;
+        label.style.color=hashToColor(channel);
+        label.innerHTML=`<input type="checkbox" class="filter-checkbox" checked> ${escapeHtml(channel)}`;
         filterContainer.appendChild(label);
+        boxes.set(channel, label.querySelector('input'));
     });
 
     function updateMarkers(){
-        nodes.forEach(node=>{
-            const id=`filter-${node.channel.replace(/\s+/g,'-').toLowerCase()}`;
-            const checkbox=document.getElementById(id);
-            const marker=markerById[node.node_id];
-            if(marker) marker.setStyle({fillOpacity: checkbox.checked?1:0});
+        boxes.forEach((checkbox,channel)=>{
+            markers.get(channel).forEach(({marker})=>marker.setStyle({fillOpacity: checkbox.checked?1:0}));
         });
         localStorage.setItem('meshview_map_filters', JSON.stringify({
-            channels: Array.from(channels).reduce((obj,c)=>{ obj[c]=document.getElementById(`filter-${c.replace(/\s+/g,'-').toLowerCase()}`).checked; return obj; },{})
+            channels: Object.fromEntries([...boxes].map(([channel,checkbox])=>[channel, checkbox.checked]))
         }));
     }
 
-    document.querySelectorAll(".filter-checkbox").forEach(input=>input.addEventListener("change",updateMarkers));
+    boxes.forEach(checkbox=>checkbox.addEventListener("change",updateMarkers));
 
     // Load saved filters
     const savedFilters=JSON.parse(localStorage.getItem('meshview_map_filters')||'{}');
-    if(savedFilters.channels){
-        Object.keys(savedFilters.channels).forEach(c=>{
-            const checkbox=document.getElementById(`filter-${c.replace(/\s+/g,'-').toLowerCase()}`);
-            if(checkbox) checkbox.checked=savedFilters.channels[c];
-        });
-    }
+    Object.entries(savedFilters.channels||{}).forEach(([channel,checked])=>{
+        if(boxes.has(channel)) boxes.get(channel).checked=checked;
+    });
     updateMarkers();
 
     // --- Packet blinking ---
