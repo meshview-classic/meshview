@@ -2,102 +2,115 @@
 
 ## Unreleased
 
-### What you will notice
-- Live Map shows how rough a position is. Most radios round it on purpose, often to 700 m or 3 km. A click on such a node draws a circle around it, and the pop-up says "within 2.9 km". Dots now stand exactly on the position that the node sent. Before, they were moved by up to 15 m.
-- Nodes at the same spot share one dot with their number on Live Map, and a click lists them. Before, they covered each other, and only the top one could be clicked. The dot is gray if they are on different channels, and the number counts only what the filters show.
-- Live Map has a search for nodes, by name, short name or ID. Searching again shows the next one that fits. The address names the chosen node, so a link such as `/map?node_id=1234567890` opens it, and "Share This View" includes it.
-- The pop-ups of Live Map no longer hide under the legend and the other boxes, where there is room.
-- Chat reaches back to the oldest stored message: "Show older messages" below the list adds 100 at a time. Before, it showed the newest 100 of all channels only, so a quiet channel could look empty.
-- Chat has a tab for each radio preset, with a button for each of its channels, instead of the drop-down. Nodes on different presets cannot hear each other, so "Test" on two presets is two conversations. All channels with stored public messages are there, not only those of the last 24 hours. Old links keep working, and `/chat?preset=NarrowSlow` is new. Messages without a known preset are under "All Presets", and those on a channel named after a preset also under that preset.
-- Chat shows reactions as badges below their message, such as "👍 2", instead of a row for each. A click shows who sent them and when. A reaction whose message is not on the page stays a row, and so does every reaction in a search.
-- Replies on Chat quote the message they answer as long as it is stored. Before, an older one showed only as a number.
-- Chat, Weekly Net, See Everything and the packet list of a node show how many gateways received a packet, with a badge such as "📡 5 gateways" or "📡 5". A click lists them with hops and signal. The sender's own gateway does not count, because it only says that the packet was sent. A 0 means that no other gateway reported it, not that nobody received it: Meshview knows nothing of nodes without MQTT.
-- "Seen By" on the page of a packet counts each gateway once and leaves out the sender's own, which has a note in the list now. Before, it counted every report.
-- Chat has a search for public messages, in the chosen channel. Direct messages are never found.
-- Roles carry the names of the Meshtastic apps, such as "Router Late" instead of `ROUTER_LATE`: on Nodes, the page of a node and its map, Live Map, Mesh Graphs, the role charts of Stats, the kiosk and the traceroute pictures at `/graph/traceroute/{packet_id}`. CSV files, links and the API keep the values as before.
-- Every packet of a node now counts for when it was last heard. Before, only positions, node infos and map reports did, so nodes that sent telemetry, texts or traceroutes looked silent, were missing from Nodes and Live Map, and could be deleted by the daily cleanup. A node gets the right time with its next packet after the update.
-- Nodes opens with the last heard node on top. Before, it opened by short name. Links that name an order keep it, and the CSV file has the order of the list, as before. A click on "Last heard" after sorting by another column shows the newest first.
-- Nodes can be sorted on phones, with "Sort by" and an arrow above the list.
-- Nodes says how many of the listed nodes are online, and "Hide offline nodes" hides the others. Online means heard in the last 2 hours, as in the apps. A link such as `/nodelist?online=1` opens the list that way. Nodes, Live Map and the page of a node show their "Last heard" in green with a dot.
-- Nodes shows the battery of each node, or "Powered" on external power, and its status message below the name. Point at them to see when they came. An old value stays until newer telemetry or a newer status replaces or removes it. Only a status that was sent to everyone shows.
-- Nodes shows when each node was first heard. Sort by it to find new nodes. A node that the daily cleanup deleted counts as new when it returns.
-- Nodes can be sorted by battery and "First heard", also on phones. Nodes without a value stay at the end. The CSV file has three new columns after the old ones: battery, status and "First heard".
-- The page of a node shows its latest battery, voltage, uptime and channel load as text, with their age. Before, they were only in the charts, which are closed on phones. A node on external power says "Powered". Values that a node does not send are left out, and old ones stay with their age. "Channel Utilization" and "Air Util Tx" are explained on hover or tap.
-- The page of a node shows "Heard directly by": the gateways that received it without a relay in between, each with the signal and time of its newest report. It looks at the latest 1,000 packets of the node, and the node's own gateway does not count. An empty list does not mean that nobody hears the node, because Meshview knows only what gateways report.
-- The page of a gateway shows "Hears directly": the nodes that it received without a relay in between, each with the signal and time of its newest report. It looks at the latest 10,000 direct reports of the gateway.
-- The map on the page of a node draws a circle around a rounded position, as Live Map does, and its pop-ups say "within 2.9 km".
-- All maps work alike now. The pop-ups say the same about a node, in the same order, and then what only that page knows, such as hops or reliability. Each small map has a legend, and every map has the same background, scale and credit.
-- The maps of a node, a packet and Reliability show the short names of the nodes. A name that would cover another one or a dot shows only after zooming in. Nodes at the same spot share a dot and a pop-up.
-- Live Map has one box for the filters and the legend, which now says what the colors and sizes of the dots mean. On phones and in low windows it is closed at first, so more of the map shows.
-- Live Map shows nodes that never named their channel, and has the box "N/A" for them. Before, they were missing, whatever the filters said.
-- The charts "Battery & Voltage", "Air & Channel Utilization" and "Environment Metrics" on the page of a node have times to scale. Where readings are missing, the line stops, also after the last reading. A gap means only that Meshview has no reading. As in the Android app, a gap is more than 3 times the usual spacing, and more than 5 minutes.
-- They show the last 7 days, and a drop-down offers 24 hours and all that is stored. Before, they showed the newest 50 telemetry packets, often less than a day. The address keeps the choice as `charts_days`. The CSV files have the same columns, the chosen time, and rows only for readings of that chart.
-- The chart "Neighbors" has the same times, gaps and choice of time. A neighbor that is missing from a report has a gap in its line.
-- "Environment Metrics" shows only the air's temperature. Before, the temperature of the soil could take its place.
-- "Air & Channel Utilization" shows only what a node reports in its device metrics, as the values at the top of its page do. Before, its local statistics counted too.
-- The voltage in the "Battery & Voltage" chart is only the node's own. Before, voltages of its power and environment sensors were mixed into the line and the CSV file. A node that sends only those no longer has this chart.
-- "Last Seen", and "Last Update" on the page of a node, are now "Last heard", as in the apps. "First Update" there is "First heard". The CSV file of Nodes has the new word as its column heading. Its values did not change.
-- The page of a traceroute lists its hops with the SNR at which each node received the packet, and the rating of the Android app. "Outgoing route" is the way to the traced node, "Return route" the way of the answer. If an answer was seen arriving, its route comes first and the others are on click. If not, all routes that gateways saw are there. "SNR unknown" means that a hop did not report one, or that the values do not fit the route.
-- The picture on the page of a traceroute has the SNR on its arrows, in dB, except on phones, where its legend now stands below it. An unknown hop is "?" instead of 4294967295, and two of them are two nodes. A request that its target reported now ends there.
-- "Seen By" on the page of a packet rates the SNR of each report as the Android app does: Good, Fair, Bad or None, by the radio preset. The pop-ups of its map show the word too. Reports without a known preset, such as those of older packets, or without a measurement keep the number alone.
-- The number beside a packet type, such as (67), is a lighter gray, because it was hard to read.
+This release shows more of what the Meshtastic apps show, for the whole network: who is online, who hears whom, and how good
+the signal was. It also closes a leak of private text, so it is recommended for everyone.
+
+- **Nodes** shows who is online, with battery, status message and "First heard". Every packet now counts for "Last heard".
+- **Chat** reaches back to the oldest stored message, has a search, tabs for presets, and reactions as badges.
+- **The maps** work alike, and show how rough a position is. Live Map finds nodes by name.
+- **The page of a node** shows its latest battery and channel load, who hears it directly, and charts with true times and gaps.
+- **Traceroutes** show the signal at each hop, and packets show how many gateways received them.
+- **Daily backups** can be limited in number, and Meshview warns when they do not work.
+
+The database changes, so read [Upgrading to Meshview Classic 1.3.0](#upgrading-to-meshview-classic-130) first.
+
+### Security and privacy
+- Telemetry can carry a free text (`user_string` in the host metrics). If it was sent to one node only, Meshview showed it all the same, on the pages and in the API. It now says `<hidden>` there, and a search with `contains` no longer finds it. The numbers stay.
 - If the address of a PostgreSQL database in `config.ini` cannot be read, Meshview stops with one line that says what to do. Before, its log could show a part of the password.
-- The new setting `backups_to_keep` says how many daily backups to keep. **The update deletes no backups:** without this line in your `config.ini`, Meshview keeps all of them, as before, and they fill the disk over time. To change that, add `backups_to_keep = 14` under `[cleanup]` and restart. The next backup that works then deletes all but the newest 14, also those from before the update. [Backups made by hand](README-Docker.md#how-many-backups-are-kept) do not count and stay. New installations keep 14.
-- The log warns when the daily backup does not work: after each failed one, and at the start if the last one failed or the last good one is more than 2 days old. It says when the last good backup was. Before, only the reason of the failure was there.
-- The daily backup checks its copy of the database. If the copy is damaged, the backup counts as failed. Before, a damaged database was backed up as if all was well.
-- The legends of `/heatmap` and `/kiosk` no longer cover the credit of the map, and `/kiosk` names OpenStreetMap. The boxes to tick in the layer list of Live Map are white like the list.
-- `/kiosk` no longer stops when a node has no channel. Before, its filters and the blinking of its dots did not work then. Channels with similar names, such as "Test" and "TEST", have a box each. A channel that you hide stays hidden, also if no node was on it for a while.
-- `/kiosk` gives channels the colors of Live Map, also those of `[map_channel_colors]`. Hiding a channel takes its dots away, without leaving rings that can be clicked. `/kiosk` and `/heatmap` say when the nodes cannot be loaded, and `/kiosk` works without the config.
-- Live Map no longer draws links to nodes that the filters hide.
-- The map on the page of a node stays where you moved it. Before, it jumped back when you returned to the window. Its neighbor links are blue, as on Live Map.
-- The map of a packet draws a circle around a rounded position of the sender. If no position is known, a line of text stands there instead of a map of the world. The map now names OpenStreetMap.
+
+### Nodes
+- Every packet of a node counts for when it was last heard. Before, only positions, node infos and map reports did, so nodes that sent only telemetry, texts or traceroutes looked silent, were missing from Nodes and Live Map, and could be deleted by the daily cleanup. A node gets the right time with its next packet after the update.
+- The last heard node is on top. Before, the list opened by short name. Links that name an order keep it.
+- The list says how many nodes are online, and "Hide offline nodes" hides the others, also with the link `/nodelist?online=1`. Online means heard in the last 2 hours, as in the apps. Nodes, Live Map and the page of a node mark it with a green dot.
+- New are the battery, or "Powered" on external power, the status message below the name, and when a node was first heard. Point at battery or status to see when it came. Only a status that was sent to everyone shows. A node that the daily cleanup deleted counts as new when it returns.
+- Phones can sort the list too, with "Sort by" and an arrow above it. Very long names wrap there.
+- The CSV file has three new columns at the end: battery, status and "First heard".
+
+### Chat
+- "Show older messages" below the list goes back to the oldest stored message, 100 at a time. Before, Chat had only the newest 100 of all channels, so a quiet channel could look empty.
+- Each radio preset has a tab, with a button for each of its channels, instead of the drop-down. Nodes on different presets cannot hear each other, so "Test" on two presets is two conversations. All channels with stored public messages are there. Old links keep working, and `/chat?preset=NarrowSlow` is new.
+- A search finds public messages in the chosen channel. It never finds direct messages.
+- Reactions are badges below their message, such as "👍 2". A click shows who sent them and when.
+- A reply quotes the message it answers as long as that is stored. Before, an older one was only a number.
+
+### Maps
+- Most radios round their position on purpose, often to 700 m or 3 km. The maps now draw a circle around such a node and say "within 2.9 km": Live Map when you click it, the page of a node around its latest position, and the page of a packet around the sender. Dots stand exactly where the node said it is. Before, Live Map moved them by up to 15 m.
+- Nodes at the same spot share one dot with their number, and a click lists them. Before, they covered each other.
+- The pop-ups on Live Map and on the maps of a node, a packet and Reliability say the same about a node, in the same order. Those three small maps also have a legend, and show short names where there is room. Zoom in to see more of them.
+- Live Map has a search by name, short name or ID. Searching again shows the next match. The address names the chosen node, so a link such as `/map?node_id=1234567890` opens it.
+- Live Map has one box for filters and legend, closed at first on phones. It no longer leaves out nodes that never named their channel: they have the box "N/A". It no longer draws links to nodes that the filters hide.
+- The map of a node stays where you moved it. Before, it jumped back when you returned to the window.
+- `/kiosk` has the channel colors of Live Map, also those of `[map_channel_colors]`, and a box for each channel, also for names as similar as "Test" and "TEST". A hidden channel stays hidden. A node without a channel no longer breaks its filters. `/kiosk` and `/heatmap` say when the nodes cannot be loaded.
+
+### The page of a node
+- The latest battery, voltage, uptime and channel load stand there as text, with their age. Before, they were only in the charts, which are closed on phones.
+- "Heard directly by" lists the gateways that received the node without a relay, with signal and time. It looks at the node's latest 1,000 packets. An empty list does not mean that nobody hears the node: Meshview knows only what gateways report.
+- "Hears directly", on the page of a gateway, lists the nodes that it received without a relay. It looks at the gateway's latest 10,000 direct reports.
+- The charts show the last 7 days, or 24 hours or all time, up to the newest 5,000 telemetry packets. Before, they showed the newest 50, often less than a day. The CSV files have the chosen time.
+- The times in the charts are to scale, and a line stops where readings are missing. As in the Android app, a gap is more than 3 times the usual spacing, and more than 5 minutes. It means only that Meshview has no reading.
+- The charts no longer mix values of different sources: the voltage is only the node's own, not that of its sensors, the temperature is that of the air, not of the soil, and channel use comes only from the device metrics. A node that sends only sensor voltages no longer has a battery chart.
+
+### Packets, traceroutes and signal
+- Chat, Weekly Net, See Everything and the packet list of a node show how many gateways received a packet, such as "📡 5". A click lists them with hops and signal. The sender's own gateway does not count. 0 means that no other gateway reported the packet, not that nobody received it.
+- "Seen By" on the page of a packet counts in the same way: each gateway once, without the sender's own. Before, it counted every report.
+- The SNR has the rating of the Android app beside it: Good, Fair, Bad or None, by the radio preset. Without a known preset or a measurement, the number stands alone.
+- The page of a traceroute lists the hops of "Outgoing route" and "Return route", with the SNR at which each node received the packet. "SNR unknown" means that a hop did not report one, or that the values do not fit the route.
+- The picture there has the SNR on its arrows, except on phones. An unknown hop is "?" instead of 4294967295, and a link that there and back use in the same direction has two arrows.
+- Packet lists say "deleted" or "expired" beside such a waypoint, and "No counts" for a Paxcounter packet without any.
+
+### Names and colors
+- Roles have the names of the Meshtastic apps, such as "Router Late" instead of `ROUTER_LATE`. CSV files, links and the API keep the old values.
+- "Last Seen" and "Last Update" are now "Last heard", as in the apps, and "First Update" is "First heard". This is also the new heading of that column in the CSV file of Nodes.
+- Mesh Graphs has a new color for Client Base, which had the one of neighbor links.
+- Labels in light colors, such as yellow, have black text, and the number beside a packet type is a lighter gray. Both were hard to read.
 - Reliability shows gateways that heard less than half of the packets on its map and in its bands, as "Below 50%". Before, they were only in the list.
-- Mesh Graphs has another color for the role Client Base, which had the one of neighbor links.
-- Nodes on phones: the arrow beside "Sort by" tells screen readers which way the list is sorted, and very long words wrap on the cards. "Loading nodes..." stays until the nodes are there, also if a filter changes meanwhile.
-- In the picture on the page of a traceroute, a link that there and back use in the same direction has two arrows. Before, one covered the other and its number.
-- With `backups_to_keep`, the log names a backup that Meshview cannot read. Such a file stays and does not count.
-- Packet types and hop numbers on light colors, such as yellow and orange, have black text. White was hard to read there.
-- Packet lists say "deleted" or "expired" beside such a waypoint, "No counts" for a Paxcounter packet without any, and "1 byte" instead of "1 bytes".
+
+### Daily backups
+- The new setting `backups_to_keep` says [how many daily backups to keep](README-Docker.md#how-many-backups-are-kept). Without it, Meshview keeps all of them, as before. New installations keep 14.
+- The log and `/health` warn when the daily backup of a SQLite database does not work: if the last one failed, or the last good one is more than 2 days old.
+- A backup of a damaged database counts as failed. Before, it looked as if all was well.
 
 ### API
-- `/api/nodes` has the new fields `battery_level`, `battery_us`, `status` and `status_us`: the latest battery and public status message of each node, and when they came.
-- `/health` has two new fields in `backup`: `warning`, which is `true` if the daily backup does not work, and `last_good_at`, the time of the last good one.
-- `/api/packets` has the new filters `channel`, `preset` and `before`. With `portnum=1`, the new fields `next_before` and `checked_until` say how to get older and newer messages.
-- `/api/packets` has the new field `reaction`: `true` if the sender marked a public text message as a reaction to another one. `reply_id` is now also there with `packet_id=`.
-- `/api/packets` has the new field `gateways`: how many gateways reported the packet, without the sender's own. It is `null` for map reports.
-- `/api/packets_seen/{packet_id}` has the new fields `long_name` and `short_name`: the names of the gateway.
-- The new `/api/node/{node_id}/heard_directly_by` lists the gateways that received a node without a relay, each with the signal and time of its newest report.
-- The new `/api/node/{node_id}/hears_directly` lists the nodes that a gateway received without a relay, in the same way.
-- The new `/api/node/{node_id}/telemetry` gives the battery, voltage, channel load, temperature, humidity and pressure that a node sent, as numbers with their time.
-- `/api/traceroute/{packet_id}` has the new fields `snr_paths`, every reported way with the SNR of each hop in dB, and `preset` in `packet`.
-- `/api/channels` has the new parameter `portnum`: the channels of all stored packets of that type, with their number.
-- On PostgreSQL, a text filter with a zero byte (`%00`) no longer gives an error 500 in `/api/nodes`, `/api/stats`, `/api/stats/count` and `/api/stats/top`. It finds nothing, as on SQLite.
-- `/api/packets` and `/api/edges` leave out packets without a time, which only very old databases have. On PostgreSQL, they came before the newest ones. `packet_id=` still finds them.
-- `/health` no longer gives an error 500 if `backup_file` in the status file is not text. It is `null` then.
-- The free text in telemetry (`user_string` of the host metrics) no longer shows if it was sent to one node only: `/api/packets` says `<hidden>`. The numbers stay. `contains` searches only telemetry that was sent to everyone.
-- `/api/stats/count` answers an unknown `period_type` with status 400 instead of 500.
+- `/api/nodes` has the new fields `battery_level`, `battery_us`, `status` and `status_us`.
+- `/api/packets` has the new filters `channel`, `preset` and `before`, and the new fields `gateways`, how many gateways other than the sender's own reported the packet, and `reaction`. With `portnum=1`, `next_before` and `checked_until` say how to get older and newer messages. `reply_id` is now also there with `packet_id=`.
+- New are `/api/node/{node_id}/heard_directly_by`, `/api/node/{node_id}/hears_directly`, and `/api/node/{node_id}/telemetry` with the readings as numbers.
+- `/api/traceroute/{packet_id}` has the new fields `snr_paths`, every reported route with the SNR of each hop in dB, and `preset` in `packet`.
+- `/api/packets_seen/{packet_id}` has the new fields `long_name` and `short_name` of the gateway.
+- `/api/channels?portnum=` gives the channels of all stored packets of a type, with their number.
+- `backup` in `/health` has the new fields `warning` and `last_good_at`. `/health` no longer fails if the backup's status file holds a wrong file name.
+- `/api/stats/count` answers an unknown `period_type` with status 400 instead of 500. On PostgreSQL, a text filter with a zero byte (`%00`) finds nothing, as on SQLite, instead of giving an error 500.
+- `/api/packets` and `/api/edges` leave out packets without a time, which only very old databases have. `packet_id=` still finds them.
 
-### Upgrading from 1.2.0 or 1.2.1
-The database changes: nodes get columns for their latest battery and status message. They are empty at first
-and fill as the nodes send both again. Make a backup first.
+### Upgrading to Meshview Classic 1.3.0
+[Make a backup](README-Docker.md#making-a-backup-by-hand) first. Meshview then changes the database by itself at the start: nodes get columns for
+their latest battery and status message. They are empty at first, and fill as the nodes send both again.
 
-#### Going back to 1.2.0 or 1.2.1
+**The update deletes no backups.** Without `backups_to_keep` in your `config.ini`, they fill the disk over time. To change that, add
+`backups_to_keep = 14` under `[cleanup]` and restart. The next backup that works then deletes all but the newest 14, also those from before the
+update. [Backups made by hand](README-Docker.md#how-many-backups-are-kept) do not count and stay.
+
+**Docker:** if you use the `1.2` tag, change it to `1.3`.
+
+From 1.2.0 or older, first read [Upgrading to Meshview Classic 1.2.1](#upgrading-to-meshview-classic-121): manual installations need one more
+command, and some Docker users must copy their backups out.
+
+#### Going back to 1.2.1, 1.2.0 or 1.1.0
 They do not start with the changed database: the log says "Can't locate revision". Stop Meshview and undo the change
 first. This keeps all packets and nodes, and removes only the new columns.
-For 1.1.0, use the same steps with `44612e74a798` instead of `c5e8a1f3d720`, and `v1.1.0` instead of `v1.2.1`.
+For 1.1.0, use `44612e74a798` instead of `c5e8a1f3d720`. That also removes the presets and relays.
 
-- **Docker:** run this with your container name and the image of the version you leave, then start a container with the
-  older image and the same volumes.
+- **Docker:** run this with your container name. It needs the image of 1.3.0, also if you go back further. Then start a container with the
+  image of the older version, such as `ghcr.io/meshview-classic/meshview:1.2.1`, and the same volumes.
 
   ```bash
-  docker run --rm --volumes-from meshview --entrypoint /opt/venv/bin/alembic ghcr.io/meshview-classic/meshview:latest downgrade c5e8a1f3d720
+  docker run --rm --volumes-from meshview --entrypoint /opt/venv/bin/alembic ghcr.io/meshview-classic/meshview:1.3.0 downgrade c5e8a1f3d720
   ```
 
   If your container starts with another `--config` path, add `-e MESHVIEW_CONFIG=PATH` with that path after `--rm`.
   If it reaches PostgreSQL by a container name, add `--network NAME` there too, with the name of the network they share.
 
 - **Manual installation:** run these in your Meshview folder, then start Meshview. If your configuration is not
-  `config.ini` in that folder, put `MESHVIEW_CONFIG=PATH` before the first command.
+  `config.ini` in that folder, put `MESHVIEW_CONFIG=PATH` before the first command. For another version than 1.2.1, change the tag in the second.
 
   ```bash
   ./env/bin/alembic downgrade c5e8a1f3d720
