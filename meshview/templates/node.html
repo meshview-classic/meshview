@@ -310,6 +310,8 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     /* ---------- Details and actions ---------- */
 
+    let details; // promise of the node, undefined if it has none or they failed to load
+
     async function loadNode() {
         try {
             const node = await fetchNode(nodeId);
@@ -457,7 +459,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             // Older packets can still hold values if all of these are other telemetry.
             if (packets.length >= TELEMETRY_LIMIT) return;
             // Without details the page says so already.
-            if (!(await fetchNode(nodeId).catch(() => null))) return;
+            if (!(await details)) return;
             byId("no-values").hidden = byId("node-values").hidden = false;
             return;
         }
@@ -525,7 +527,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         const { total, gateways } = heard;
         if (!gateways.length) {
             // Without details the page says so already.
-            if (!(await fetchNode(nodeId).catch(() => null))) return;
+            if (!(await details)) return;
             showHeardNote(
                 mv.t(
                     "heard_directly_none",
@@ -1289,7 +1291,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     loadCharts(["neighbors"], loadNeighborChart);
     loadCharts(["packet_histogram"], loadPacketsPerDay);
     loadPackets();
-    const details = loadNode();
+    details = loadNode();
     // After the details, which would have to wait for them.
     loadGateways();
     loadCharts(["battery_voltage", "air_channel", "environment"], loadTelemetry).then(() => setNow(Date.now()));

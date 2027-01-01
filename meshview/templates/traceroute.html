@@ -396,11 +396,18 @@ async function loadTraceroute() {
         };
     });
 
+    // Where the way back uses a link of the way there in the same direction, a wider curve keeps it beside.
+    const onWayThere = new Set(
+        arrows.filter(({ kind }) => kind !== "back").map(({ source, target }) => `${source}|${target}`)
+    );
     const edges = arrows.map(({ source, target, kind, known }) => ({
         source,
         target,
         snr: [...known][0] ?? null,
-        lineStyle: PICTURE_STYLES[kind].line,
+        lineStyle: {
+            ...PICTURE_STYLES[kind].line,
+            curveness: kind === "back" && onWayThere.has(`${source}|${target}`) ? 0.6 : 0.25
+        },
         label: {
             color: PICTURE_STYLES[kind].text,
             opacity: 1,
@@ -445,7 +452,7 @@ async function loadTraceroute() {
                     backgroundColor: "#151920",
                     padding: [1, 3]
                 },
-                lineStyle: { opacity: 0.8, curveness: 0.25 },
+                lineStyle: { opacity: 0.8 },
                 edgeSymbol: ["none", "arrow"],
                 edgeSymbolSize: 10
             }
