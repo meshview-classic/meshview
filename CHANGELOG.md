@@ -41,6 +41,7 @@
 - The daily backup checks its copy of the database. If the copy is damaged, the backup counts as failed. Before, a damaged database was backed up as if all was well.
 - The legends of `/heatmap` and `/kiosk` no longer cover the credit of the map, and `/kiosk` names OpenStreetMap. The boxes to tick in the layer list of Live Map are white like the list.
 - `/kiosk` no longer stops when a node has no channel. Before, its filters and the blinking of its dots did not work then. Channels with similar names, such as "Test" and "TEST", have a box each.
+- Nodes on phones: the arrow beside "Sort by" tells screen readers which way the list is sorted, and very long words wrap on the cards. "Loading nodes..." stays until the nodes are there, also if a filter changes meanwhile.
 - Packet types and hop numbers on light colors, such as yellow and orange, have black text. White was hard to read there.
 - Packet lists say "deleted" or "expired" beside such a waypoint, "No counts" for a Paxcounter packet without any, and "1 byte" instead of "1 bytes".
 

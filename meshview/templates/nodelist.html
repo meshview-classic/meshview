@@ -45,7 +45,8 @@
     @media (max-width: 768px) {
         #node-list { display: none; }
         #search-box { width: 100%; }
-        .node-status-text { max-width: none; font-size: inherit; overflow-wrap: anywhere; }
+        #mobile-node-list { overflow-wrap: anywhere; }
+        .node-status-text { max-width: none; font-size: inherit; }
     }
 </style>
 {% endblock %}
@@ -174,6 +175,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     let onlyFavorites = false;
     let favorites = new Set();
     let latestLoad = 0; // answers of older loads are dropped
+    let loading = false;
     let statusShownAt = 0;
     let statusTimer = null;
 
@@ -229,6 +231,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     async function loadNodes() {
         const load = ++latestLoad;
+        loading = true;
         setStatus(mv.t("loading_nodes", "Loading nodes..."));
         try {
             const data = await mv.fetchJson(
@@ -261,6 +264,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             showCount(noCount);
             mv.loadError("nodes", true);
         }
+        loading = false;
         setStatus("");
     }
 
@@ -403,6 +407,10 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
         sortField.value = sortColumn;
         sortOrder.textContent = arrow;
+        sortOrder.title = sortAsc
+            ? mv.t("reverse_ascending", "Reverse the order, now ascending")
+            : mv.t("reverse_descending", "Reverse the order, now descending");
+        sortOrder.setAttribute("aria-label", sortOrder.title);
     }
 
     // Times start with the newest, everything else with the lowest.
@@ -443,13 +451,13 @@ document.addEventListener("DOMContentLoaded", async () => {
         );
     }
 
-    // Shows the status first, as rendering many nodes takes a while.
+    // Shows the status first, as rendering many nodes takes a while. That of a load stays.
     async function update() {
         writeAddress();
-        setStatus(mv.t("updating", "Updating..."));
+        if (!loading) setStatus(mv.t("updating", "Updating..."));
         await nextFrame();
         render();
-        setStatus("");
+        if (!loading) setStatus("");
     }
 
     function showOnlyFavorites(only) {
@@ -524,8 +532,6 @@ document.addEventListener("DOMContentLoaded", async () => {
         const title = th.querySelector("[data-translate-lang]").textContent;
         sortField.add(new Option(title, th.dataset.sort));
     }
-    sortOrder.title = mv.t("reverse_order", "Reverse the order");
-    sortOrder.setAttribute("aria-label", sortOrder.title);
     readSorting();
     showSorting();
     writeAddress();
